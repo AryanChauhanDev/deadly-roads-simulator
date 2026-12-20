@@ -7,8 +7,8 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/live%20build-v0.9.6-D5B278?style=for-the-badge" alt="Live build v0.9.6" />
-<img src="https://img.shields.io/badge/tests-1%2C149%20passing-brightgreen?style=for-the-badge" alt="1,149 tests passing" />
+<img src="https://img.shields.io/badge/live%20build-v0.9.7-D5B278?style=for-the-badge" alt="Live build v0.9.7" />
+<img src="https://img.shields.io/badge/tests-1%2C300%20passing-brightgreen?style=for-the-badge" alt="1,300 tests passing" />
 <img src="https://img.shields.io/badge/E2E-4%2F4%20passing-brightgreen?style=for-the-badge" alt="4/4 E2E passing" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -18,26 +18,26 @@
 
 </div>
 
-<img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-menu-hero-1280.png" alt="DEADLY ROADS v0.9.6 3/4 Hero Main Menu — Garuda K-650 Expedition 6x4" width="100%" />
+<img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v097-menu-1280.png" alt="DEADLY ROADS v0.9.7 3/4 Hero Main Menu — Garuda K-650 Expedition 6x4" width="100%" />
 
-## Current status (v0.9.6)
+## Current status (v0.9.7)
 
-DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narrow Himalayan cliff roads with **zero guardrails**. The current playable build (`v0.9.6`) is live on GitHub Pages and developed on the `muse/graphics-ui-overhaul` branch; the detailed engineering documentation below describes the foundation systems.
+DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narrow Himalayan cliff roads with **zero guardrails**. The current playable build (`v0.9.7`) is live on GitHub Pages and developed on the `muse/graphics-ui-overhaul` branch; the detailed engineering documentation below describes the foundation systems.
 
 ### What is in the game today
 
-- **7 distinct levels** — Himalayan Pass, Border Checkpoint Pass, Desert Canyon, Snow Summit, Monsoon Valley, Autumn Forest, and Night Ridge. Routes, road widths, curvature, elevation, vegetation, props, weather, seasons, and time of day differ per level.
-- **World realism & mountain infrastructure (`v0.9.6`)** — camera-anchored snowfall & blowing spindrift on *Snow Summit*, timber/Bailey gorge bridges (low wheel curbs only, zero cliff guardrails), cantilevered rock-cut mountain half-tunnels (`>= 5.2 m` clearance), animated cliffside waterfalls on *Monsoon Valley* & *Himalayan Pass*, interactive mud/snow-rut drag zones, and upgraded layered pine/broadleaf foliage.
+- **12 distinct hardcore levels** — Himalayan Pass, Border Checkpoint Pass, Desert Canyon, Snow Summit, Monsoon Valley, Autumn Forest, and Night Ridge. Routes, road widths, curvature, elevation, vegetation, props, weather, seasons, and time of day differ per level.
+- **World realism & mountain infrastructure (`v0.9.7`)** — camera-anchored snowfall & blowing spindrift on *Snow Summit*, timber/Bailey gorge bridges (low wheel curbs only, zero cliff guardrails), cantilevered rock-cut mountain half-tunnels (`>= 5.2 m` clearance), animated cliffside waterfalls on *Monsoon Valley* & *Himalayan Pass*, interactive mud/snow-rut drag zones, and upgraded layered pine/broadleaf foliage.
 - **152 playable vehicles** — 2 original procedural hero vehicles (Garuda K-650 Expedition 6x4 & Himachal Sherpa 420 Alpine Coach) plus 150 distinct parametric GLB fleet models (50 trucks, 50 buses, 50 tractors) in the split-rail **Fleet Garage & 3D Showroom** (`44.5%` open center live turntable), with search, sorting, specifications, and drive-any support.
 - **Principled steering physics** — Ackermann geometry, a Pacejka-lite tyre model with peak and post-peak grip, understeer gradient, self-aligning return, weight transfer, rollover caps, and surface-dependent grip (tarmac, rock, gravel, water, mud, snow).
-- **AI traffic (`v0.9.6`)** — oncoming trucks and buses keep left, negotiate single-lane conflicts, side-pass where geometry allows, yield into passing bays, keep following distance, tumble off cliffs with bounded terrain/water physics when knocked over, and load pooled fleet GLB models alongside procedural fallbacks.
+- **AI traffic (`v0.9.7`)** — oncoming trucks and buses keep left, negotiate single-lane conflicts, side-pass where geometry allows, yield into passing bays, keep following distance, tumble off cliffs with bounded terrain/water physics when knocked over, and load pooled fleet GLB models alongside procedural fallbacks.
 - **Driver-seat cab view** — seated eye point, readable dashboard with real telemetry, centre stack, sun visors, functional mirrors, animated steering wheel and driver arms.
-- **Cross-platform controls, full UI suite & Hindi i18n (`v0.9.6`)** — authoritative 24-action input registry with live keyboard remapping (`H → J`, `P → K` Photo Mode, per-action unbind, locked `F9`/`Escape` protection), interactive **World Map** (`M` / clickable minimap, real road graph, elevation strip, passing bays, rockfalls, custom waypoints), **Touch Layout Editor** (drag/snap/scale/opacity/presets/undo-redo per orientation), 4-step **Quick-Start Survival Guide**, **English / हिन्दी (Hindi)** language toggle (verified at `150%` UI text scale with zero overflow), procedural Web Audio UI SFX, dedicated **3/4 Hero Main Menu camera**, neutral-start rotating circular multi-touch steering wheel, landscape & portrait Left-Handed mirror, and `>= 44×44px` touch targets.
+- **Cross-platform controls, full UI suite & Hindi i18n (`v0.9.7`)** — authoritative 24-action input registry with live keyboard remapping (`H → J`, `P → K` Photo Mode, per-action unbind, locked `F9`/`Escape` protection), interactive **World Map** (`M` / clickable minimap, real road graph, elevation strip, passing bays, rockfalls, custom waypoints), **Touch Layout Editor** (drag/snap/scale/opacity/presets/undo-redo per orientation), 4-step **Quick-Start Survival Guide**, **English / हिन्दी (Hindi)** language toggle (verified at `150%` UI text scale with zero overflow), procedural Web Audio UI SFX, dedicated **3/4 Hero Main Menu camera**, neutral-start rotating circular multi-touch steering wheel, landscape & portrait Left-Handed mirror, and `>= 44×44px` touch targets.
 - **Performance systems** — 60 FPS frame-rate lock, browser frame generation (camera reprojection), adaptive quality governor, draw-call budgets, 60 Hz visual-tick offload, dirty-only modal redraw gating, safe service-worker checkpoint updates, and session persistence.
 - **Damage model** — exterior visual damage only; engine and internal damage are disabled, so impacts never reduce speed or immobilize the vehicle.
-- **1,149 automated tests** across 31 suites + **4/4 Playwright E2E** (`expedition-boot` 2/2 + `deadly-roads` 2/2) + `150/150` GLB fleet validation covering levels, world realism, fleet, steering, traffic cliff-tumble, dashboard telemetry, input remapping, mobile multi-touch ergonomics, World Map/Touch Editor/Hindi i18n, and graphics presets.
+- **1,300 automated tests** across 35 suites + **4/4 Playwright E2E** (`expedition-boot` 2/2 + `deadly-roads` 2/2) + `150/150` GLB fleet validation covering levels, world realism, fleet, steering, traffic cliff-tumble, dashboard telemetry, input remapping, mobile multi-touch ergonomics, World Map/Touch Editor/Hindi i18n, and graphics presets.
 
-### Screenshots (`v0.9.6` Genuine Gameplay)
+### Screenshots (`v0.9.7` Genuine Gameplay)
 
 | **Interactive Expedition World Map** | **Zoji Rock-Cut Half-Tunnel (Himalayan Pass)** |
 |---|---|
@@ -45,13 +45,13 @@ DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narro
 | **Monsoon Valley Rain & Waterfall** | **Snow Summit (Active Snowfall & Fog)** |
 | ![Monsoon Valley Waterfall](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png) | ![Snow Summit](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-level-snow-summit.png) |
 | **Desert Canyon** | **Driver-seat cab view (Truck)** |
-| ![Desert Canyon](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png) | ![Driver-seat cab view](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-cab-truck-1280.png) |
-| **Mobile driving (`v0.9.6` touch wheel & pedals)** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
-| ![Mobile driving](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-mobile-drive-landscape.png) | ![Fleet Garage & 3D Showroom](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
+| ![Desert Canyon](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png) | ![Driver-seat cab view](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v097-truck-cab-1280.png) |
+| **Mobile driving (`v0.9.7` touch wheel & pedals)** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
+| ![Mobile driving](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v097-mobile-land-844x390.png) | ![Fleet Garage & 3D Showroom](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
 
 ### Play and run
 
-- **Play now:** https://aryanchauhandev.github.io/deadly-roads-simulator/ (hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.6` version marker).
+- **Play now:** https://aryanchauhandev.github.io/deadly-roads-simulator/ (hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.7` version marker).
 - **Run locally:** `npm ci && npm run build && npm run preview`, then open the local preview URL.
 - **Controls:** WASD/arrows to drive, `C` for cab view, `M` for World Map, `P` for photo mode, `F9` for the dev inspector, `Shift+H` to toggle HUD; all driving keys are remappable in `Settings → Controls & Remap`. Multi-touch controls (with a built-in Touch Layout Editor) appear automatically on mobile.
 
