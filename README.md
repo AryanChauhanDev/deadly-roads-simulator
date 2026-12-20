@@ -36,30 +36,6 @@ DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narro
 - **Damage model** — exterior visual damage only; engine and internal damage are disabled, so impacts never reduce speed or immobilize the vehicle.
 - **1,149 automated tests** across 31 suites + **4/4 Playwright E2E** (`expedition-boot` 2/2 + `deadly-roads` 2/2) + `150/150` GLB fleet validation covering levels, world realism, fleet, steering, traffic cliff-tumble, dashboard telemetry, input remapping, mobile multi-touch ergonomics, World Map/Touch Editor/Hindi i18n, and graphics presets.
 
-### Screenshots (`v0.9.6` Genuine Gameplay)
-
-| | |
-| :---: | :---: |
-| <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-world-map-1280.png" alt="Interactive World Map" width="100%" /> | <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-bridge-tunnel-1280.png" alt="Zoji Rock-Cut Half-Tunnel" width="100%" /> |
-| <sub><b>Interactive World Map</b></sub> | <sub><b>Zoji Rock-Cut Half-Tunnel</b></sub> |
-| <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png" alt="Monsoon Valley Waterfall" width="100%" /> | <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-level-snow-summit.png" alt="Snow Summit" width="100%" /> |
-| <sub><b>Monsoon Valley Waterfall</b></sub> | <sub><b>Snow Summit</b></sub> |
-| <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png" alt="Desert Canyon" width="100%" /> | <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-cab-truck-1280.png" alt="Driver-seat cab view" width="100%" /> |
-| <sub><b>Desert Canyon</b></sub> | <sub><b>Driver-seat cab view</b></sub> |
-| <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-mobile-drive-landscape.png" alt="Mobile driving" width="100%" /> | <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png" alt="Fleet Garage & 3D Showroom" width="100%" /> |
-| <sub><b>Mobile driving</b></sub> | <sub><b>Fleet Garage & 3D Showroom</b></sub> |
-
-
-| **Interactive Expedition World Map** | **Zoji Rock-Cut Half-Tunnel (Himalayan Pass)** |
-|---|---|
-|  |  |
-| **Monsoon Valley Rain & Waterfall** | **Snow Summit (Active Snowfall & Fog)** |
-|  |  |
-| **Desert Canyon** | **Driver-seat cab view (Truck)** |
-|  |  |
-| **Mobile driving (`v0.9.6` touch wheel & pedals)** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
-|  |  |
-
 ### Play and run
 
 - **Play now:** https://aryanchauhandev.github.io/deadly-roads-simulator/ (hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.6` version marker).
