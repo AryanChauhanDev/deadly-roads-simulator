@@ -80,8 +80,10 @@ export const Minimap: React.FC<MinimapProps> = React.memo(({
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Named nodes.
+    // Named nodes (smart left/right label placement so names never clip off-canvas).
     ctx.font = '600 8px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    const marginX = 6;
     for (const node of minimap.nodes) {
       if (node.kind === 'passing_bay') continue;
       const [px, py] = project(node.x, node.z);
@@ -90,10 +92,27 @@ export const Minimap: React.FC<MinimapProps> = React.memo(({
       ctx.arc(px, py, node.kind === 'terminal' || node.kind === 'summit' ? 3 : 2, 0, Math.PI * 2);
       ctx.fill();
       if (node.kind === 'terminal' || node.kind === 'summit' || node.kind === 'village') {
-        ctx.fillStyle = 'rgba(244, 242, 235, 0.78)';
-        ctx.fillText(node.name, px + 5, py + 3);
+        const rightAvail = w - marginX - (px + 5);
+        const leftAvail = px - 5 - marginX;
+        const measured = ctx.measureText(node.name).width;
+        ctx.fillStyle = 'rgba(244, 242, 235, 0.84)';
+        if (measured <= rightAvail) {
+          ctx.textAlign = 'left';
+          ctx.fillText(node.name, px + 5, py, rightAvail);
+        } else if (measured <= leftAvail) {
+          ctx.textAlign = 'right';
+          ctx.fillText(node.name, px - 5, py, leftAvail);
+        } else if (rightAvail >= leftAvail) {
+          ctx.textAlign = 'left';
+          ctx.fillText(node.name, px + 5, py, Math.max(28, rightAvail));
+        } else {
+          ctx.textAlign = 'right';
+          ctx.fillText(node.name, px - 5, py, Math.max(28, leftAvail));
+        }
       }
     }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
 
     // Next stop marker.
     if (minimap.nextStopPos) {
@@ -127,16 +146,18 @@ export const Minimap: React.FC<MinimapProps> = React.memo(({
     ctx.fill();
     ctx.stroke();
 
-    // North indicator anchored in bottom-right clear of summit node labels.
-    ctx.fillStyle = 'rgba(244, 242, 235, 0.85)';
+    // North indicator anchored cleanly in top-left clear of route node labels.
+    ctx.fillStyle = 'rgba(244, 242, 235, 0.88)';
     ctx.font = '700 9px system-ui, sans-serif';
-    ctx.fillText('N', w - 14, h - 16);
+    ctx.textAlign = 'center';
+    ctx.fillText('N', 13, 13);
     ctx.beginPath();
-    ctx.moveTo(w - 11, h - 13);
-    ctx.lineTo(w - 14, h - 6);
-    ctx.lineTo(w - 8, h - 6);
+    ctx.moveTo(13, 15);
+    ctx.lineTo(10, 21);
+    ctx.lineTo(16, 21);
     ctx.closePath();
     ctx.fill();
+    ctx.textAlign = 'left';
   }, [bounds, minimap.nextStopPos, minimap.nodes, minimap.routePoints, minimap.vehicleHeadingRad, vehicleWorldPos.x, vehicleWorldPos.z]);
 
   return (

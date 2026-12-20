@@ -347,7 +347,16 @@ export function createDefaultKeyBindings(): KeyBindingMap {
   return map;
 }
 
-const FORBIDDEN_REBIND_CODES = new Set(['Escape', 'Tab', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight']);
+const FORBIDDEN_REBIND_CODES = new Set([
+  'Escape',
+  'Tab',
+  'F5',
+  'F9',
+  'F11',
+  'F12',
+  'MetaLeft',
+  'MetaRight',
+]);
 
 export function isForbiddenRebindCode(code: string): boolean {
   return !code || FORBIDDEN_REBIND_CODES.has(code);
@@ -362,8 +371,8 @@ export interface RebindResult {
 
 /**
  * Rebind an action's primary key (`slot = 0`) or secondary key (`slot = 1`).
- * Detects conflicts across all active actions; if `resolveConflict === 'swap'`,
- * strips the colliding code from the conflicting action cleanly.
+ * Detects conflicts across all active actions; locked system controls can never
+ * be stolen even in `'swap'` mode, and rebinding one slot preserves the other.
  */
 export function applyKeyRebind(
   current: KeyBindingMap,
@@ -389,16 +398,24 @@ export function applyKeyRebind(
     };
   }
 
-  let conflictActionId: RegisteredActionId | null = null;
+  const conflictingIds: RegisteredActionId[] = [];
   for (const other of INPUT_ACTION_REGISTRY) {
     if (other.id === actionId || other.id === 'toggle_hud') continue;
     const codes = current[other.id] ?? [];
     if (codes.includes(newCode)) {
-      conflictActionId = other.id;
-      break;
+      if (!other.rebindable) {
+        return {
+          accepted: false,
+          bindings: current,
+          conflictActionId: null,
+          reason: `${formatKeyCode(newCode)} is reserved for ${other.label}.`,
+        };
+      }
+      conflictingIds.push(other.id);
     }
   }
 
+  const conflictActionId = conflictingIds[0] ?? null;
   const mode = options.resolveConflict ?? 'block';
   if (conflictActionId && mode === 'block') {
     const conflictDef = ACTION_BY_ID.get(conflictActionId);
@@ -416,23 +433,58 @@ export function applyKeyRebind(
   }
 
   const slot = options.slot ?? 0;
-  if (conflictActionId && mode === 'swap') {
-    next[conflictActionId] = next[conflictActionId].filter((c) => c !== newCode);
+  if (conflictingIds.length > 0 && mode === 'swap') {
+    for (const cid of conflictingIds) {
+      next[cid] = next[cid].filter((c) => c !== newCode);
+    }
   }
 
-  const updated = next[actionId].filter((c) => c !== newCode);
+  const prevCodes = next[actionId];
   if (slot === 0) {
-    updated.splice(0, 1, newCode);
+    const keptSecondary = prevCodes[1] && prevCodes[1] !== newCode ? prevCodes[1] : undefined;
+    next[actionId] = keptSecondary ? [newCode, keptSecondary] : [newCode];
   } else {
-    if (updated.length === 0) updated.push(newCode);
-    else updated[1] = newCode;
+    const keptPrimary = prevCodes[0] && prevCodes[0] !== newCode ? prevCodes[0] : undefined;
+    next[actionId] = keptPrimary ? [keptPrimary, newCode] : [newCode];
   }
-  next[actionId] = updated;
 
   return {
     accepted: true,
     bindings: next,
     conflictActionId,
+  };
+}
+
+/**
+ * Unbind a specific slot (0 or 1) or all bindings on a rebindable action.
+ */
+export function unbindActionKey(
+  current: KeyBindingMap,
+  actionId: RegisteredActionId,
+  slot?: 0 | 1,
+): RebindResult {
+  const def = ACTION_BY_ID.get(actionId);
+  if (!def || !def.rebindable) {
+    return {
+      accepted: false,
+      bindings: current,
+      conflictActionId: null,
+      reason: 'This system control cannot be unbound.',
+    };
+  }
+  const next: KeyBindingMap = { ...current };
+  for (const k of Object.keys(next) as RegisteredActionId[]) {
+    next[k] = [...next[k]];
+  }
+  if (slot === undefined) {
+    next[actionId] = [];
+  } else {
+    next[actionId] = next[actionId].filter((_, idx) => idx !== slot);
+  }
+  return {
+    accepted: true,
+    bindings: next,
+    conflictActionId: null,
   };
 }
 

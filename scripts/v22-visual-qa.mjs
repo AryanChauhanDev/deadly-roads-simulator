@@ -13,6 +13,22 @@ mkdirSync(SHOT_DIR, { recursive: true });
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+async function waitRenderFrames(page, frames = 3) {
+  await page.evaluate(
+    (count) =>
+      new Promise((resolve) => {
+        let left = count;
+        const step = () => {
+          left -= 1;
+          if (left <= 0) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    frames,
+  );
+}
+
 function rectsOverlap(a, b, pad = 1) {
   if (!a || !b) return false;
   if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) return false;
@@ -128,7 +144,7 @@ try {
 
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid="btn-mission-cargo"]', { timeout: 120000 });
-    await wait(2200);
+    await waitRenderFrames(page, 3);
 
     const menuAudit = await page.evaluate(() => {
       const text = document.body.innerText || '';
@@ -160,11 +176,13 @@ try {
       const left = document.querySelector('.dr-showroom-rail-left')?.getBoundingClientRect();
       const right = document.querySelector('.dr-showroom-rail-right')?.getBoundingClientRect();
       const spacer = document.querySelector('.dr-showroom-viewport-spacer')?.getBoundingClientRect();
+      const tractorsTab = document.querySelector('[data-testid="fleet-category-tractor"]');
       return {
         leftWidth: left ? Math.round(left.width) : 0,
         rightWidth: right ? Math.round(right.width) : 0,
         openCenterWidth: spacer ? Math.round(spacer.width) : 0,
         openCenterPct: spacer ? Math.round((spacer.width / window.innerWidth) * 1000) / 10 : 0,
+        tractorsTabClipped: tractorsTab ? tractorsTab.scrollWidth > tractorsTab.clientWidth + 1 : true,
       };
     });
     await page.screenshot({ path: `${SHOT_DIR}/v22-desktop-garage-1280.png`, timeout: 60000 });
@@ -177,24 +195,46 @@ try {
     await wait(800);
     metrics.checks.desktop1280Garage = { ...garageAudit, searchMatchesForSherpa: searchCount };
 
-    // Settings -> Controls & Remap live rebind test
+    // Settings -> Controls & Remap live rebind test (Horn + Photo Mode live rebind!)
     await page.click('[data-testid="btn-open-settings"]');
     await page.waitForSelector('[data-testid="settings-modal"]', { timeout: 30000 });
     await page.click('[data-testid="settings-tab-controls"]');
-    await wait(600);
+    await wait(500);
     await page.locator('[data-testid="remap-horn"]').scrollIntoViewIfNeeded();
     await page.click('[data-testid="remap-horn"]');
-    await wait(200);
+    await wait(150);
     await page.keyboard.press('KeyJ');
-    await wait(300);
+    await wait(250);
     const reboundHornText = await page.locator('[data-testid="remap-horn"]').innerText();
     await page.screenshot({ path: `${SHOT_DIR}/v22-desktop-settings-remap-1280.png`, timeout: 60000 });
+
+    // Rebind Photo Mode P -> KeyK, close Settings, verify K ACTUALLY opens Photo Mode!
+    await page.locator('[data-testid="remap-photo_mode"]').scrollIntoViewIfNeeded();
+    await page.click('[data-testid="remap-photo_mode"]');
+    await wait(150);
+    await page.keyboard.press('KeyK');
+    await wait(250);
+    await page.click('[data-testid="settings-close-btn"]');
+    await wait(300);
+    await page.keyboard.press('KeyK');
+    await wait(300);
+    const photoModeOpenedByRebind = await page.locator('[data-testid="photo-mode"]').isVisible();
+    if (photoModeOpenedByRebind) {
+      await page.keyboard.press('Escape');
+      await wait(250);
+    }
+
+    // Reopen Settings and Restore Defaults
+    await page.click('[data-testid="btn-open-settings"]');
+    await page.waitForSelector('[data-testid="settings-modal"]', { timeout: 30000 });
+    await page.click('[data-testid="settings-tab-controls"]');
+    await wait(300);
     await page.click('[data-testid="settings-reset-keys"]');
     await wait(250);
     const resetHornText = await page.locator('[data-testid="remap-horn"]').innerText();
     await page.click('[data-testid="settings-close-btn"]');
-    await wait(600);
-    metrics.checks.desktop1280Remap = { reboundHornText, resetHornText };
+    await wait(400);
+    metrics.checks.desktop1280Remap = { reboundHornText, resetHornText, photoModeOpenedByRebind };
 
     // Launch Cargo Mission with Hero Truck -> Chase Driving
     await page.click('[data-testid="btn-mission-cargo"]');
@@ -221,12 +261,19 @@ try {
     const afterDrive = await page.evaluate(() => {
       const s = window.__DEADLY_ROADS_DEBUG__?.getSnapshot?.();
       const doorsPill = document.querySelector('[data-testid="pill-doors"]');
-      const hudTop = document.querySelector('.dr-hud-top-row')?.getBoundingClientRect();
+      const hudTel = document.querySelector('.dr-hud-telemetry-bar')?.getBoundingClientRect();
+      const hudQuick = document.querySelector('.dr-hud-quick-actions')?.getBoundingClientRect();
       const hudBottom = document.querySelector('.dr-cluster')?.getBoundingClientRect();
       const minimap = document.querySelector('.dr-minimap')?.getBoundingClientRect();
+      const cargoCard = document.querySelector('[data-testid="hud-cargo-card"]')?.getBoundingClientRect();
       const vpArea = window.innerWidth * window.innerHeight;
       const area = (r) => (r ? r.width * r.height : 0);
-      const hudCoveragePct = Math.round(((area(hudTop) + area(hudBottom) + area(minimap)) / vpArea) * 1000) / 10;
+      const hudCoveragePct =
+        Math.round(
+          ((area(hudTel) + area(hudQuick) + area(hudBottom) + area(minimap) + area(cargoCard)) /
+            vpArea) *
+            1000,
+        ) / 10;
       return {
         pos: s?.playerPose?.worldPos,
         speedKmh: s?.vehicle?.speedKmh,
@@ -241,11 +288,27 @@ try {
     await page.screenshot({ path: `${SHOT_DIR}/v22-desktop-chase-truck-1280.png`, timeout: 60000 });
     await page.keyboard.up('KeyW');
 
+    // Narrow non-touch desktop window regression check (820x680): desktop HUD MUST stay visible!
+    await page.setViewportSize({ width: 820, height: 680 });
+    await wait(250);
+    const narrowDesktopHudVisible = await page.evaluate(() => {
+      const cluster = document.querySelector('.dr-cluster');
+      const menuBtn = document.querySelector('[data-testid="hud-menu-btn"]');
+      const isShown = (el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 10 && r.height > 10;
+      };
+      return { clusterVisible: isShown(cluster), menuBtnVisible: isShown(menuBtn) };
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await wait(250);
+
     const movedM =
       beforeDrive.pos && afterDrive.pos
         ? Math.round(Math.hypot(afterDrive.pos.x - beforeDrive.pos.x, afterDrive.pos.z - beforeDrive.pos.z) * 10) / 10
         : 0;
-    metrics.checks.desktop1280ChaseTruck = { ...afterDrive, movedM };
+    metrics.checks.desktop1280ChaseTruck = { ...afterDrive, movedM, narrowDesktopHudVisible };
 
     // Seated Truck Cab View (press C once: chase -> cab)
     await page.keyboard.press('KeyC');
@@ -293,11 +356,11 @@ try {
     attachErrorListeners(page, 'desktop-1920');
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid="btn-mission-cargo"]', { timeout: 120000 });
-    await wait(1800);
+    await waitRenderFrames(page, 3);
     await page.screenshot({ path: `${SHOT_DIR}/v22-desktop-menu-1920.png`, timeout: 60000 });
     await page.click('[data-testid="btn-mission-cargo"]');
     await page.waitForSelector('[data-testid="gameplay-hud"]', { timeout: 120000 });
-    await wait(2000);
+    await waitRenderFrames(page, 3);
     await page.screenshot({ path: `${SHOT_DIR}/v22-desktop-chase-1920.png`, timeout: 60000 });
     metrics.checks.desktop1920 = { captured: true };
     await ctx.close();
@@ -318,7 +381,7 @@ try {
 
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid="btn-mission-cargo"]', { timeout: 120000 });
-    await wait(2000);
+    await waitRenderFrames(page, 3);
 
     const mobileMenuAudit = await page.evaluate(() => {
       const btnContinue = document.querySelector('[data-testid="btn-continue"]')?.getBoundingClientRect();
@@ -484,12 +547,12 @@ try {
 
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid="btn-mission-cargo"]', { timeout: 120000 });
-    await wait(1800);
+    await waitRenderFrames(page, 3);
     await page.screenshot({ path: `${SHOT_DIR}/v22-mobile-menu-portrait.png`, timeout: 60000 });
 
     await page.click('[data-testid="btn-mission-cargo"]');
     await page.waitForSelector('[data-testid="mobile-touch-controls"]', { timeout: 120000 });
-    await wait(2400);
+    await waitRenderFrames(page, 3);
 
     const portraitSelectors = {
       steerWheel: '[data-testid="touch-steer-analog"]',
@@ -508,12 +571,37 @@ try {
     };
     const portraitBoxes = await auditBoundingBoxes(page, portraitSelectors);
     const portraitOverlaps = findOverlaps(portraitBoxes.boxes);
+    const portraitStopDistVisible = await page.evaluate(() => {
+      const dist = document.querySelector('.dr-next-stop-dist');
+      const bar = document.querySelector('.dr-hud-telemetry-bar');
+      if (!dist || !bar) return false;
+      const dr = dist.getBoundingClientRect();
+      const br = bar.getBoundingClientRect();
+      return dr.width > 12 && dr.right <= br.right + 1;
+    });
     await page.screenshot({ path: `${SHOT_DIR}/v22-mobile-drive-portrait.png`, timeout: 60000 });
+
+    // Verify Portrait Left-Handed Mirror ACTUALLY swaps wheel to right and pedals to left with 0 overlaps!
+    await page.evaluate(() => {
+      window.localStorage.setItem('dr-touch-layout-v1', JSON.stringify({ steerMode: 'wheel', leftHanded: true }));
+      window.dispatchEvent(new CustomEvent('dr-touch-layout'));
+    });
+    await wait(300);
+    const portraitLhBoxes = await auditBoundingBoxes(page, portraitSelectors);
+    const portraitLhOverlaps = findOverlaps(portraitLhBoxes.boxes);
+    const portraitLeftHandedSwapped = Boolean(
+      portraitLhBoxes.boxes.steerWheel &&
+        portraitLhBoxes.boxes.gasPedal &&
+        portraitLhBoxes.boxes.steerWheel.left > portraitLhBoxes.boxes.gasPedal.right,
+    );
 
     metrics.checks.mobilePortraitDrive = {
       desktopBottomHidden: portraitBoxes.boxes.desktopBottomCluster === null,
       overlapCount: portraitOverlaps.length,
       overlaps: portraitOverlaps,
+      portraitStopDistVisible,
+      portraitLeftHandedSwapped,
+      portraitLeftHandedOverlapCount: portraitLhOverlaps.length,
       boxes: portraitBoxes.boxes,
     };
 

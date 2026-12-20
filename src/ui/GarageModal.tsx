@@ -21,6 +21,7 @@ import {
 import type { FleetVehicle } from '../fleet/catalog.ts';
 import { estimateTopSpeedKmh } from '../fleet/fleetSpec.ts';
 import { computeDriverProgression } from './progression.ts';
+import { useModalFocusTrap } from './useModalFocusTrap.ts';
 
 export interface GarageModalProps {
   isOpen: boolean;
@@ -117,6 +118,9 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   const [detailTab, setDetailTab] = useState<DetailTab>('specs');
   const [previewId, setPreviewId] = useState<string>(saveGame.selectedVehicleId);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusTrap(isOpen, dialogRef);
 
   useEffect(() => {
     if (isOpen) {
@@ -258,6 +262,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
       aria-modal="true"
       aria-label="Fleet Garage and Showroom"
       data-testid="garage-modal"
+      ref={dialogRef}
     >
       {/* Top Showroom Header Bar — keeps central 3D turntable unobstructed (§25.5) */}
       <header className="dr-showroom-header">

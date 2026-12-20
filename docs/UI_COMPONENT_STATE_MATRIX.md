@@ -41,12 +41,12 @@ All keyboard prompts, settings remapping, capability checks, and `InputManager` 
 
 | System State / Event | Context | Throttle / Brake / Steer | Discrete Actions | Guarantee |
 | --- | --- | --- | --- | --- |
-| Active Driving | `driving` | Live keyboard + touch + tilt + gamepad | Queued & drained once per step; `ev.repeat` ignored | Brake overrides throttle when `brakePriority = true` and `brake > 0.05 && throttle > 0.05` |
-| Main Menu / Pause | `menu` | Forced `0` | Cleared & ignored | Entering `menu` calls `clearAllInputs()` (wipes keyboard + touch + gamepad edge latch) |
-| Garage / Settings / Photo Modal | `modal` | Forced `0` | Cleared & ignored | Typing inside Garage search or remapping keys never drives vehicle |
+| Active Driving | `driving` | Live keyboard + touch + tilt + gamepad | Queued & drained once per step; `ev.repeat`, OS modifier chords (`Ctrl`/`Meta`/`Alt`), and `Shift+toggle_hud` ignored | Brake overrides throttle when `brakePriority = true` and `brake > 0.05 && throttle > 0.05`; single-frame multi-`gear_down` tracks simulated gear against reverse guard |
+| Main Menu / Pause | `menu` | Forced `0` | Driving actions cleared & ignored; `pollMenuGamepad()` polls Start/B/A/D-pad edges cleanly | Entering `menu` calls `clearAllInputs()` and latches held gamepad buttons so Start never double-fires |
+| Garage / Settings / Photo Modal | `modal` | Forced `0` | Driving actions cleared & ignored; `useModalFocusTrap` traps Tab & restores focus on close | Typing inside Garage search or remapping keys never drives vehicle; forbidden keys (`Esc`/`Tab`/`F5`/`F9`/`F11`/`F12`/`Meta`) cannot steal system bindings |
 | Editable Target (`<input>`, `<textarea>`, `<select>`, `contentEditable`) | Any | Ignored | Ignored | Focus inside text fields never triggers driving controls |
-| `window.blur` or `document.visibilityState !== 'visible'` | Any | Cleared immediately (`0`) | Cleared immediately | Alt-Tab, incoming phone call, or app switch never causes stuck throttle |
-| Gamepad Disconnect | `driving` | Slot cleared | Edge button latch cleared | Reconnecting on any slot 0..3 resumes cleanly without phantom button triggers |
+| `window.blur`, `document.visibilityState !== 'visible'`, or `Meta` release | Any | Cleared immediately (`0`) | Cleared immediately | Alt-Tab, Cmd-shortcut, incoming phone call, or app switch never causes stuck throttle |
+| Gamepad Disconnect | `driving` / `menu` | Slot cleared | Both driving & menu edge latches cleared | Reconnecting on any slot 0..3 resumes cleanly without phantom button triggers |
 
 ---
 

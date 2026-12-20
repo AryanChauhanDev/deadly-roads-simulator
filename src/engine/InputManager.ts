@@ -28,6 +28,8 @@ export type DiscreteInputAction =
 
 export type InputContext = 'driving' | 'menu' | 'modal';
 
+export type MenuGamepadAction = 'resume' | 'back' | 'confirm' | 'up' | 'down' | 'left' | 'right';
+
 export interface TouchInputState {
   throttle: number;
   brake: number;
@@ -94,6 +96,7 @@ export class InputManager {
   private lastRawTiltAngle = 0;
   private tiltListening = false;
   private prevGamepadButtons: boolean[] = [];
+  private prevMenuGamepadButtons: boolean[] = [];
   private activeGamepadIndex: number | null = null;
   private inputContext: InputContext = 'driving';
   private brakePriority = true;
@@ -114,6 +117,11 @@ export class InputManager {
       if (isEditableTarget(ev.target)) return;
       // Never leak driving keys or queued vehicle actions while menus/modals own focus.
       if (this.inputContext !== 'driving') return;
+      // Never intercept OS/browser modifier chords (Cmd/Ctrl/Alt + key) into driving controls.
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      // Shift + toggle_hud key (default Shift+H) belongs to the HUD shortcut, never air horn.
+      const hudKey = this.bindings.toggle_hud?.[0] ?? 'KeyH';
+      if (ev.shiftKey && ev.code === hudKey) return;
       if (ev.repeat) return;
 
       this.pressedCodes.add(ev.code);
@@ -130,6 +138,10 @@ export class InputManager {
 
     this.onKeyUpBound = (ev) => {
       this.pressedCodes.delete(ev.code);
+      // macOS suppresses keyup events for keys released while Command is held.
+      if (ev.code === 'MetaLeft' || ev.code === 'MetaRight') {
+        this.pressedCodes.clear();
+      }
     };
 
     this.onBlurBound = () => {
@@ -192,6 +204,9 @@ export class InputManager {
     this.inputContext = context;
     if (context !== 'driving') {
       this.clearAllInputs();
+      this.latchCurrentGamepadButtons(this.prevMenuGamepadButtons);
+    } else {
+      this.latchCurrentGamepadButtons(this.prevGamepadButtons);
     }
   }
 
@@ -212,6 +227,16 @@ export class InputManager {
     this.pendingActions.length = 0;
     this.touchState = { ...ZERO_TOUCH };
     this.prevGamepadButtons.length = 0;
+    this.prevMenuGamepadButtons.length = 0;
+  }
+
+  private latchCurrentGamepadButtons(target: boolean[]): void {
+    target.length = 0;
+    const pad = this.findConnectedGamepad();
+    if (!pad) return;
+    for (let i = 0; i < pad.buttons.length; i++) {
+      target[i] = Boolean(pad.buttons[i]?.pressed);
+    }
   }
 
   public recenterTilt(): void {
@@ -284,6 +309,7 @@ export class InputManager {
       // Previously active gamepad disconnected: clear edge latch so reconnect starts clean.
       this.activeGamepadIndex = null;
       this.prevGamepadButtons.length = 0;
+      this.prevMenuGamepadButtons.length = 0;
     }
     for (let i = 0; i < pads.length; i++) {
       const pad = pads[i];
@@ -367,6 +393,31 @@ export class InputManager {
 
     const actions = this.pendingActions.splice(0, this.pendingActions.length);
     return { throttle, brake, steer, horn, actions };
+  }
+
+  /**
+   * Poll edge-triggered gamepad menu/modal navigation when paused or in menu.
+   * Driving inputs remain strictly zeroed while non-driving contexts own focus.
+   */
+  public pollMenuGamepad(): MenuGamepadAction[] {
+    if (this.inputContext === 'driving') return [];
+    const pad = this.findConnectedGamepad();
+    if (!pad) return [];
+    const out: MenuGamepadAction[] = [];
+    const edge = (idx: number, action: MenuGamepadAction) => {
+      const cur = Boolean(pad.buttons[idx]?.pressed);
+      const prev = Boolean(this.prevMenuGamepadButtons[idx]);
+      if (cur && !prev) out.push(action);
+      this.prevMenuGamepadButtons[idx] = cur;
+    };
+    edge(9, 'resume');
+    edge(1, 'back');
+    edge(0, 'confirm');
+    edge(12, 'up');
+    edge(13, 'down');
+    edge(14, 'left');
+    edge(15, 'right');
+    return out;
   }
 
   public dispose(): void {

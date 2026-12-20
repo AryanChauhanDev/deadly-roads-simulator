@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-20T06:22:19.948Z",
+  "timestamp": "2026-12-20T07:06:52.485Z",
   "note": "Headless Chromium + SwiftShader software WebGL2. FPS values reflect CPU rasterization, NOT real Mac/iPhone GPU performance.",
   "consoleErrors": [],
   "pageErrors": [],
@@ -14,15 +14,17 @@
       "settingsAboveFold": true
     },
     "desktop1280Garage": {
-      "leftWidth": 310,
+      "leftWidth": 332,
       "rightWidth": 330,
-      "openCenterWidth": 592,
-      "openCenterPct": 46.3,
+      "openCenterWidth": 570,
+      "openCenterPct": 44.5,
+      "tractorsTabClipped": false,
       "searchMatchesForSherpa": 4
     },
     "desktop1280Remap": {
       "reboundHornText": "J",
-      "resetHornText": "H"
+      "resetHornText": "H",
+      "photoModeOpenedByRebind": true
     },
     "desktop1280ChaseTruck": {
       "pos": {
@@ -34,10 +36,14 @@
       "gear": 6,
       "steerRad": -0.3051591312695632,
       "doorsPillOnTruck": false,
-      "hudCoveragePct": 22.6,
-      "swiftShaderFps": 0.8,
+      "hudCoveragePct": 18.7,
+      "swiftShaderFps": 0.7,
       "drawCalls": 913,
-      "movedM": 22.9
+      "movedM": 22.9,
+      "narrowDesktopHudVisible": {
+        "clusterVisible": true,
+        "menuBtnVisible": true
+      }
     },
     "desktop1280TruckCab": {
       "cameraMode": "cab"
@@ -153,22 +159,25 @@
         "topTelemetry": {
           "left": 12,
           "top": 10,
-          "right": 595.9,
-          "bottom": 51.9,
-          "width": 583.9,
-          "height": 41.9
+          "right": 622.9,
+          "bottom": 53.9,
+          "width": 610.9,
+          "height": 43.9
         },
         "desktopBottomCluster": null
       },
       "movedM": 12,
       "speedKmh": 27.8,
-      "steerRad": -0.03709268761357304,
+      "steerRad": -0.037092692044629866,
       "wheelTransform": "transform: rotate(-24.9deg);"
     },
     "mobilePortraitDrive": {
       "desktopBottomHidden": true,
       "overlapCount": 0,
       "overlaps": [],
+      "portraitStopDistVisible": true,
+      "portraitLeftHandedSwapped": true,
+      "portraitLeftHandedOverlapCount": 0,
       "boxes": {
         "steerWheel": {
           "left": 12,
@@ -254,17 +263,17 @@
           "left": 12,
           "top": 10,
           "right": 214,
-          "bottom": 141.6,
+          "bottom": 150.1,
           "width": 202,
-          "height": 131.6
+          "height": 140.1
         },
         "rotateHint": {
-          "left": 31.8,
-          "top": 537,
-          "right": 358.2,
+          "left": 13,
+          "top": 521,
+          "right": 377,
           "bottom": 579,
-          "width": 326.4,
-          "height": 42
+          "width": 363.9,
+          "height": 58
         },
         "desktopBottomCluster": null
       }

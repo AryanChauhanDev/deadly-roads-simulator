@@ -12,6 +12,7 @@ import {
   loadKeyBindings,
   resetKeyBindings,
   saveKeyBindings,
+  unbindActionKey,
   type RegisteredActionId,
 } from '../../src/engine/InputActionRegistry.ts';
 import { VEHICLES_CATALOG } from '../../src/game/GameController.ts';
@@ -103,7 +104,7 @@ describe('InputActionRegistry — vehicle capability predicates', () => {
 describe('InputActionRegistry — key rebinding & conflict resolution', () => {
   const rebindableActions = INPUT_ACTION_REGISTRY.filter((a) => a.rebindable).map((a) => a.id);
   const lockedActions = INPUT_ACTION_REGISTRY.filter((a) => !a.rebindable).map((a) => a.id);
-  const forbiddenCodes = ['Escape', 'Tab', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight', ''];
+  const forbiddenCodes = ['Escape', 'Tab', 'F5', 'F9', 'F11', 'F12', 'MetaLeft', 'MetaRight', ''];
 
   it.each(rebindableActions)('rebinds primary slot of %s to unused key KeyJ without mutating original', (actionId) => {
     const initial = createDefaultKeyBindings();
@@ -161,6 +162,36 @@ describe('InputActionRegistry — key rebinding & conflict resolution', () => {
     expect(swapped.conflictActionId).toBe(existingOwner);
     expect(swapped.bindings[target][0]).toBe(collidingCode);
     expect(swapped.bindings[existingOwner]).not.toContain(collidingCode);
+  });
+
+  it('preserves secondary binding when rebinding primary slot to same or new key, blocks stealing F9, and supports unbind', () => {
+    const initial = createDefaultKeyBindings();
+    expect(initial.throttle).toEqual(['KeyW', 'ArrowUp']);
+
+    // Rebinding slot 0 to its own primary key MUST NOT delete secondary ArrowUp.
+    const sameKey = applyKeyRebind(initial, 'throttle', 'KeyW', { slot: 0, resolveConflict: 'block' });
+    expect(sameKey.accepted).toBe(true);
+    expect(sameKey.bindings.throttle).toEqual(['KeyW', 'ArrowUp']);
+
+    // Rebinding slot 0 to a new key MUST preserve secondary ArrowUp.
+    const newPrimary = applyKeyRebind(initial, 'throttle', 'KeyI', { slot: 0, resolveConflict: 'block' });
+    expect(newPrimary.accepted).toBe(true);
+    expect(newPrimary.bindings.throttle).toEqual(['KeyI', 'ArrowUp']);
+
+    // Locked system control F9 (toggle_dev_inspector) can NEVER be stolen even in swap mode.
+    const stealF9 = applyKeyRebind(initial, 'horn', 'F9', { slot: 0, resolveConflict: 'swap' });
+    expect(stealF9.accepted).toBe(false);
+    expect(stealF9.conflictActionId).toBeNull();
+    expect(stealF9.bindings.toggle_dev_inspector).toEqual(['F9']);
+
+    // Unbinding rebindable action succeeds; unbinding locked system action is rejected.
+    const unbound = unbindActionKey(initial, 'horn');
+    expect(unbound.accepted).toBe(true);
+    expect(unbound.bindings.horn).toEqual([]);
+
+    const lockedUnbind = unbindActionKey(initial, 'toggle_pause');
+    expect(lockedUnbind.accepted).toBe(false);
+    expect(lockedUnbind.bindings.toggle_pause).toEqual(['Escape']);
   });
 
   it('persists, reloads, resets, and falls back gracefully on corrupt storage', () => {

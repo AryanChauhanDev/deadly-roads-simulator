@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { loadTouchLayout, saveTouchLayout, type TouchSteerMode } from './MobileTouchControls.tsx';
 import {
   applyKeyRebind,
@@ -7,6 +7,7 @@ import {
   loadKeyBindings,
   resetKeyBindings,
   saveKeyBindings,
+  unbindActionKey,
   type KeyBindingMap,
   type RegisteredActionId,
 } from '../engine/InputActionRegistry.ts';
@@ -17,6 +18,7 @@ import {
   type HudProfile,
   type SpeedUnit,
 } from './hudPreferences.ts';
+import { useModalFocusTrap } from './useModalFocusTrap.ts';
 import { GRAPHICS_PRESETS } from '../schemas/index.ts';
 import type {
   AccessibilitySettings,
@@ -72,8 +74,8 @@ const WEATHER_OPTIONS: ReadonlyArray<{ id: WeatherId; label: string }> = [
 
 const TEXT_SCALE_PRESETS: ReadonlyArray<{ label: string; value: number }> = [
   { label: '100%', value: 1.0 },
-  { label: '115%', value: 1.15 },
-  { label: '130%', value: 1.3 },
+  { label: '125%', value: 1.25 },
+  { label: '150%', value: 1.5 },
 ];
 
 function formatClock(hours: number): string {
@@ -126,11 +128,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     actionId: RegisteredActionId;
     code: string;
     message: string;
+    canSwap: boolean;
   } | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusTrap(isOpen, modalRef);
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setTouchLayout(loadTouchLayout());
+      setHudPrefs(loadHudPreferences());
+      setKeyBindings(loadKeyBindings());
+    } else {
       setListeningAction(null);
       setRebindConflict(null);
     }
@@ -141,6 +151,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (!isOpen || !listeningAction) return;
     const onCaptureKey = (ev: KeyboardEvent) => {
       ev.preventDefault();
+      ev.stopImmediatePropagation();
       ev.stopPropagation();
       if (ev.code === 'Escape') {
         setListeningAction(null);
@@ -161,6 +172,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           actionId: listeningAction,
           code: ev.code,
           message: res.reason ?? 'Key conflict detected.',
+          canSwap: true,
         });
         setListeningAction(null);
       } else {
@@ -168,6 +180,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           actionId: listeningAction,
           code: ev.code,
           message: res.reason ?? 'Key cannot be bound.',
+          canSwap: false,
         });
         setListeningAction(null);
       }
@@ -193,7 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleSwapConflict = () => {
-    if (!rebindConflict) return;
+    if (!rebindConflict || !rebindConflict.canSwap) return;
     const res = applyKeyRebind(keyBindings, rebindConflict.actionId, rebindConflict.code, {
       slot: 0,
       resolveConflict: 'swap',
@@ -203,6 +216,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       saveKeyBindings(res.bindings);
     }
     setRebindConflict(null);
+  };
+
+  const handleUnbind = (actionId: RegisteredActionId) => {
+    const res = unbindActionKey(keyBindings, actionId);
+    if (res.accepted) {
+      setKeyBindings(res.bindings);
+      saveKeyBindings(res.bindings);
+      setListeningAction(null);
+      setRebindConflict(null);
+    }
   };
 
   const handleSaveClick = async () => {
@@ -229,6 +252,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       aria-modal="true"
       aria-label="Settings"
       data-testid="settings-modal"
+      ref={modalRef}
     >
       <div className="dr-modal dr-settings-modal">
         <header className="dr-modal-header">
@@ -427,7 +451,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <input
                         type="range"
                         min={0.85}
-                        max={1.3}
+                        max={1.5}
                         step={0.05}
                         value={accessibility.uiScale}
                         className="dr-range"
@@ -711,20 +735,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="dr-rebind-conflict" role="alert" data-testid="rebind-conflict-banner">
                       <span>{rebindConflict.message}</span>
                       <div className="dr-settings-btn-row">
-                        <button
-                          type="button"
-                          className="dr-btn dr-btn-primary dr-btn-sm"
-                          data-testid="rebind-conflict-swap"
-                          onClick={handleSwapConflict}
-                        >
-                          Replace Binding
-                        </button>
+                        {rebindConflict.canSwap && (
+                          <button
+                            type="button"
+                            className="dr-btn dr-btn-primary dr-btn-sm"
+                            data-testid="rebind-conflict-swap"
+                            onClick={handleSwapConflict}
+                          >
+                            Replace Binding
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="dr-btn dr-btn-sm"
                           onClick={() => setRebindConflict(null)}
                         >
-                          Cancel
+                          {rebindConflict.canSwap ? 'Cancel' : 'Dismiss'}
                         </button>
                       </div>
                     </div>
@@ -737,21 +763,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       return (
                         <div key={act.id} className="dr-remap-row">
                           <span className="dr-remap-label">{act.label}</span>
-                          <button
-                            type="button"
-                            className={`dr-btn dr-btn-sm dr-remap-btn ${isListening ? 'dr-btn-primary' : ''}`}
-                            data-testid={`remap-${act.id}`}
-                            onClick={() => {
-                              setRebindConflict(null);
-                              setListeningAction(isListening ? null : act.id);
-                            }}
-                          >
-                            {isListening
-                              ? 'Press key…'
-                              : codes.length > 0
-                                ? codes.map(formatKeyCode).join(' / ')
-                                : 'Unbound'}
-                          </button>
+                          <div className="dr-remap-actions">
+                            <button
+                              type="button"
+                              className={`dr-btn dr-btn-sm dr-remap-btn ${isListening ? 'dr-btn-primary' : ''}`}
+                              data-testid={`remap-${act.id}`}
+                              onClick={() => {
+                                setRebindConflict(null);
+                                setListeningAction(isListening ? null : act.id);
+                              }}
+                            >
+                              {isListening
+                                ? 'Press key…'
+                                : codes.length > 0
+                                  ? codes.map(formatKeyCode).join(' / ')
+                                  : 'Unbound'}
+                            </button>
+                            {codes.length > 0 && (
+                              <button
+                                type="button"
+                                className="dr-btn dr-btn-sm dr-remap-unbind-btn"
+                                data-testid={`unbind-${act.id}`}
+                                aria-label={`Unbind ${act.label}`}
+                                title={`Unbind ${act.label}`}
+                                onClick={() => handleUnbind(act.id)}
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
                     })}

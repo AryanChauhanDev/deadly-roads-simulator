@@ -48,7 +48,7 @@ All text and semantic indicator pairings are continuously asserted in `tests/uni
 - **Primary UI stack (`--dr-font-sans`)**: `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` — zero external webfont download latency or offline PWA failures.
 - **Telemetry & Keycap stack (`--dr-font-mono`)**: `ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace` with `font-variant-numeric: tabular-nums lining-nums`.
 - **Stability rule**: Speedometers, RPM gauges, gear boxes, elevation readouts, grade percentages, cliff-edge meters, and FPS badges reserve fixed character widths (`min-width: 2.4ch`–`3.2ch`, right-aligned) so numbers never jitter horizontally while accelerating or braking.
-- **Accessibility scaling**: User-configurable text scale presets (`100%`, `115%`, `130%`), `prefers-reduced-motion`, `prefers-contrast: more`, `forced-colors: active`, and an Okabe-Ito colorblind-safe mode (`--dr-color-danger: #56b4e9`, `--dr-color-success: #e69f00`).
+- **Accessibility scaling**: User-configurable root text scale presets (`100%`, `125%`, `150%`, fine slider `85%–150%` applied across menus, modals, and HUD via `--dr-ui-scale`), `prefers-reduced-motion`, `prefers-contrast: more`, `forced-colors: active`, and an Okabe-Ito colorblind-safe mode (`--dr-color-danger: #56b4e9`, `--dr-color-success: #e69f00`).
 
 ---
 

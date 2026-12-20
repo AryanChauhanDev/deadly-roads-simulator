@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import React from 'react';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ECONOMY_CONFIG, VEHICLES_CATALOG } from '../../src/game/GameController.ts';
@@ -8,9 +9,11 @@ import {
   flushPendingSwReload,
   isSwUpdatePending,
   registerServiceWorkerWithAutoUpdate,
+  resetSwUpdateStateForTests,
   setSwSafeCheckpointPredicate,
   SW_RELOAD_MIN_INTERVAL_MS,
 } from '../../src/pwa/registerServiceWorker.ts';
+import { applyKeyRebind, createDefaultKeyBindings, saveKeyBindings } from '../../src/engine/InputActionRegistry.ts';
 import {
   createDefaultSaveGame,
   createDefaultVehicleDamageState,
@@ -260,7 +263,48 @@ describe('level-accurate mission & stop copy across all 7 levels × 6 nodes × 3
 });
 
 describe('Service Worker safe-checkpoint reload gating (§9)', () => {
+  it('never shows false pending-update banner on first-ever SW install while driving', async () => {
+    resetSwUpdateStateForTests();
+    let safe = false;
+    setSwSafeCheckpointPredicate(() => safe);
+    let listener: (() => void) | null = null;
+    let reloads = 0;
+    const deferredSpy = vi.fn();
+    const pendingEventSpy = vi.fn();
+    window.addEventListener('dr-sw-update-pending', pendingEventSpy);
+
+    const ok = await registerServiceWorkerWithAutoUpdate('sw.js', '.', {
+      serviceWorker: {
+        controller: null, // first install ever!
+        register: async () => ({ update: async () => undefined }),
+        addEventListener: (_t, l) => { listener = l; },
+      },
+      reload: () => { reloads++; },
+      isSafeToReload: () => safe,
+      onUpdateDeferred: deferredSpy,
+      sessionGet: () => null,
+      sessionSet: () => undefined,
+      setIntervalFn: () => 0,
+      now: () => 500_000,
+    });
+    expect(ok).toBe(true);
+
+    listener!();
+    expect(reloads).toBe(0);
+    expect(isSwUpdatePending()).toBe(false);
+    expect(deferredSpy).not.toHaveBeenCalled();
+    expect(pendingEventSpy).not.toHaveBeenCalled();
+
+    safe = true;
+    expect(flushPendingSwReload()).toBe(false);
+    expect(reloads).toBe(0);
+
+    window.removeEventListener('dr-sw-update-pending', pendingEventSpy);
+    resetSwUpdateStateForTests();
+  });
+
   it('defers reload while actively driving and flushes once when returning to safe menu/pause checkpoint', async () => {
+    resetSwUpdateStateForTests();
     let safe = false;
     setSwSafeCheckpointPredicate(() => safe);
     let listener: (() => void) | null = null;
@@ -396,10 +440,13 @@ describe('§25.2 Design System Token Contrast & UI Surface SSR Integrity', () =>
     expect(truckMarkup).not.toContain(' °C');
 
     saveHudPreferences({ ...DEFAULT_HUD_PREFERENCES, profile: 'detailed', speedUnit: 'kmh' });
+    // Rebind bus doors G -> KeyO and confirm GameplayHud reflects live keybindings!
+    const rebound = applyKeyRebind(createDefaultKeyBindings(), 'toggle_doors', 'KeyO', { slot: 0 }).bindings;
+    saveKeyBindings(rebound);
     const busMarkup = renderToStaticMarkup(
       React.createElement(GameplayHud, {
         ...baseProps,
-        snapshot: makeMockSnapshot({ vehicleId: BUS_HERO.id, category: 'bus' }),
+        snapshot: makeMockSnapshot({ vehicleId: BUS_HERO.id, category: 'bus', speedKmh: 0 }),
         vehicleSpec: BUS_HERO,
         actionFeedback: null,
         swUpdatePending: true,
@@ -407,8 +454,10 @@ describe('§25.2 Design System Token Contrast & UI Surface SSR Integrity', () =>
     );
     expect(busMarkup).toContain('km/h');
     expect(busMarkup).toContain('data-testid="pill-doors"');
+    expect(busMarkup).toContain('Toggle bus doors (O)');
     expect(busMarkup).toContain('data-testid="hud-update-pending"');
     expect(busMarkup).toContain('88%');
+    window.localStorage.clear();
   });
 
   it('renders ExpeditionBoot across all boot stages and error screen cleanly', () => {
@@ -474,5 +523,96 @@ describe('§25.2 Design System Token Contrast & UI Surface SSR Integrity', () =>
     );
     expect(settingsHtml).toContain('data-testid="settings-modal"');
     expect(settingsHtml).toContain('Controls &amp; Remap');
+  });
+
+  it('SettingsModal hides Replace Binding on forbidden keys (F9/Tab), supports Unbind, cancels cleanly on Esc, and restores focus', () => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    window.localStorage.clear();
+    const container = document.createElement('div');
+    const triggerBtn = document.createElement('button');
+    triggerBtn.textContent = 'Open Settings';
+    document.body.append(triggerBtn, container);
+    triggerBtn.focus();
+
+    const onClose = vi.fn();
+    const windowEscSpy = vi.fn();
+    const onWinEsc = (ev: KeyboardEvent) => {
+      if (ev.code === 'Escape') windowEscSpy();
+    };
+    window.addEventListener('keydown', onWinEsc);
+
+    const noop = () => undefined;
+    const baseProps = {
+      activePreset: 'High' as const,
+      mobileFpsMode: 60 as const,
+      weather: 'clear' as const,
+      timeOfDayHours: 10.5,
+      accessibility: DEFAULT_ACCESSIBILITY_SETTINGS,
+      audioMuted: false,
+      audioVolume: 0.75,
+      forceTouchControls: false,
+      canInstallPwa: false,
+      onChangePreset: noop,
+      onChangeMobileFps: noop,
+      onChangeWeather: noop,
+      onChangeTimeOfDay: noop,
+      onChangeAccessibility: noop,
+      onToggleAudioMute: noop,
+      onChangeAudioVolume: noop,
+      onToggleForceTouchControls: noop,
+      onSaveNow: noop,
+      onResetSave: noop,
+      onInstallPwa: noop,
+      onClose,
+    };
+
+    const root = createRoot(container);
+    act(() => {
+      root.render(React.createElement(SettingsModal, { ...baseProps, isOpen: true }));
+    });
+
+    // Switch to Controls & Remap tab.
+    act(() => {
+      (container.querySelector('[data-testid="settings-tab-controls"]') as HTMLButtonElement).click();
+    });
+
+    // Start listening on Air Horn, press forbidden key F9 -> MUST NOT show Replace Binding button!
+    act(() => {
+      (container.querySelector('[data-testid="remap-horn"]') as HTMLButtonElement).click();
+    });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F9', bubbles: true, cancelable: true }));
+    });
+    expect(container.querySelector('[data-testid="rebind-conflict-banner"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="rebind-conflict-swap"]')).toBeNull();
+
+    // Start listening on Air Horn, press Escape -> cancels listen WITHOUT leaking Escape to window!
+    act(() => {
+      (container.querySelector('[data-testid="remap-horn"]') as HTMLButtonElement).click();
+    });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true, cancelable: true }));
+    });
+    expect(windowEscSpy).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Unbind Air Horn -> button shows 'Unbound'.
+    act(() => {
+      (container.querySelector('[data-testid="unbind-horn"]') as HTMLButtonElement).click();
+    });
+    expect((container.querySelector('[data-testid="remap-horn"]') as HTMLButtonElement).textContent).toBe('Unbound');
+
+    // Closing SettingsModal restores focus back to triggerBtn.
+    act(() => {
+      root.render(React.createElement(SettingsModal, { ...baseProps, isOpen: false }));
+    });
+    expect(document.activeElement).toBe(triggerBtn);
+
+    act(() => {
+      root.unmount();
+    });
+    window.removeEventListener('keydown', onWinEsc);
+    triggerBtn.remove();
+    container.remove();
   });
 });

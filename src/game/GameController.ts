@@ -586,6 +586,23 @@ export class GameController {
         ]);
       } catch { /* prewarm is best-effort; rendering compiles lazily */ }
       if (this.disposed) return;
+      // Prime sky, camera, and one live frame BEFORE hiding ExpeditionBoot so
+      // Main Menu never flashes an unlit dark void on first paint (§6.2 / §25.5).
+      if (this.vehiclePhysics) {
+        const lp = this.vehiclePhysics.getLocalPosition();
+        const ws = this.weatherSystem.getWeatherState();
+        this.simSkyFollowPos.set(lp.x, lp.y, lp.z);
+        this.skySystem.update({
+          timeOfDayHours: ws.timeOfDayHours,
+          weather: ws.weather,
+          followLocalPos: this.simSkyFollowPos,
+          presetProfile: this.presetManager.getProfile(),
+          dtS: 0.016,
+        });
+      }
+      this.updateCamera(0.016, true);
+      scene.render();
+
       this.fixedLoop.setMobileFpsMode(this.saveGame.mobileFpsMode);
       this.fixedLoop.start(
         (dt) => this.stepSimulation(dt),
@@ -837,6 +854,12 @@ export class GameController {
     }
 
     if (this.paused || this.inMenu) {
+      if (visualTick && typeof window !== 'undefined') {
+        const menuActions = this.inputManager.pollMenuGamepad();
+        for (const action of menuActions) {
+          window.dispatchEvent(new CustomEvent('dr-gamepad-menu-action', { detail: action }));
+        }
+      }
       this.updateCamera(dt, false);
       this.uiEmitTimerS += dt;
       if (this.uiEmitTimerS >= 0.15) {
@@ -1787,6 +1810,8 @@ export class GameController {
     const allowed: DiscreteInputAction[] = [];
     const spec = this.vehiclePhysics?.spec ?? null;
     const tel = this.vehiclePhysics?.getTelemetry() ?? null;
+    const maxGear = spec?.forwardGearRatios.length ?? 6;
+    let simulatedGear = tel?.gear ?? 1;
 
     for (const action of actions) {
       if (action === 'cycle_camera') {
@@ -1812,10 +1837,16 @@ export class GameController {
           continue;
         }
       } else if (action === 'gear_down') {
-        if (tel && tel.gear === 0 && tel.speedKmh > 5) {
+        if (tel && simulatedGear === 0 && tel.speedKmh > 5) {
           this.pushActionFeedback('Slow below 5 km/h before shifting to Reverse', 'warn');
           continue;
         }
+        if (simulatedGear > 1) simulatedGear--;
+        else if (simulatedGear === 1) simulatedGear = 0;
+        else if (simulatedGear === 0) simulatedGear = -1;
+      } else if (action === 'gear_up') {
+        if (simulatedGear === -1) simulatedGear = 0;
+        else if (simulatedGear < maxGear) simulatedGear++;
       }
       allowed.push(action);
     }

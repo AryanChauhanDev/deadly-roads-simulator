@@ -82,7 +82,25 @@ describe('MobileTouchControls — pure circular steering wheel drag math', () =>
     expect(Math.abs(moved.steer)).toBeLessThanOrEqual(1);
   });
 
-  it('uses horizontal fallback smoothly near hub center without atan2 singularity', () => {
+  it('starts neutral on rim grab (no 3/9-o-clock cliff jerk) and handles hub crossing without +/-180 deg snap', () => {
+    // Grabbing 3 o'clock or 9 o'clock starts neutral (steer === 0) until rotated.
+    const rightGrab = beginWheelDrag(cx + r, cy, rect);
+    expect(rightGrab.steer).toBe(0);
+    const leftGrab = beginWheelDrag(cx - r, cy, rect);
+    expect(leftGrab.steer).toBe(0);
+
+    // Sweeping from 3 o'clock clockwise 30 deg turns right smoothly from 0.
+    const rad30 = (30 * Math.PI) / 180;
+    const turned = updateWheelDrag(rightGrab.tracker, cx + Math.cos(rad30) * r, cy + Math.sin(rad30) * r, rect);
+    expect(turned.steer).toBeGreaterThan(0.18);
+    expect(turned.steer).toBeLessThan(0.28);
+
+    // Crossing through hub center and exiting on the opposite side must NOT snap +/-180 deg!
+    const inHub = updateWheelDrag(turned.tracker, cx + 2, cy, rect);
+    expect(inHub.tracker.wasInHub).toBe(true);
+    const leftExit = updateWheelDrag(inHub.tracker, cx - r, cy, rect);
+    expect(Math.abs(leftExit.steer - inHub.steer)).toBeLessThan(0.05);
+
     const start = beginWheelDrag(cx, cy, rect);
     expect(start.steer).toBeCloseTo(0, 5);
     const rightHub = updateWheelDrag(start.tracker, cx + 10, cy + 2, rect);
@@ -297,6 +315,43 @@ describe('MobileTouchControls — multi-pointer isolation, drawer, gating & pers
     const awdBtn = container.querySelector('[data-testid="touch-awd-btn"]') as HTMLButtonElement;
     expect(awdBtn).toBeTruthy();
     expect(awdBtn.disabled).toBe(true);
+  });
+
+  it('prevents real-iOS PointerEvent + TouchEvent double handbrake toggle and stuck throttle on pointercancel', () => {
+    const { latestInput, callbacks } = renderTouch({ handbrakeActive: true });
+    const gas = container.querySelector('[data-testid="touch-throttle"]') as HTMLElement;
+    const gearUp = container.querySelector('[data-testid="touch-gear-up"]') as HTMLElement;
+
+    // Simulate iOS Safari firing BOTH pointerdown and touchstart for the same GAS press while PARK is ON.
+    act(() => {
+      gas.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 50, clientX: 780, clientY: 310 }));
+      const touchEv = new Event('touchstart', { bubbles: true, cancelable: true }) as Event & {
+        changedTouches: Array<{ identifier: number; clientX: number; clientY: number }>;
+      };
+      Object.defineProperty(touchEv, 'changedTouches', {
+        value: [{ identifier: 0, clientX: 780, clientY: 310 }],
+      });
+      gas.dispatchEvent(touchEv);
+    });
+
+    // Handbrake MUST be toggled OFF exactly ONCE (never toggled OFF then immediately BACK ON!).
+    expect(callbacks.onToggleHandbrake).toHaveBeenCalledTimes(1);
+    expect(latestInput.throttle).toBe(1);
+
+    // pointercancel MUST completely release throttle (no orphaned t:0 touch owner stuck!).
+    act(() => {
+      gas.dispatchEvent(makePointerEvent('pointercancel', { pointerId: 50 }));
+    });
+    expect(latestInput.throttle).toBe(0);
+
+    // Touch tap on G+ fires immediately on pointerType='touch' pointerdown and deduplicates trailing click.
+    act(() => {
+      const touchPtr = makePointerEvent('pointerdown', { pointerId: 51 });
+      Object.defineProperty(touchPtr, 'pointerType', { value: 'touch' });
+      gearUp.dispatchEvent(touchPtr);
+      gearUp.click();
+    });
+    expect(callbacks.onGearUp).toHaveBeenCalledTimes(1);
   });
 
   it('persists touch layout modes (wheel/buttons/slider + leftHanded) cleanly', () => {

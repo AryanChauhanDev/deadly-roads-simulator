@@ -11,7 +11,12 @@ import type {
   WeatherId,
 } from '../schemas/index.ts';
 import type { ActionFeedbackNotice, MinimapData } from '../game/GameController.ts';
-import { getActionCapability } from '../engine/InputActionRegistry.ts';
+import {
+  formatActionPrimaryKey,
+  getActionCapability,
+  loadKeyBindings,
+  type KeyBindingMap,
+} from '../engine/InputActionRegistry.ts';
 import { APP_VERSION } from '../version.ts';
 import { Minimap } from './Minimap.tsx';
 import {
@@ -50,6 +55,7 @@ export interface GameplayHudProps {
   accessibility: AccessibilitySettings;
   actionFeedback?: ActionFeedbackNotice | null;
   swUpdatePending?: boolean;
+  touchControlsActive?: boolean;
   onCycleCamera: () => void;
   onToggleHudHidden: () => void;
   onToggleDevInspector: () => void;
@@ -138,6 +144,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   accessibility,
   actionFeedback = null,
   swUpdatePending = false,
+  touchControlsActive = false,
   onCycleCamera,
   onToggleHudHidden,
   onToggleDevInspector,
@@ -169,12 +176,21 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   gamepadConnected = false,
 }) => {
   const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
+  const [keyBindings, setKeyBindings] = useState<KeyBindingMap>(loadKeyBindings);
 
   useEffect(() => {
-    const sync = () => setHudPrefs(loadHudPreferences());
-    window.addEventListener('dr-hud-prefs-changed', sync);
-    return () => window.removeEventListener('dr-hud-prefs-changed', sync);
+    const syncPrefs = () => setHudPrefs(loadHudPreferences());
+    const syncKeys = () => setKeyBindings(loadKeyBindings());
+    window.addEventListener('dr-hud-prefs-changed', syncPrefs);
+    window.addEventListener('dr-keybindings-changed', syncKeys);
+    return () => {
+      window.removeEventListener('dr-hud-prefs-changed', syncPrefs);
+      window.removeEventListener('dr-keybindings-changed', syncKeys);
+    };
   }, []);
+
+  const k = (id: Parameters<typeof formatActionPrimaryKey>[1]) =>
+    formatActionPrimaryKey(keyBindings, id);
 
   const uiScaleStyle = {
     '--dr-ui-scale': String(accessibility.uiScale),
@@ -190,9 +206,9 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
           className="dr-hud-restore-btn"
           data-testid="btn-restore-hud"
           onClick={onToggleHudHidden}
-          title="Show HUD (Shift+H)"
+          title={`Show HUD (${k('toggle_hud')})`}
         >
-          Show HUD (Shift+H)
+          Show HUD ({k('toggle_hud')})
         </button>
       </div>
     );
@@ -250,7 +266,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
 
   return (
     <div
-      className={`dr-hud-layer dr-hud-profile-${hudPrefs.profile} ${rootClass} ${isCab ? `dr-hud-cab dr-hud-cab-${vehicle.driveHand.toLowerCase()}` : ''}`}
+      className={`dr-hud-layer dr-hud-profile-${hudPrefs.profile} ${touchControlsActive ? 'dr-hud-touch-active' : ''} ${rootClass} ${isCab ? `dr-hud-cab dr-hud-cab-${vehicle.driveHand.toLowerCase()}` : ''}`}
       style={uiScaleStyle}
       data-testid="gameplay-hud"
     >
@@ -266,10 +282,13 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
 
           <div className="dr-hud-divider" />
 
-          <div className="dr-hud-metric">
+          <div className="dr-hud-metric dr-hud-metric-stop">
             <span className="dr-hud-metric-label">Next Stop</span>
-            <span className="dr-hud-metric-value dr-mono" data-testid="hud-next-stop">
-              {nextStopName ?? 'Corridor'} · {formatDistanceByUnit(nextStopDistanceM, hudPrefs.speedUnit)}
+            <span className="dr-hud-metric-value dr-hud-stop-value" data-testid="hud-next-stop">
+              <span className="dr-next-stop-name">{nextStopName ?? 'Corridor'}</span>
+              <span className="dr-next-stop-dist dr-mono">
+                · {formatDistanceByUnit(nextStopDistanceM, hudPrefs.speedUnit)}
+              </span>
             </span>
           </div>
 
@@ -346,7 +365,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             className="dr-hud-icon-btn"
             data-testid="hud-camera-btn"
             onClick={onCycleCamera}
-            title="Cycle Camera (C)"
+            title={`Cycle Camera (${k('cycle_camera')})`}
           >
             <IconCamera size={14} />
             <span>{CAMERA_LABELS[snapshot.cameraMode]}</span>
@@ -377,7 +396,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
               className="dr-hud-icon-btn"
               data-testid="hud-photo-btn"
               onClick={onOpenPhotoMode}
-              title="Photo mode (P)"
+              title={`Photo mode (${k('photo_mode')})`}
             >
               Photo
             </button>
@@ -409,7 +428,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             className="dr-hud-icon-btn"
             data-testid="hud-hide-btn"
             onClick={onToggleHudHidden}
-            title="Hide HUD (Shift+H)"
+            title={`Hide HUD (${k('toggle_hud')})`}
           >
             Hide
           </button>
@@ -419,7 +438,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             data-testid="hud-inspector-btn"
             aria-pressed={devInspectorOpen}
             onClick={onToggleDevInspector}
-            title="Developer Inspector (F9)"
+            title={`Developer Inspector (${k('toggle_dev_inspector')})`}
           >
             QA
           </button>
@@ -528,7 +547,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             <div className="dr-hud-card" data-testid="hud-passenger-card">
               <div className="dr-row-between">
                 <span className="dr-hud-metric-label">
-                  Passengers ({missionState.aboardPassengers}) · {doorsCap.available ? 'G for doors' : 'Stop to board'}
+                  Passengers ({missionState.aboardPassengers}) ·{' '}
+                  {doorsCap.available ? `${k('toggle_doors')} for doors` : 'Stop to board'}
                 </span>
                 <span
                   className={PANIC_BADGE_CLASSES[missionState.panicLevel]}
@@ -680,9 +700,11 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
           {isCab && <summary className="dr-btn dr-cab-controls-toggle">Vehicle controls</summary>}
           <div className="dr-cluster" aria-label="Vehicle Instrument Cluster">
             <div className="dr-cluster-vehicle">
-              <span>{vehicleSpec ? `${vehicleSpec.brand} ${vehicleSpec.name}` : vehicle.vehicleId}</span>
-              <span>
-                {vehicle.driveHand} · {vehicle.category.toUpperCase()}
+              <span className="dr-cluster-vehicle-name">
+                {vehicleSpec ? `${vehicleSpec.brand} ${vehicleSpec.name}` : vehicle.vehicleId}
+              </span>
+              <span className="dr-cluster-vehicle-meta">
+                {vehicle.driveHand}
                 {vehicleSpec ? ` · ${vehicleSpec.drivetrain}` : ''}
               </span>
             </div>
@@ -721,8 +743,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                     type="button"
                     className="dr-gear-step-btn"
                     data-testid="hud-gear-down"
-                    aria-label="Shift gear down"
-                    title="Shift down (,)"
+                    aria-label={`Shift gear down (${k('gear_down')})`}
+                    title={`Shift down (${k('gear_down')})`}
                     onClick={onGearDown}
                   >
                     <IconChevronDown size={12} />
@@ -736,8 +758,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                     type="button"
                     className="dr-gear-step-btn"
                     data-testid="hud-gear-up"
-                    aria-label="Shift gear up"
-                    title="Shift up (.)"
+                    aria-label={`Shift gear up (${k('gear_up')})`}
+                    title={`Shift up (${k('gear_up')})`}
                     onClick={onGearUp}
                   >
                     <IconChevronUp size={12} />
@@ -792,8 +814,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   className={`dr-pill ${vehicle.lowRange ? 'on' : ''}`}
                   data-testid="pill-low-range"
                   aria-pressed={vehicle.lowRange}
-                  aria-label="Low range 4L (L)"
-                  title="Low range 4L (L)"
+                  aria-label={`Low range 4L (${k('toggle_low_range')})`}
+                  title={`Low range 4L (${k('toggle_low_range')})`}
                   onClick={onToggleLowRange}
                 >
                   4L
@@ -803,8 +825,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   className={`dr-pill ${vehicle.diffLock ? 'on' : ''}`}
                   data-testid="pill-diff-lock"
                   aria-pressed={vehicle.diffLock}
-                  aria-label="Differential lock (X)"
-                  title="Differential lock (X)"
+                  aria-label={`Differential lock (${k('toggle_diff_lock')})`}
+                  title={`Differential lock (${k('toggle_diff_lock')})`}
                   onClick={onToggleDiffLock}
                 >
                   DIFF
@@ -815,8 +837,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   data-testid="pill-awd"
                   aria-pressed={vehicle.awdEngaged}
                   disabled={!awdCap.available}
-                  aria-label="All-wheel drive (U)"
-                  title={awdCap.available ? 'All-wheel drive (U)' : awdCap.reason}
+                  aria-label={`All-wheel drive (${k('toggle_awd')})`}
+                  title={awdCap.available ? `All-wheel drive (${k('toggle_awd')})` : awdCap.reason}
                   onClick={onToggleAwd}
                 >
                   AWD
@@ -826,8 +848,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   className={`dr-pill ${vehicle.retarderActive ? 'on' : ''}`}
                   data-testid="pill-retarder"
                   aria-pressed={vehicle.retarderActive}
-                  aria-label="Retarder (B)"
-                  title="Retarder (B)"
+                  aria-label={`Retarder (${k('toggle_retarder')})`}
+                  title={`Retarder (${k('toggle_retarder')})`}
                   onClick={onToggleRetarder}
                 >
                   RET
@@ -837,8 +859,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   className={`dr-pill ${vehicle.handbrake ? 'danger-on' : ''}`}
                   data-testid="pill-handbrake"
                   aria-pressed={vehicle.handbrake}
-                  aria-label="Park brake (Space)"
-                  title="Park brake (Space)"
+                  aria-label={`Park brake (${k('toggle_handbrake')})`}
+                  title={`Park brake (${k('toggle_handbrake')})`}
                   onClick={onToggleHandbrake}
                 >
                   PARK
@@ -848,8 +870,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   className={`dr-pill ${vehicle.headlights ? 'on' : ''}`}
                   data-testid="pill-lights"
                   aria-pressed={vehicle.headlights}
-                  aria-label="Headlights (F)"
-                  title="Headlights (F)"
+                  aria-label={`Headlights (${k('toggle_headlights')})`}
+                  title={`Headlights (${k('toggle_headlights')})`}
                   onClick={onToggleHeadlights}
                 >
                   LIGHTS
@@ -859,8 +881,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   className={`dr-pill ${vehicle.wipersActive ? 'on' : ''}`}
                   data-testid="pill-wipers"
                   aria-pressed={vehicle.wipersActive}
-                  aria-label="Wipers (V)"
-                  title="Wipers (V)"
+                  aria-label={`Wipers (${k('toggle_wipers')})`}
+                  title={`Wipers (${k('toggle_wipers')})`}
                   onClick={onToggleWipers}
                 >
                   WIPERS
@@ -871,8 +893,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                     className={`dr-pill ${vehicle.turnSignal === 'left' ? 'on' : ''}`}
                     data-testid="pill-signal-left"
                     aria-pressed={vehicle.turnSignal === 'left'}
-                    aria-label="Left indicator (Q)"
-                    title="Left turn signal (Q)"
+                    aria-label={`Left indicator (${k('signal_left')})`}
+                    title={`Left turn signal (${k('signal_left')})`}
                     onClick={onSignalLeft}
                   >
                     <IconChevronLeft size={12} />
@@ -884,8 +906,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                     className={`dr-pill ${vehicle.turnSignal === 'right' ? 'on' : ''}`}
                     data-testid="pill-signal-right"
                     aria-pressed={vehicle.turnSignal === 'right'}
-                    aria-label="Right indicator (E)"
-                    title="Right turn signal (E)"
+                    aria-label={`Right indicator (${k('signal_right')})`}
+                    title={`Right turn signal (${k('signal_right')})`}
                     onClick={onSignalRight}
                   >
                     <IconChevronRight size={12} />
@@ -897,8 +919,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                     className={`dr-pill ${vehicle.hazardLights ? 'danger-on' : ''}`}
                     data-testid="pill-hazards"
                     aria-pressed={vehicle.hazardLights}
-                    aria-label="Hazard flashers (Z)"
-                    title="Hazard flashers (Z)"
+                    aria-label={`Hazard flashers (${k('toggle_hazards')})`}
+                    title={`Hazard flashers (${k('toggle_hazards')})`}
                     onClick={onToggleHazards}
                   >
                     HAZ
@@ -911,8 +933,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                     data-testid="pill-doors"
                     aria-pressed={vehicle.doorsOpen}
                     disabled={!doorsCap.available}
-                    aria-label="Bus doors (G)"
-                    title={doorsCap.available ? 'Toggle bus doors (G)' : doorsCap.reason}
+                    aria-label={`Bus doors (${k('toggle_doors')})`}
+                    title={doorsCap.available ? `Toggle bus doors (${k('toggle_doors')})` : doorsCap.reason}
                     onClick={onToggleDoors}
                   >
                     DOORS
@@ -922,8 +944,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   type="button"
                   className="dr-pill on"
                   data-testid="pill-drive-hand"
-                  aria-label={`Drive hand ${vehicle.driveHand}, toggle (T)`}
-                  title="Toggle drive hand (T)"
+                  aria-label={`Drive hand ${vehicle.driveHand}, toggle (${k('toggle_drive_hand')})`}
+                  title={`Toggle drive hand (${k('toggle_drive_hand')})`}
                   onClick={onToggleDriveHand}
                 >
                   {vehicle.driveHand}

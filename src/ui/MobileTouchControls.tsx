@@ -74,6 +74,7 @@ export interface WheelDragTracker {
   lastAngleRad: number;
   accumulatedRad: number;
   startX: number;
+  wasInHub?: boolean;
 }
 
 export function beginWheelDrag(
@@ -85,17 +86,21 @@ export function beginWheelDrag(
   const cy = rect.top + rect.height * 0.5;
   const dx = clientX - cx;
   const dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
   const radius = Math.max(12, Math.min(rect.width, rect.height) * 0.5);
-  const initialHoriz = Math.max(-1, Math.min(1, dx / (radius * 0.85)));
+  const inHub = dist < radius * 0.26;
   const angle = Math.atan2(dy, dx);
+  // Start neutral on rim grab so placing a thumb at 9-and-3 never jerks the
+  // truck toward a cliff before the player actually rotates the wheel.
   return {
     tracker: {
       active: true,
       lastAngleRad: angle,
-      accumulatedRad: initialHoriz * ((125 * Math.PI) / 180),
+      accumulatedRad: 0,
       startX: clientX,
+      wasInHub: inHub,
     },
-    steer: initialHoriz,
+    steer: 0,
   };
 }
 
@@ -117,12 +122,22 @@ export function updateWheelDrag(
     // Near hub center: smooth horizontal translation without angle singularity.
     const steer = Math.max(-1, Math.min(1, dx / (radius * 0.85)));
     return {
-      tracker: { ...tracker, accumulatedRad: steer * maxTurnRad },
+      tracker: { ...tracker, accumulatedRad: steer * maxTurnRad, wasInHub: true },
       steer,
     };
   }
 
   const angle = Math.atan2(dy, dx);
+  if (tracker.wasInHub) {
+    // First sample leaving the hub: re-anchor angle cleanly so crossing the
+    // center of the wheel never produces a +/-180 deg discontinuity jump.
+    const steer = Math.max(-1, Math.min(1, tracker.accumulatedRad / maxTurnRad));
+    return {
+      tracker: { ...tracker, lastAngleRad: angle, wasInHub: false },
+      steer,
+    };
+  }
+
   let delta = angle - tracker.lastAngleRad;
   // Unwrap across +/-PI discontinuity so dragging past 180 deg never snaps.
   while (delta > Math.PI) delta -= Math.PI * 2;
@@ -130,7 +145,7 @@ export function updateWheelDrag(
 
   const nextAccum = Math.max(-maxTurnRad, Math.min(maxTurnRad, tracker.accumulatedRad + delta));
   return {
-    tracker: { ...tracker, lastAngleRad: angle, accumulatedRad: nextAccum },
+    tracker: { ...tracker, lastAngleRad: angle, accumulatedRad: nextAccum, wasInHub: false },
     steer: Math.max(-1, Math.min(1, nextAccum / maxTurnRad)),
   };
 }
@@ -173,7 +188,7 @@ export interface MobileTouchControlsProps {
   onRecenterTilt?: () => void;
 }
 
-function detectTouchDevice(): boolean {
+export function detectTouchDevice(): boolean {
   if (typeof window === 'undefined') return false;
   return (
     'ontouchstart' in window ||
@@ -251,10 +266,19 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   const analogRef = useRef(0);
   const handbrakeRef = useRef(handbrakeActive);
   handbrakeRef.current = handbrakeActive;
+  const handbrakeReleasePendingRef = useRef(false);
+  if (!handbrakeActive) {
+    handbrakeReleasePendingRef.current = false;
+  }
   const onTouchInputRef = useRef(onTouchInput);
   onTouchInputRef.current = onTouchInput;
   const onToggleHandbrakeRef = useRef(onToggleHandbrake);
   onToggleHandbrakeRef.current = onToggleHandbrake;
+
+  // Guard against double PointerEvent + TouchEvent firing on real iOS/Android
+  // (where both fire for the same finger, risking duplicate ownership & double toggles).
+  const pointerActiveRef = useRef(false);
+  const lastTouchTapByKey = useRef(new Map<string, number>());
 
   // Separate pointer ownership maps: string keys distinguish pointer vs touch fallback cleanly.
   const buttonOwners = useRef(new Map<string, HeldKey>());
@@ -264,6 +288,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     lastAngleRad: 0,
     accumulatedRad: 0,
     startX: 0,
+    wasInHub: false,
   });
 
   const emitNow = useCallback(() => {
@@ -301,6 +326,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     buttonOwners.current.clear();
     steerPointerOwner.current = null;
     wheelTracker.current.active = false;
+    handbrakeReleasePendingRef.current = false;
     activeRef.current = { ...ZERO_HELD };
     analogRef.current = 0;
     setActive(ZERO_HELD);
@@ -348,7 +374,8 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
 
   const pressKey = useCallback(
     (ownerKey: string, key: HeldKey) => {
-      if (key === 'throttle' && handbrakeRef.current) {
+      if (key === 'throttle' && handbrakeRef.current && !handbrakeReleasePendingRef.current) {
+        handbrakeReleasePendingRef.current = true;
         onToggleHandbrakeRef.current();
       }
       buttonOwners.current.set(ownerKey, key);
@@ -378,8 +405,26 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
 
   if (!visible) return null;
 
+  const tapAction = (actionKey: string, fn: (() => void) | undefined) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType !== 'touch') return;
+      e.preventDefault();
+      lastTouchTapByKey.current.set(actionKey, performance.now());
+      fn?.();
+    },
+    onClick: () => {
+      const last = lastTouchTapByKey.current.get(actionKey);
+      if (last !== undefined && performance.now() - last < 450) {
+        lastTouchTapByKey.current.delete(actionKey);
+        return;
+      }
+      fn?.();
+    },
+  });
+
   const hold = (key: HeldKey) => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      pointerActiveRef.current = true;
       e.preventDefault();
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -398,19 +443,22 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     onLostPointerCapture: (e: React.PointerEvent<HTMLButtonElement>) => {
       releaseOwner(`p:${e.pointerId}`);
     },
-    // TouchEvent compatibility for synthetic touch scripts and legacy iOS fallback
-    // (keyed separately as `t:<id>` so pointer and touch never overwrite each other).
+    // TouchEvent fallback ONLY when native PointerEvents have not fired
+    // (prevents duplicate owner keys & double handbrake toggle on real iOS/Android).
     onTouchStart: (e: React.TouchEvent<HTMLButtonElement>) => {
+      if (pointerActiveRef.current) return;
       for (const t of Array.from(e.changedTouches)) {
         pressKey(`t:${t.identifier}`, key);
       }
     },
     onTouchEnd: (e: React.TouchEvent<HTMLButtonElement>) => {
+      if (pointerActiveRef.current) return;
       for (const t of Array.from(e.changedTouches)) {
         releaseOwner(`t:${t.identifier}`);
       }
     },
     onTouchCancel: (e: React.TouchEvent<HTMLButtonElement>) => {
+      if (pointerActiveRef.current) return;
       for (const t of Array.from(e.changedTouches)) {
         releaseOwner(`t:${t.identifier}`);
       }
@@ -464,6 +512,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
 
   const analogHandlers = {
     onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      pointerActiveRef.current = true;
       e.preventDefault();
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -486,21 +535,25 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
       handleAnalogEnd(`p:${e.pointerId}`);
     },
     onTouchStart: (e: React.TouchEvent<HTMLDivElement>) => {
+      if (pointerActiveRef.current) return;
       const t = e.changedTouches[0];
       if (!t) return;
       handleAnalogStart(`t:${t.identifier}`, t.clientX, t.clientY, e.currentTarget);
     },
     onTouchMove: (e: React.TouchEvent<HTMLDivElement>) => {
+      if (pointerActiveRef.current) return;
       for (const t of Array.from(e.changedTouches)) {
         handleAnalogMove(`t:${t.identifier}`, t.clientX, t.clientY, e.currentTarget);
       }
     },
     onTouchEnd: (e: React.TouchEvent<HTMLDivElement>) => {
+      if (pointerActiveRef.current) return;
       for (const t of Array.from(e.changedTouches)) {
         handleAnalogEnd(`t:${t.identifier}`);
       }
     },
     onTouchCancel: (e: React.TouchEvent<HTMLDivElement>) => {
+      if (pointerActiveRef.current) return;
       for (const t of Array.from(e.changedTouches)) {
         handleAnalogEnd(`t:${t.identifier}`);
       }
@@ -624,7 +677,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
           data-testid="touch-vehicle-drawer-btn"
           aria-expanded={drawerOpen}
           aria-label="Vehicle controls drawer"
-          onClick={() => setDrawerOpen((v) => !v)}
+          {...tapAction('veh', () => setDrawerOpen((v) => !v))}
         >
           <IconSliders size={18} />
           <span>VEH</span>
@@ -653,7 +706,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
           data-testid="touch-handbrake-btn"
           aria-pressed={handbrakeActive}
           aria-label={handbrakeActive ? 'Release parking brake' : 'Engage parking brake'}
-          onClick={onToggleHandbrake}
+          {...tapAction('park', onToggleHandbrake)}
         >
           <IconParkBrake size={18} />
           <span>{handbrakeActive ? 'PARK' : 'P'}</span>
@@ -663,7 +716,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
           className="dr-touch-mini-btn"
           data-testid="touch-gear-up"
           aria-label="Shift gear up"
-          onClick={() => onGearUp?.()}
+          {...tapAction('gear-up', onGearUp)}
         >
           <IconChevronUp size={18} />
           <span>G+</span>
@@ -673,7 +726,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
           className="dr-touch-mini-btn"
           data-testid="touch-gear-down"
           aria-label="Shift gear down"
-          onClick={() => onGearDown?.()}
+          {...tapAction('gear-down', onGearDown)}
         >
           <IconChevronDown size={18} />
           <span>G-</span>
@@ -726,7 +779,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
           className="dr-touch-top-btn"
           data-testid="touch-camera-btn"
           aria-label={`Switch camera, currently ${cameraMode}`}
-          onClick={onCycleCamera}
+          {...tapAction('cam', onCycleCamera)}
         >
           <IconCamera size={18} />
           <span>{cameraMode.toUpperCase()}</span>
@@ -736,7 +789,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
           className="dr-touch-top-btn"
           data-testid="touch-menu-btn"
           aria-label="Pause and open menu"
-          onClick={() => onOpenMenu?.()}
+          {...tapAction('menu', onOpenMenu)}
         >
           <IconPause size={18} />
           <span>MENU</span>
@@ -754,7 +807,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             aria-label="Dismiss rotate suggestion"
             onClick={() => setRotateHintDismissed(true)}
           >
-            OK
+            Dismiss
           </button>
         </div>
       )}
@@ -772,7 +825,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             className={`dr-touch-drawer-btn ${headlightsActive ? 'on' : ''}`}
             data-testid="touch-lights-btn"
             aria-pressed={headlightsActive}
-            onClick={onToggleHeadlights}
+            {...tapAction('lights', onToggleHeadlights)}
           >
             <IconHeadlights size={18} />
             <span>Lights</span>
@@ -782,7 +835,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             className={`dr-touch-drawer-btn ${wipersActive ? 'on' : ''}`}
             data-testid="touch-wipers-btn"
             aria-pressed={wipersActive}
-            onClick={() => onToggleWipers?.()}
+            {...tapAction('wipers', onToggleWipers)}
           >
             <IconWipers size={18} />
             <span>Wipers</span>
@@ -792,7 +845,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             className={`dr-touch-drawer-btn ${turnSignal === 'left' ? 'on' : ''}`}
             data-testid="touch-signal-left"
             aria-pressed={turnSignal === 'left'}
-            onClick={() => onSignalLeft?.()}
+            {...tapAction('sig-l', onSignalLeft)}
           >
             <IconChevronLeft size={18} />
             <span>Left</span>
@@ -802,7 +855,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             className={`dr-touch-drawer-btn ${turnSignal === 'right' ? 'on' : ''}`}
             data-testid="touch-signal-right"
             aria-pressed={turnSignal === 'right'}
-            onClick={() => onSignalRight?.()}
+            {...tapAction('sig-r', onSignalRight)}
           >
             <IconChevronRight size={18} />
             <span>Right</span>
@@ -812,7 +865,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             className={`dr-touch-drawer-btn ${hazardLights ? 'danger-on' : ''}`}
             data-testid="touch-hazards-btn"
             aria-pressed={hazardLights}
-            onClick={() => onToggleHazards?.()}
+            {...tapAction('hazards', onToggleHazards)}
           >
             <IconHazard size={18} />
             <span>Hazard</span>
@@ -822,7 +875,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             className={`dr-touch-drawer-btn ${lowRange ? 'on' : ''}`}
             data-testid="touch-4l-btn"
             aria-pressed={lowRange}
-            onClick={() => onToggleLowRange?.()}
+            {...tapAction('4l', onToggleLowRange)}
           >
             <span>4L</span>
           </button>
@@ -831,7 +884,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             className={`dr-touch-drawer-btn ${diffLock ? 'on' : ''}`}
             data-testid="touch-diff-btn"
             aria-pressed={diffLock}
-            onClick={() => onToggleDiffLock?.()}
+            {...tapAction('diff', onToggleDiffLock)}
           >
             <span>DIFF</span>
           </button>
@@ -842,7 +895,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             aria-pressed={awdEngaged}
             disabled={!canUseAwd}
             title={canUseAwd ? 'Toggle AWD' : '4x2 drivetrain — AWD unavailable'}
-            onClick={() => onToggleAwd?.()}
+            {...tapAction('awd', canUseAwd ? onToggleAwd : undefined)}
           >
             <span>AWD</span>
           </button>
@@ -851,7 +904,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             className={`dr-touch-drawer-btn ${retarderActive ? 'on' : ''}`}
             data-testid="touch-retarder-btn"
             aria-pressed={retarderActive}
-            onClick={() => onToggleRetarder?.()}
+            {...tapAction('ret', onToggleRetarder)}
           >
             <span>RET</span>
           </button>
@@ -861,7 +914,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
               className={`dr-touch-drawer-btn ${doorsOpen ? 'on' : ''}`}
               data-testid="touch-doors-btn"
               aria-pressed={doorsOpen}
-              onClick={() => onToggleDoors?.()}
+              {...tapAction('doors', onToggleDoors)}
             >
               <IconDoors size={18} />
               <span>Doors</span>

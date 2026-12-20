@@ -33,7 +33,7 @@ export const SW_UPDATE_POLL_MS = 60_000;
 export const SW_RELOAD_MIN_INTERVAL_MS = 30_000;
 
 let safeCheckpointFn: () => boolean = () => true;
-let deferredReloadAction: (() => void) | null = null;
+let deferredReloadAction: (() => boolean) | null = null;
 let updatePendingFlag = false;
 
 export function setSwSafeCheckpointPredicate(fn: () => boolean): void {
@@ -44,14 +44,19 @@ export function isSwUpdatePending(): boolean {
   return updatePendingFlag;
 }
 
+export function resetSwUpdateStateForTests(): void {
+  safeCheckpointFn = () => true;
+  deferredReloadAction = null;
+  updatePendingFlag = false;
+}
+
 export function flushPendingSwReload(): boolean {
   if (!deferredReloadAction) return false;
   if (!safeCheckpointFn()) return false;
   const action = deferredReloadAction;
   deferredReloadAction = null;
   updatePendingFlag = false;
-  action();
-  return true;
+  return action();
 }
 
 export function shouldReloadForNewWorker(args: {
@@ -76,26 +81,28 @@ export async function registerServiceWorkerWithAutoUpdate(
 ): Promise<boolean> {
   const hadControllerAtLoad = deps.serviceWorker.controller != null;
   let reloaded = false;
-  const performReload = () => {
-    if (reloaded) return;
+  const canReloadNow = (): boolean => {
+    if (reloaded) return false;
     const raw = deps.sessionGet(SW_RELOAD_GUARD_KEY);
     const last = raw === null ? null : Number(raw);
-    if (
-      !shouldReloadForNewWorker({
-        hadControllerAtLoad,
-        lastReloadAtMs: Number.isFinite(last) ? last : null,
-        nowMs: deps.now(),
-      })
-    ) {
-      return;
-    }
+    return shouldReloadForNewWorker({
+      hadControllerAtLoad,
+      lastReloadAtMs: Number.isFinite(last) ? last : null,
+      nowMs: deps.now(),
+    });
+  };
+  const performReload = (): boolean => {
+    if (!canReloadNow()) return false;
     reloaded = true;
     deps.sessionSet(SW_RELOAD_GUARD_KEY, String(deps.now()));
     deps.reload();
+    return true;
   };
 
   deps.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded) return;
+    // First-ever SW install (no prior controller) or inside reload-loop guard:
+    // never show a false "new build ready" banner or schedule a reload.
+    if (!canReloadNow()) return;
     if (deps.isSafeToReload && !deps.isSafeToReload()) {
       updatePendingFlag = true;
       deferredReloadAction = performReload;

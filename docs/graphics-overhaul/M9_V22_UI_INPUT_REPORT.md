@@ -24,28 +24,30 @@
 ## 2. Substantive Changes Shipped (`v0.9.5`)
 
 - **Authoritative Input System (§24)**:
-  - `src/engine/InputActionRegistry.ts`: 24-action single source of truth, vehicle capability predicates (`toggle_doors` bus+stopped, `toggle_awd` non-4x2), conflict-detecting `applyKeyRebind` (`block`/`swap`), `localStorage` persistence (`dr-keybindings-v1`).
-  - `src/engine/InputManager.ts`: Live remapping listener, `InputContext` (`driving`/`menu`/`modal`), editable-target guard (`input`/`textarea`/`select`/`contentEditable`), `blur` + `visibilitychange` full keyboard+touch wipe, deterministic `brakePriority` arbitration, multi-slot gamepad discovery + disconnect latch cleanup + D-pad/Start edges, tilt low-pass + recenter.
-  - `src/game/GameController.ts`: Moved chunk requests, water animation, sky updates, and wheel contact sampling to 60 Hz `visualTick`; eliminated hot-loop `Vector3` allocations; cached interior meshes on spawn; added reverse-while-moving guard (> 5 km/h) and `actionFeedback` surface; wired `syncInputContext()` and `setModalInputLock()`.
+  - `src/engine/InputActionRegistry.ts`: 24-action single source of truth, vehicle capability predicates (`toggle_doors` bus+stopped, `toggle_awd` non-4x2), conflict-detecting `applyKeyRebind` (`block`/`swap`, preserving secondary bindings and protecting locked system keys including `F9`/`Escape`), per-action `unbindActionKey`, `localStorage` persistence (`dr-keybindings-v1`).
+  - `src/engine/InputManager.ts`: Live remapping listener, `InputContext` (`driving`/`menu`/`modal`), editable-target guard (`input`/`textarea`/`select`/`contentEditable`), OS modifier chord guard (`Cmd`/`Ctrl`/`Alt`) + `Shift+H` air-horn guard + macOS `Meta` keyup wipe, `blur` + `visibilitychange` full keyboard+touch wipe, deterministic `brakePriority` arbitration, multi-slot gamepad discovery + disconnect latch cleanup + menu-context gamepad navigation (`pollMenuGamepad()` + context-switch button latch), tilt low-pass + recenter.
+  - `src/game/GameController.ts`: Moved chunk requests, water animation, sky updates, and wheel contact sampling to 60 Hz `visualTick`; eliminated hot-loop `Vector3` allocations; cached interior meshes on spawn; primed initial `skySystem.update()` + `updateCamera()` + synchronous `scene.render()` at boot so Main Menu displays lit 3D Himalayan scenery on frame 1; added single-tick multi-`gear_down` reverse guard (> 5 km/h) and `actionFeedback` surface; wired `syncInputContext()`, `setModalInputLock()`, and menu-context gamepad event dispatch (`dr-gamepad-menu-action`).
 - **Safe Service Worker Checkpoints (§9)**:
-  - `src/pwa/registerServiceWorker.ts`: Defers reload during active driving (`isSafeToReload()`), dispatches `dr-sw-update-pending` for a non-blocking HUD notice, and flushes cleanly on next pause/menu (`flushPendingSwReload()`).
+  - `src/pwa/registerServiceWorker.ts`: Defers reload during active driving (`isSafeToReload()`), checks `hadControllerAtLoad && canReloadNow()` before emitting `dr-sw-update-pending` (preventing false permanent banner on first install or inside 30s reload-loop guard), and returns boolean reload outcome from `flushPendingSwReload()`.
 - **World-Class Expedition UI & Ergonomic Mobile Controls (§25)**:
   - `src/ui/Icons.tsx`: Original 24×24 stroke SVG icon library (zero emoji) + rotating spoked `IconTouchWheelGraphic`.
   - `src/ui/hudPreferences.ts`: Persisted HUD profile (`minimal/standard/detailed`), `km/h`/`mph`, touch scale/opacity, brake priority, deterministic blocked-driving notices, and level-accurate mission/stop resolution across all 7 levels.
-  - `src/ui/MobileTouchControls.tsx`: True rotating circular wheel (`beginWheelDrag` / `updateWheelDrag` with `±π` wrap protection), isolated per-pointer ownership, top-right `CAM` + `MENU`, left `VEH` 2-row drawer + `HORN`, bottom-center tabular speed/gear/RPM readout, right `PARK`/`G+`/`G-` + independent `BRAKE` & `GAS` pedals, full Left-Handed mirror, `>= 44×44px` minimum targets.
-  - `src/ui/MainMenu.tsx`, `src/ui/GarageModal.tsx`, `src/ui/SettingsModal.tsx`, `src/ui/GameplayHud.tsx`, `src/ui/ExpeditionBoot.tsx`, `src/ui/Minimap.tsx`, `src/ui/styles.css`, `src/App.tsx`: Unified §25.2 slate-charcoal/sandstone/ivory/alpine-blue token system, open 3D showroom turntable, interactive keyboard remapper, stabilized callbacks & memoized HUD/Minimap.
+  - `src/ui/useModalFocusTrap.ts`: Accessible modal focus trap (initial focus, `Tab`/`Shift+Tab` cycle, focus restoration to trigger on close) wired into `GarageModal` and `SettingsModal`.
+  - `src/ui/MobileTouchControls.tsx`: Neutral-start rotating circular wheel (`beginWheelDrag` = `0°` on rim grab, `±180°` unwrap + hub-crossing angle re-anchor), isolated per-pointer ownership with PointerEvent/TouchEvent double-fire suppression, handbrake-release deduplication, multi-touch `onPointerDown` discrete buttons (`tapAction`), top-right `CAM` + `MENU`, left `VEH` 2-row drawer + `HORN`, bottom-center tabular speed/gear/RPM readout, right `PARK`/`G+`/`G-` + independent `BRAKE` & `GAS` pedals, full Left-Handed mirror in both landscape and portrait, `>= 44×44px` minimum targets (incl. explicit `Dismiss` rotate hint).
+  - `src/ui/MainMenu.tsx`, `src/ui/GarageModal.tsx`, `src/ui/SettingsModal.tsx`, `src/ui/GameplayHud.tsx`, `src/ui/ExpeditionBoot.tsx`, `src/ui/Minimap.tsx`, `src/ui/styles.css`, `src/App.tsx`: Unified §25.2 slate-charcoal/sandstone/ivory/alpine-blue token system, root `--dr-ui-scale` (`100%/125%/150%`, `0.85–1.50`), open 3D showroom turntable (`570px / 44.5%` center, non-clipped `TRACTORS 50` tab), interactive keyboard remapper (`H → J → H`, `P → K` Photo Mode, per-action unbind, live HUD keybinding tooltip sync), smart non-clipped Minimap node labels & top-left `N` compass, single-row desktop quick bar (`18.7%` 720p HUD footprint), narrow desktop non-touch HUD preservation (`820×680`), preserved mobile Next Stop distance, and memoized HUD/Minimap.
 
 ---
 
 ## 3. Verification Summary
 
 - `npm run typecheck`: **PASS**
-- `npm run test:unit`: **PASS — 28 files, 1,080/1,080 tests** (up from 454)
-- `npm run build`: **PASS** (PWA precache 183 entries, `8,565.46 KiB`)
+- `npm run test:unit`: **PASS — 28 files, 1,087/1,087 tests** (up from 454 baseline; +633 real tests)
+- `npm run build`: **PASS** (PWA precache 183 entries)
 - `node scripts/validate-fleet.mjs`: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 existing warning on 5 models > 400 KB)
-- `node scripts/v22-visual-qa.mjs` (Playwright Chromium + SwiftShader): **0 console errors, 0 page errors, 0 bounding-box overlaps** across Desktop `1280×720`, `1920×1080`, Mobile Landscape `844×390` (normal, `VEH` drawer, left-handed mirror), and Mobile Portrait `390×844`; 15 screenshots visually inspected.
-- `npx playwright test tests/e2e/expedition-boot.spec.ts --project=desktop-chromium`: **2/2 PASSED**
+- `node scripts/v22-visual-qa.mjs` (Playwright Chromium + SwiftShader): **0 console errors, 0 page errors, 0 bounding-box overlaps** across Desktop `1280×720` (`hudCoveragePct: 18.7%`, `tractorsTabClipped: false`, `photoModeOpenedByRebind: true`), Narrow Desktop `820×680` (`narrowDesktopHudVisible`), `1920×1080`, Mobile Landscape `844×390` (normal, `VEH` drawer, left-handed mirror), and Mobile Portrait `390×844` (normal + `portraitLeftHandedSwapped: true`, `portraitStopDistVisible: true`); first-paint 3D menu scenery verified across all 4 viewports.
+- `npx playwright test tests/e2e/expedition-boot.spec.ts --project=desktop-chromium`: **2/2 PASSED** (`1.1m`)
 - `npx playwright test tests/e2e/deadly-roads.spec.ts --project=desktop-chromium`: **0/2 PASSED** (Test 1 timed out at 150s on Ultra SwiftShader CPU frames; Test 2 expects legacy pre-M3 `garage-select-himachal-sherpa-420` & owner-disabled `recovery-modal`).
+- §25.12 100-Point Rubric (exact 8-category weights): **79 / 100 verified headless** (21 points explicitly withheld pending physical Mac/iPhone 17/gamepad/screen-reader hardware validation and remaining visual/roadmap scope; see `docs/UI_VERIFICATION.md`).
 
 ---
 

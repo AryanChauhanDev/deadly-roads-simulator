@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { BootStage } from './game/bootStages.ts';
-import type { TouchInputState } from './engine/InputManager.ts';
+import type { MenuGamepadAction, TouchInputState } from './engine/InputManager.ts';
+import { loadKeyBindings, type KeyBindingMap } from './engine/InputActionRegistry.ts';
 import {
   flushPendingSwReload,
   isSwUpdatePending,
@@ -10,6 +11,7 @@ import { ExpeditionBoot } from './ui/ExpeditionBoot.tsx';
 import { MISSIONS_CATALOG } from './missions/MissionManager.ts';
 import { RECOVERY_DIALOG_ENABLED } from './game/featureFlags.ts';
 import { loadHudPreferences } from './ui/hudPreferences.ts';
+import { detectTouchDevice } from './ui/MobileTouchControls.tsx';
 import {
   ECONOMY_CONFIG,
   FLEET_VEHICLES,
@@ -48,6 +50,8 @@ export const App: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [forceTouchControls, setForceTouchControls] = useState(false);
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(detectTouchDevice);
+  const [keyBindings, setKeyBindings] = useState<KeyBindingMap>(loadKeyBindings);
   const [swUpdatePending, setSwUpdatePending] = useState<boolean>(isSwUpdatePending);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [, setInitProgress] = useState<{ stage: string; fraction: number }>({
@@ -72,11 +76,19 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('dr-sw-update-pending', onSwPending);
   }, []);
 
+  useEffect(() => {
+    setIsTouchDevice(detectTouchDevice());
+    const syncKeys = () => setKeyBindings(loadKeyBindings());
+    window.addEventListener('dr-keybindings-changed', syncKeys);
+    return () => window.removeEventListener('dr-keybindings-changed', syncKeys);
+  }, []);
+
   // Flush deferred service-worker update cleanly when entering menu/pause after saving.
   useEffect(() => {
     if (swUpdatePending && uiState && (uiState.inMenu || uiState.paused)) {
       void controllerRef.current?.persistSaveNow().finally(() => {
-        flushPendingSwReload();
+        const reloaded = flushPendingSwReload();
+        if (!reloaded) setSwUpdatePending(false);
       });
     }
   }, [swUpdatePending, uiState?.inMenu, uiState?.paused]);
@@ -175,19 +187,43 @@ export const App: React.FC = () => {
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'SELECT' ||
-          target.tagName === 'TEXTAREA');
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+      const hasSystemMod = ev.ctrlKey || ev.metaKey || ev.altKey;
+      const photoCodes = keyBindings.photo_mode ?? ['KeyP'];
+      const hudCodes = keyBindings.toggle_hud ?? ['KeyH'];
+
       if (ev.code === 'F9') {
         ev.preventDefault();
         setInspectorOpen((v) => !v);
-      } else if (ev.code === 'KeyP' && !typing && uiState?.initialized && !garageOpen && !settingsOpen) {
+      } else if (
+        !hasSystemMod &&
+        photoCodes.includes(ev.code) &&
+        !typing &&
+        uiState?.initialized &&
+        !garageOpen &&
+        !settingsOpen
+      ) {
         ev.preventDefault();
         controllerRef.current?.setPhotoMode(!uiState.photoMode);
-      } else if (ev.code === 'KeyH' && !typing && !garageOpen && !settingsOpen) {
-        if (ev.shiftKey) {
-          ev.preventDefault();
-          setHudHidden((v) => !v);
-        }
-      } else if (ev.code === 'KeyR' && RECOVERY_DIALOG_ENABLED && !typing && uiState && !uiState.inMenu) {
+      } else if (
+        !hasSystemMod &&
+        ev.shiftKey &&
+        hudCodes.includes(ev.code) &&
+        !typing &&
+        !garageOpen &&
+        !settingsOpen
+      ) {
+        ev.preventDefault();
+        setHudHidden((v) => !v);
+      } else if (
+        !hasSystemMod &&
+        ev.code === 'KeyR' &&
+        RECOVERY_DIALOG_ENABLED &&
+        !typing &&
+        uiState &&
+        !uiState.inMenu
+      ) {
         setRecoveryOpen(true);
       } else if (ev.code === 'Escape') {
         if (uiState?.photoMode) {
@@ -207,6 +243,51 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, [garageOpen, settingsOpen, recoveryOpen, uiState, keyBindings, closeGarage, closeSettings]);
+
+  // Gamepad menu/modal navigation & unpause handler (§24.7): prevents Start button pause trap.
+  useEffect(() => {
+    const onGamepadMenu = (ev: Event) => {
+      const action = (ev as CustomEvent<MenuGamepadAction>).detail;
+      if (action === 'resume' || action === 'back') {
+        if (uiState?.photoMode) {
+          controllerRef.current?.setPhotoMode(false);
+        } else if (garageOpen) {
+          closeGarage();
+        } else if (settingsOpen) {
+          closeSettings();
+        } else if (recoveryOpen && !uiState?.recoveryStatus.immobilized) {
+          setRecoveryOpen(false);
+        } else if (action === 'resume' && uiState?.inMenu) {
+          controllerRef.current?.continueJourney();
+        }
+        return;
+      }
+      if (action === 'confirm') {
+        const active = document.activeElement as HTMLElement | null;
+        if (active && active !== document.body && typeof active.click === 'function') {
+          active.click();
+        }
+        return;
+      }
+      if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        const scope =
+          document.querySelector('[role="dialog"]') ?? document.body;
+        const focusables = Array.from(
+          scope.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled])',
+          ),
+        ).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+        if (focusables.length === 0) return;
+        const idx = focusables.indexOf(document.activeElement as HTMLElement);
+        const delta = action === 'down' || action === 'right' ? 1 : -1;
+        const nextIdx =
+          idx < 0 ? 0 : (idx + delta + focusables.length) % focusables.length;
+        focusables[nextIdx]?.focus();
+      }
+    };
+    window.addEventListener('dr-gamepad-menu-action', onGamepadMenu);
+    return () => window.removeEventListener('dr-gamepad-menu-action', onGamepadMenu);
   }, [garageOpen, settingsOpen, recoveryOpen, uiState, closeGarage, closeSettings]);
 
   // Stable callbacks prevent GameplayHud / MobileTouchControls prop churn on 8 Hz telemetry updates.
@@ -250,11 +331,19 @@ export const App: React.FC = () => {
   }, [installPrompt]);
 
   const ctrl = controllerRef.current;
+  const touchControlsActive = forceTouchControls || isTouchDevice;
+  const rootUiScaleStyle = {
+    position: 'fixed' as const,
+    inset: 0,
+    overflow: 'hidden' as const,
+    background: '#101719',
+    '--dr-ui-scale': String(uiState?.saveGame.accessibility.uiScale ?? 1),
+  } as React.CSSProperties;
 
   return (
     <div
       className={`${colorblindSafe ? 'dr-colorblind-safe' : ''} ${reducedMotion ? 'dr-reduced-motion' : ''}`}
-      style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: '#101719' }}
+      style={rootUiScaleStyle}
     >
       <canvas
         ref={canvasRef}
@@ -293,6 +382,7 @@ export const App: React.FC = () => {
                 accessibility={uiState.saveGame.accessibility}
                 actionFeedback={uiState.actionFeedback}
                 swUpdatePending={swUpdatePending}
+                touchControlsActive={touchControlsActive}
                 onCycleCamera={handleCycleCamera}
                 onToggleHudHidden={handleToggleHudHidden}
                 onToggleDevInspector={handleToggleDevInspector}

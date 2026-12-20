@@ -247,6 +247,59 @@ describe('InputManager — context isolation, focus safety, remapping & arbitrat
     expect(reconnected.actions).toContain('cycle_camera');
   });
 
+  it('ignores OS/browser modifier chords (Cmd/Ctrl/Alt) and Shift+H HUD toggle without blaring horn or sticking keys', () => {
+    dispatchKey('keydown', 'KeyW', { metaKey: true });
+    dispatchKey('keydown', 'KeyC', { ctrlKey: true });
+    dispatchKey('keydown', 'KeyS', { altKey: true });
+    dispatchKey('keydown', 'KeyH', { shiftKey: true });
+
+    const snap = im.poll(DEFAULT_ACCESSIBILITY_SETTINGS);
+    expect(snap.throttle).toBe(0);
+    expect(snap.brake).toBe(0);
+    expect(snap.horn).toBe(false);
+    expect(snap.actions).toEqual([]);
+
+    // Holding KeyW then releasing MetaLeft clears any macOS-suppressed held key cleanly.
+    dispatchKey('keydown', 'KeyW');
+    expect(im.poll(DEFAULT_ACCESSIBILITY_SETTINGS).throttle).toBe(1);
+    dispatchKey('keyup', 'MetaLeft');
+    expect(im.poll(DEFAULT_ACCESSIBILITY_SETTINGS).throttle).toBe(0);
+  });
+
+  it('polls gamepad Start/B/A/D-pad in menu/modal context without trapping player or double-firing Start', () => {
+    const buttonsHeldStart = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+    buttonsHeldStart[9] = { pressed: true, value: 1 }; // Start pressed while driving
+    let pads: Array<Gamepad | null> = [makeMockGamepad({ buttons: buttonsHeldStart })];
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => pads,
+    });
+
+    // Driving press of Start pauses the game.
+    expect(im.poll(DEFAULT_ACCESSIBILITY_SETTINGS).actions).toContain('toggle_pause');
+
+    // Entering menu context latches Start as already held so it does NOT immediately resume.
+    im.setInputContext('menu');
+    expect(im.pollMenuGamepad()).toEqual([]);
+
+    // Release Start, then press D-pad down + A confirm + B back + Start resume.
+    const idleBtns = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+    pads = [makeMockGamepad({ buttons: idleBtns })];
+    expect(im.pollMenuGamepad()).toEqual([]);
+
+    const navBtns = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+    navBtns[13] = { pressed: true, value: 1 }; // D-pad down
+    navBtns[0] = { pressed: true, value: 1 }; // A confirm
+    navBtns[1] = { pressed: true, value: 1 }; // B back
+    navBtns[9] = { pressed: true, value: 1 }; // Start resume
+    pads = [makeMockGamepad({ buttons: navBtns })];
+    expect(im.pollMenuGamepad()).toEqual(expect.arrayContaining(['down', 'confirm', 'back', 'resume']));
+    // Driving outputs stay strictly zero while in menu context.
+    expect(im.poll(DEFAULT_ACCESSIBILITY_SETTINGS)).toEqual({
+      throttle: 0, brake: 0, steer: 0, horn: false, actions: [],
+    });
+  });
+
   const deadzoneMatrix: Array<[number, number, number]> = [];
   for (const dz of [0.0, 0.08, 0.15, 0.25]) {
     for (const sens of [0.5, 1.0, 1.5, 2.0]) {

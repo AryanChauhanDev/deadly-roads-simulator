@@ -1,58 +1,82 @@
-# DEADLY ROADS — UI & Cross-Platform Input Verification Report (§25.10 / §25.12)
+# DEADLY ROADS — UI & Cross-Platform Input Verification Report (§25.10 / §25.12 / §25.14)
 
 **Version:** `v0.9.5` | **Branch:** `muse/graphics-ui-overhaul` | **Date:** 2026-12-20  
 **Environment:** macOS Apple Silicon (Node `v22.24.0`), Playwright Chromium `1259` + SwiftShader software WebGL2 (`vite preview`).  
-**Honesty Note:** All headless Playwright FPS numbers reflect **SwiftShader CPU rasterization** (`~0.7–4.8 FPS`), **NOT** Mac/iPhone GPU performance. Real Mac and iPhone 17 hardware 60 FPS and physical touch feel remain **UNVERIFIED (pending owner device playtest)**.
+**Honesty Note:** All headless Playwright FPS numbers reflect **SwiftShader CPU rasterization** (`~0.3–4.9 FPS`), **NOT** Mac or iPhone GPU performance. Physical Mac GPU FPS, physical iPhone 17 Safari touch feel / Dynamic Island safe areas, real Bluetooth/USB gamepad play, and VoiceOver/NVDA accessibility remain **UNVERIFIED (pending owner device playtest)**.
 
 ---
 
 ## 1. Before vs After Visual Evidence (`docs/graphics-overhaul/screenshots/`)
 
-Every before and after screenshot below was visually inspected directly:
+Every screenshot below was visually inspected directly after the final build:
 
-| Flow / Viewport | Before (`v0.9.3` / `v0.9.4`) | After (`v0.9.5`) | Verified Improvement |
+| Flow / Viewport | Before (`v0.9.3` / `v0.9.4`) | After (`v0.9.5`) | Verified Result |
 | --- | --- | --- | --- |
-| Desktop Main Menu (`1280×720`) | `m8-level-menu.png` — raw `node-baltal-depot → node-summit-village` text, hardcoded `R Recovery`, heavy rail | `v22-desktop-menu-1280.png`, `v22-desktop-menu-1920.png` | Left rail `39.1%` width leaving `60.9%` clear 3D truck vista; zero raw `node-*` IDs; `Continue Journey`, `Garage (152)`, `Settings`, 3 missions & 7 routes clean |
-| Desktop Garage Showroom (`1280×720`) | `m3-garage-fleet.png` — giant opaque centered modal hiding the 3D showroom | `v22-desktop-garage-1280.png` | Split left/right rails leaving **`592px` (`46.3%`) open center live 3D turntable**; single-row 4 category tabs; live fleet search isolated from vehicle keys |
-| Desktop Settings & Key Remap (`1280×720`) | No key remapping | `v22-desktop-settings-remap-1280.png` | Tabbed studio settings (`Graphics & HUD`, `Controls & Remap`, `World & Audio`, `Access & Data`); live Air Horn rebind `H → J → Restore Defaults H` verified in Chromium |
-| Desktop Chase Driving (`1280×720`, `1920×1080`) | `blur-after-retina-medium.png` | `v22-desktop-chase-truck-1280.png`, `v22-desktop-chase-1920.png` | §25.2 slate-charcoal/sandstone/ivory HUD (`22.6%` footprint at 720p); `DOORS` hidden on truck; `#9CCBE0` minimap route + bottom-right `N` compass; real movement `22.9 m`, `32.7 km/h`, gear `6` |
-| Seated Cab Views (`1280×720`) | `driver-after-truck-cab.png`, `driver-after-bus-cab.png` | `v22-desktop-cab-truck-1280.png`, `v22-desktop-cab-bus-1280.png` | Live 3D steering wheel & dashboard gauges preserved; collapsed `Vehicle controls +` drawer; bus exposes `DOORS` pill (`hasDoorsPill: true`) |
-| Mobile Landscape Menu (`844×390`) | `mobile2-menu-landscape.png` — header/chips filled 100% height; zero buttons above fold | `v22-mobile-menu-landscape.png`, `v22-mobile-settings-landscape.png` | `Continue Journey` (`bottom: 198px`) and `Baltal Supply Run` (`bottom: 309px`) both cleanly above the `390px` fold |
-| Mobile Landscape Driving (`844×390`) | `steering-drive-landscape.png` — pedals overlapped desktop cluster; yellow slider knob slid off circle; zero Pause/Menu button | `v22-mobile-drive-landscape.png`, `v22-mobile-drawer-landscape.png`, `v22-mobile-lefthanded-landscape.png` | **0 overlaps** across driving, open `VEH` drawer, and left-handed mirror; rotating spoked circular wheel (`rotate(-24.9deg)`); simultaneous wheel + GAS moved `12.0 m` (`27.8 km/h`); `CAM` & `MENU` top-right; all controls `>= 44×44px` |
-| Mobile Portrait Driving (`390×844`) | `mobile2-drive-portrait.png` — pedals collided with bottom-right cluster | `v22-mobile-menu-portrait.png`, `v22-mobile-drive-portrait.png` | **0 overlaps** (`topTelemetry` `right: 214px` vs `topActions` `left: 222.4px`); 2-row bottom touch grid cleanly separates Speed/Gear cluster from wheel & pedals; dismissible rotate hint |
+| Desktop Main Menu (`1280×720`, `1920×1080`) | `m8-level-menu.png` — raw `node-baltal-depot → node-summit-village` text, hardcoded `R Recovery`, dark void flash before first render | `v22-desktop-menu-1280.png`, `v22-desktop-menu-1920.png` | Lit 3D Himalayan pass & Garuda K-650 truck visible immediately on first paint (sync boot `skySystem.update` + `updateCamera` + `scene.render`); left rail `39.1%` width; zero raw `node-*` IDs; all primary CTAs above fold |
+| Desktop Garage Showroom (`1280×720`) | `m3-garage-fleet.png` — opaque centered modal hiding the 3D showroom | `v22-desktop-garage-1280.png` | Split left (`332px`) / right (`330px`) rails leaving **`570px` (`44.5%`) open center live 3D turntable**; weighted 4-tab bar with `tractorsTabClipped: false`; search `"sherpa"` matched 4 without driving-key leak |
+| Desktop Settings & Key Remap (`1280×720`) | No key remapping | `v22-desktop-settings-remap-1280.png` | Tabbed settings (`Graphics & HUD`, `Controls & Remap`, `World & Audio`, `Access & Data`); live Air Horn rebind `H → J → Restore Defaults H`, per-action Unbind (`×`), forbidden-key guard (`F9`/`Escape`/`Tab`/`Meta`), and live `photo_mode` rebind `P → K` actually opening Photo Mode (`photoModeOpenedByRebind: true`) |
+| Desktop Chase Driving (`1280×720`, `1920×1080`) | `blur-after-retina-medium.png` | `v22-desktop-chase-truck-1280.png`, `v22-desktop-chase-1920.png` | Single-row top-right toolbar; single-line vehicle cluster header; non-clipped Minimap node labels & top-left `N` compass; desktop HUD footprint reduced `22.6% → 18.7%` at 720p (minimal profile well below 18%); `DOORS` hidden on truck; real movement `22.9 m`, `32.7 km/h`, gear `6`; narrow non-touch desktop (`820×680`) preserves full HUD (`clusterVisible: true, menuBtnVisible: true`) |
+| Seated Cab Views (`1280×720`) | `driver-after-truck-cab.png`, `driver-after-bus-cab.png` | `v22-desktop-cab-truck-1280.png`, `v22-desktop-cab-bus-1280.png` | Live 3D steering wheel & dashboard gauges unobstructed; collapsed `Vehicle controls +` drawer; bus exposes `DOORS` pill (`hasDoorsPill: true`) and live-keybinding `"<Key> for doors"` copy |
+| Mobile Landscape Menu (`844×390`) | `mobile2-menu-landscape.png` — header/chips filled 100% height; zero buttons above fold | `v22-mobile-menu-landscape.png`, `v22-mobile-settings-landscape.png` | Lit 3D Himalayan truck visible on first paint; `Continue Journey` (`bottom: 198px`) and `Baltal Supply Run` (`bottom: 309px`) cleanly above the `390px` fold |
+| Mobile Landscape Driving (`844×390`) | `steering-drive-landscape.png` — pedals overlapped desktop cluster; linear slider knob slid off circle; zero Pause/Menu button | `v22-mobile-drive-landscape.png`, `v22-mobile-drawer-landscape.png`, `v22-mobile-lefthanded-landscape.png` | **0 overlaps** across normal driving, open `VEH` drawer, and left-handed mirror; Next Stop distance (`4.38 km`) never truncated; neutral-start rotating circular wheel (`rotate(-24.9deg)`) + independent `GAS` moved `12.0 m` (`27.8 km/h`); `CAM` & `MENU` top-right; all touch buttons `>= 44×44px` |
+| Mobile Portrait Driving (`390×844`) | `mobile2-drive-portrait.png` — pedals collided with bottom-right cluster; Left-Handed mirror had no effect in portrait | `v22-mobile-menu-portrait.png`, `v22-mobile-drive-portrait.png` | **0 overlaps** normal AND Left-Handed portrait (`portraitLeftHandedSwapped: true`, `portraitLeftHandedOverlapCount: 0`); Next Stop distance visible (`portraitStopDistVisible: true`, `4.39 km`); dismissible rotate hint with explicit `Dismiss` (`>= 44×44px`) button |
 
 ---
 
 ## 2. Programmatic Bounding-Box & Automated Test Verification
 
-- **Playwright QA Script (`node scripts/v22-visual-qa.mjs`, metrics saved in `docs/graphics-overhaul/v22-qa-metrics.json`)**:
-  - `consoleErrors`: **`0`** across all 4 viewports
-  - `pageErrors`: **`0`** across all 4 viewports
-  - `mobileLandscapeDrive.overlapCount`: **`0`** (driving), **`0`** (`VEH` drawer open), **`0`** (left-handed mirror)
-  - `mobilePortraitDrive.overlapCount`: **`0`**
-  - `desktopBottomHidden` on coarse/mobile: **`true`** (both landscape and portrait)
-  - Smallest touch button verified: **`44×44 px`** (`vehBtn`, `hornBtn`, `parkBtn`, `gearUp`, `gearDown`)
-- **TypeScript (`npm run typecheck`)**: **PASS** (0 errors)
-- **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,080/1,080 tests** (up from 454; +626 real tests covering InputActionRegistry + full 152-vehicle fleet capability gating, InputManager context isolation / blur / brake priority / gamepad / deadzone×sensitivity matrix, MobileTouchControls circular wheel unwrap & multi-pointer isolation, HUD preferences / level-accurate copy across 7 levels × 6 nodes × 3 missions / safe SW reload / WCAG AA token contrast)
-- **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries, `8,565.46 KiB`)
-- **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 existing size warning on 5 models > 400 KB)
+- **Playwright Visual QA (`node scripts/v22-visual-qa.mjs`, metrics in `docs/graphics-overhaul/v22-qa-metrics.json`)**:
+  - `consoleErrors`: **`0`**, `pageErrors`: **`0`** across all 4 viewports (`1280×720`, `1920×1080`, `844×390`, `390×844`) + narrow desktop (`820×680`).
+  - `mobileLandscapeDrive`: `overlapCount: 0`, `drawerOverlapCount: 0`, `leftHandedOverlapCount: 0`, `desktopBottomHidden: true`, smallest touch target `44×44px`.
+  - `mobilePortraitDrive`: `overlapCount: 0`, `portraitLeftHandedSwapped: true`, `portraitLeftHandedOverlapCount: 0`, `portraitStopDistVisible: true`, `desktopBottomHidden: true`.
+  - `desktop1280Garage`: `openCenterWidth: 570px (44.5%)`, `tractorsTabClipped: false`, `searchMatchesForSherpa: 4`.
+  - `desktop1280Remap`: `reboundHornText: "J"`, `resetHornText: "H"`, `photoModeOpenedByRebind: true`.
+  - `desktop1280ChaseTruck`: `hudCoveragePct: 18.7%`, `doorsPillOnTruck: false`, `movedM: 22.9`, `speedKmh: 32.7`, `narrowDesktopHudVisible: { clusterVisible: true, menuBtnVisible: true }`.
+- **TypeScript (`npm run typecheck`)**: **PASS** (0 errors).
+- **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,087/1,087 tests** (up from 454 baseline; +633 real tests, 0 skipped, 0 failed).
+- **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries).
+- **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing warning on 5 models > 400 KB).
 - **Playwright E2E (`desktop-chromium`, SwiftShader CPU WebGL2)**:
-  - `tests/e2e/expedition-boot.spec.ts`: **2/2 PASSED** (`1.4m`)
-  - `tests/e2e/deadly-roads.spec.ts`: **0/2 PASSED (2 FAILED — reported honestly without weakening tests)**:
-    1. Test 1 passed boot, driving, cameras, rain/night, and fog, then hit the `150s` timeout inside `waitRenderFrames(page, 18)` during the `Low/High/Ultra` preset loop under ~0.4–0.8 FPS software SwiftShader.
-    2. Test 2 timed out waiting for legacy pre-M3 selector `[data-testid="garage-select-himachal-sherpa-420"]` (replaced by `fleet-item-*` in M3; test also expects legacy `recovery-modal`, which remains disabled per Owner Standing Order `RECOVERY_DIALOG_ENABLED = false`).
+  - `tests/e2e/expedition-boot.spec.ts`: re-run verified **2/2 PASSED**.
+  - `tests/e2e/deadly-roads.spec.ts`: **0/2 PASSED (pre-existing legacy drift — untouched to avoid weakening tests)**:
+    1. Test 1 hits the `150s` timeout inside `waitRenderFrames(page, 18)` across `Low/High/Ultra` presets under ~0.4–0.8 FPS software SwiftShader.
+    2. Test 2 waits for pre-M3 selector `[data-testid="garage-select-himachal-sherpa-420"]` (replaced by `fleet-item-*` in M3) and legacy `[data-testid="recovery-modal"]` (disabled per Owner Standing Order `RECOVERY_DIALOG_ENABLED = false`).
 
 ---
 
-## 3. §25.12 100-Point UI Rubric Audit (Actual Verified Evidence Only)
+## 3. §25.12 100-Point Internal Rubric (Exact Weights, Evidence Only — Unverified Withheld)
 
-| Category | Max | Verified Score | Evidence & Honest Gaps |
-| --- | ---: | ---: | --- |
-| 1. First-impression world framing & identity | 15 | 14 | Left-anchored menu (`39.1%`), split-rail open 3D showroom (`46.3%` open center), zero emoji, original SVG icons; minor remaining gap: dedicated hero menu camera offset could shift truck slightly right of center. |
-| 2. Typography, hierarchy & tabular telemetry | 15 | 14 | Clean sans/mono system stack, tabular numerals with fixed character widths, verified contrast ratios (`>= 6.0:1`–`16.0:1`), zero raw `node-*` IDs. |
-| 3. Desktop HUD clarity, footprint & cab ergonomics | 15 | 13 | Clean chase cluster (`22.6%` footprint at 720p), collapsible cab controls, upper-center warning band, `km/h`/`mph` & 3 HUD profiles; minor gap: `standard` footprint slightly above 18% target at 720p (`minimal` profile stays well under). |
-| 4. Mobile landscape & portrait non-overlap + touch feel | 20 | 16 | **0 bounding-box overlaps** verified programmatically across landscape, portrait, `VEH` drawer, and left-handed mirror; rotating circular wheel; multi-pointer isolation; `>= 44×44px` targets. **-4 pts held back until real physical iPhone 17 thumb ergonomics & Safari safe-area test by owner.** |
-| 5. Cross-platform input authority, remapping & focus safety | 15 | 15 | Single `InputActionRegistry` (24 actions), live remapper with conflict swap, `driving`/`menu`/`modal` isolation, `blur`/`visibilitychange` wipe, brake priority, multi-slot gamepad + disconnect cleanup — proven by 222+ automated input tests + live Chromium rebind. |
-| 6. Honest copy, vehicle gating & safe PWA lifecycle | 10 | 10 | Level-accurate copy across all 7 routes, 152-vehicle fleet capability gating (`DOORS` bus-only, `AWD` non-4x2), reverse-while-moving guard, safe SW checkpoint reload deferral. |
-| 7. Accessibility, contrast & device hardware validation | 10 | 7 | WCAG AA contrast asserted in unit tests, text scale (`100%/115%/130%`), colorblind-safe mode, `reduced-motion`, `forced-colors`. **-3 pts held back pending physical Mac + iPhone 17 hardware 60 FPS & screen-reader verification.** |
-| **TOTAL (Verified Headless)** | **100** | **89 / 100** | **7 points explicitly withheld pending Owner Mac & iPhone 17 physical-device playtest (never guessed).** |
+Per §25.12, unknown/unverified criteria are explicitly withheld and never awarded points:
+
+| §25.12 Category | Max | Verified Score | Actual Evidence | Explicit Withheld Points / Remaining Gaps |
+| --- | ---: | ---: | --- | --- |
+| 1. Visual composition / identity | 20 | **17** | First-paint lit 3D Himalayan pass & truck across desktop & mobile menus (`v22-*-menu-*.png`); `44.5%` open 3D Garage turntable; cohesive §25.2 slate-charcoal/sandstone/ivory visual language; original 24×24 stroke SVG icons (zero emoji). | `-3`: Not yet screenshot-audited across all 7 routes × night/snow/rain/sun-glare presets; menu camera currently uses rear chase angle rather than a dedicated 3/4 hero menu orbit. |
+| 2. Typography / legibility | 15 | **13** | Tabular numerals with stable widths on speed/gear/RPM/timers; zero raw `node-*` IDs; non-clipped Minimap node labels & `TRACTORS 50` tab (`tractorsTabClipped: false`); preserved Next Stop distance on mobile (`4.38 km`); automated token contrast `>= 4.5:1`–`16:1`. | `-2`: Legibility over bright sun glare, snowfall, night headlights, and +40% Hindi/Devanagari string expansion not yet browser-verified. |
+| 3. Information hierarchy / placement | 15 | **13** | Single-row top-right toolbar; single-line vehicle cluster header; desktop chase HUD footprint reduced `22.6% → 18.7%` (`minimal` profile well under 18%); `0` overlaps across mobile landscape/portrait/`VEH` drawer/left-handed; narrow desktop (`820×680`) preserves full HUD. | `-2`: Desktop `standard` HUD footprint with active Cargo card is `18.7%` (+0.7% over ideal `<= 18%` chase target); mobile landscape `CLIFF EDGE` wraps to 2 lines under dual `pres · ren` FPS label; full interactive World Map & control-layout drag editor remain roadmap. |
+| 4. Mobile ergonomics / input responsiveness | 15 | **10** | Neutral-start rotating circular SVG wheel (`0°` on rim grab, `±180°` unwrap + hub-crossing guard); PointerEvent/TouchEvent double-fire fixed + handbrake-release dedup + multi-touch `onPointerDown` tap action; `>= 44×44px` targets; portrait & landscape Left-Handed mirror (`0` overlaps); real simultaneous wheel + GAS driving (`12.0 m`, `27.8 km/h`). | `-5`: **Physical iPhone 17 Safari thumb comfort, Dynamic Island / home-indicator safe areas, real portrait ↔ landscape rotation transitions, and iOS `DeviceOrientationEvent.requestPermission()` tilt steering are UNVERIFIED on device.** |
+| 5. Desktop / gamepad navigation | 10 | **8** | Single 24-action `InputActionRegistry`; live keyboard remapping (`H → J → H`, `P → K` Photo Mode); per-action unbind (`×`); forbidden system-key protection (`F9`/`Escape`/`Tab`/`Meta`); OS modifier chord & `Shift+H` guards; modal focus trap & restoration; menu gamepad navigation (`Start`/`B`/`D-pad`/`A` + button latch) verified in unit tests. | `-2`: **Physical USB/Bluetooth gamepad play & end-to-end Settings/Garage controller navigation are UNVERIFIED on real controller hardware** (unit-tested with mocked `navigator.getGamepads()` only). |
+| 6. Interaction feedback / state truth | 10 | **9** | 152-vehicle capability gating (`DOORS` bus+stopped, `AWD` non-4x2); single-tick multi-`gear_down` reverse guard (`> 5 km/h`); live HUD keybinding tooltip/prompt sync; safe SW update deferral gated on `hadControllerAtLoad && canReloadNow()`; level-accurate copy across all 7 routes × 6 nodes. | `-1`: Live two-build deployed PWA SW checkpoint handoff unverified on real Safari/Chrome; UI audio feedback remains Not Started. |
+| 7. Accessibility / responsiveness | 10 | **7** | `useModalFocusTrap` (focus trap + restoration), root `--dr-ui-scale` (`100%/125%/150%`, `0.85–1.50`), colorblind-safe & high-contrast modes, `prefers-reduced-motion`, `forced-colors`, automated token contrast checks, narrow desktop window resilience. | `-3`: **VoiceOver/NVDA screen-reader testing, manual composited contrast verification over bright snow/glare, and live 150% text-scale layout QA remain UNVERIFIED** (no automated-only WCAG claim per §25.11). |
+| 8. Performance / polish | 5 | **2** | 60 Hz `visualTick` offload (chunk requests, water, sky, wheel contact), hot-loop `Vector3` elimination, cached `playerInteriorMeshes`, single `pollGamepad()` per UI emit, memoized `GameplayHud`/`Minimap`, `0` console/page errors. | `-3`: **Physical Mac & iPhone 17 hardware 60 FPS and UI CPU p95 (`<= 1.5 ms` desktop / `<= 2.0 ms` mobile) remain UNVERIFIED** (SwiftShader is CPU rasterization only). |
+| **TOTAL (Verified Headless)** | **100** | **79 / 100** | **28/28 unit suites (1,087 tests), 15 inspected Chromium screenshots, 0 overlaps, 0 errors.** | **21 points withheld** (13 pts pending real Mac/iPhone/gamepad/screen-reader hardware tests + 8 pts remaining polish/roadmap scope). Not yet a 95+ polish candidate until hardware truth & remaining gaps are closed. |
+
+---
+
+## 4. §25.14 Mandatory Review Questions (Honest Status)
+
+| §25.14 Question | Status | Evidence / Needed Verification |
+| --- | --- | --- |
+| Every word legible in bright sun / night? | **PARTIAL / UNVERIFIED** | Verified in daytime clear Himalayan Pass (`1280×720`, `1920×1080`, `844×390`, `390×844`) with `>= 4.5:1`–`16:1` dark scrim tokens; **bright snow glare, fog, rain, and nighttime headlight screenshots still needed.** |
+| Intentional anchor, hierarchy, spacing & purpose per text element? | **PASS (headless)** | Verified across 15 inspected screenshots; single-row desktop quick bar, non-clipped minimap labels, preserved mobile stop distance, explicit `"Dismiss"` action. |
+| Numbers stable when changing? | **PASS** | `font-variant-numeric: tabular-nums` on all speed, gear, RPM, distance, elevation, grade, credit, and timer readouts (`styles.css` + unit tests). |
+| Road view dominant? | **PASS (headless)** | Central 3D road clear across desktop (`18.7%` HUD footprint at 720p), cab view, and mobile landscape/portrait (`0` overlaps); `minimal` HUD profile shrinks footprint further. |
+| Critical controls reachable with both hands and independent touches? | **PARTIAL (device pending)** | Independent per-pointer tracking (`p:<id>`), double-fire guard, multi-touch `onPointerDown` buttons, and simultaneous wheel + GAS movement proven in Playwright & Vitest; **real two-thumb iPhone 17 feel pending owner hardware playtest.** |
+| Icons understandable without memorizing? | **PASS (headless)** | Every HUD/drawer/touch action pairs an original 24×24 stroke SVG icon with an explicit text label (`VEH`, `HORN`, `CHASE`, `MENU`, `Lights`, `Wipers`, `Hazard`, etc.). |
+| Identify gear and speed in a short glance? | **PASS** | Prominent tabular speed + bordered gear box grouped together in bottom-right (desktop) and bottom-center (mobile). |
+| Cab unobstructed? | **PASS (headless)** | Inspected `v22-desktop-cab-truck-1280.png` & `v22-desktop-cab-bus-1280.png`: live dashboard gauges & steering wheel unobstructed; vehicle controls collapsed into drawer. |
+| Original game interface, not website dashboard? | **PASS (headless)** | Left-anchored translucent slate scrim over live 3D Himalayan pass; open 3D Garage turntable (`44.5%` center); zero SaaS chrome or emoji. |
+| Each button works & shows actual outcome? | **PASS (headless)** | All menu, garage, settings, remap, unbind, HUD, cab, and touch actions wired to real state; capability-gated controls hide/reject with explicit reasons; unavailable features not faked. |
+| Every screen has clear next action & back route? | **PASS (headless)** | Modal focus trap + restoration, `Escape` / Gamepad `B` / explicit `Back (Esc)` / `Close` / `Done` buttons across all screens. |
+| Same design language across sizes & platforms? | **PASS (headless)** | Shared CSS tokens (`styles.css`) across `1920×1080`, `1280×720`, `820×680`, `844×390`, and `390×844`. |
+| Maps, status & screenshots real? | **PASS** | Real BabylonJS WebGL2 build captures, real minimap road graph, real telemetry, honest SwiftShader labels. |
+| Owner-device findings & remaining limitations explicit? | **PASS** | Explicitly separated above and in `M9_V22_UI_INPUT_REPORT.md` / `TEST_RESULTS.md`. |

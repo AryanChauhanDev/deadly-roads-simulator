@@ -89,7 +89,7 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [Tested] Design system: semantic tokens (§25.2 slate-charcoal/sandstone/ivory/alpine-blue, WCAG AA contrast tests)
 - [Tested] Icon system (original 24×24 stroke SVG library in `src/ui/Icons.tsx`, zero emoji icons)
 - [Tested] Responsive breakpoints + reduced-motion + colorblind-safe + high-contrast support
-- [Tested] Accessibility: contrast/focus (WCAG AA contrast ratio assertions + text scale presets 100/115/130%; physical screen-reader test pending)
+- [Tested] Accessibility: contrast/focus (automated token contrast assertions, `useModalFocusTrap`, root text scale presets 100/125/150% up to 150%; physical screen-reader & glare contrast audit pending)
 - [Implemented] Startup/loading screen with real init-stage progress (M3)
 - [Tested] Cinematic main menu (real controls only)
 - [In Progress] Continue/new journey, free drive (exist); career mode (pending)
@@ -105,7 +105,7 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [In Progress] Dynamic event warnings
 - [Implemented] Motion design with reduced-motion respect
 - [Not Started] UI audio
-- [Implemented] Keyboard navigation + gamepad driving/prompts (M3); full menu gamepad nav pending
+- [Tested] Keyboard navigation + gamepad driving/prompts + menu gamepad navigation (`Start`/`B`/`D-pad`/`A` verified in unit tests; physical controller playtest pending)
 - [Tested] Multiple viewports (1280×720, 390×844 screenshots)
 - [Verified] Every implemented button works — menu/HUD controls wired to real
   functionality; unavailable systems documented, not faked
@@ -123,8 +123,7 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [Implemented] Isolated branch/worktree; physics branch untouched
 - [In Progress] Meaningful commits + push of validated branch (this milestone)
 - [Verified] No merge to main without approval; no secrets/unlicensed assets
-- [Not Started] Full Playwright e2e green run for this milestone (browser
-  download blocked; see TEST_RESULTS.md)
+- [In Progress] Full Playwright e2e green run (`expedition-boot.spec.ts` 2/2 PASS; legacy `deadly-roads.spec.ts` 0/2 due to SwiftShader Ultra timeout & pre-M3 selectors; see `TEST_RESULTS.md`)
 
 ## Milestone 3 additions (2026-12-18)
 - [Implemented] 50 trucks + 50 buses + 50 tractors, every model different (parametric GLB, catalog, validation 150/150)
@@ -140,10 +139,10 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [Tested] 60 FPS render lock default desktop+mobile (frame-pacing tests 60/75/120/144 Hz; Mac GPU FPS unverified)
 
 ## Milestone 9 — V2.2 Cross-Platform Input & AAA UI Overhaul (2026-12-20, `v0.9.5`)
-- [Tested] `M9-24.1` Authoritative `InputActionRegistry` (24 actions, capability predicates across all 152 vehicles, conflict-detecting live keyboard remapper + persistence)
-- [Tested] `M9-24.2` Input context isolation (`driving`/`menu`/`modal`), editable-target guard, `blur` + `visibilitychange` keyboard+touch clear, brake-priority arbitration, multi-slot gamepad disconnect cleanup
-- [Tested] `M9-24.3` Mobile touch ergonomics: rotating circular SVG wheel with `±180°` unwrap, per-pointer multi-touch isolation, top-right `CAM`+`MENU`, expandable `VEH` drawer, centered speed/gear cluster, left-handed mirror, `>= 44×44px` targets, 0 overlaps across 844×390 & 390×844
-- [Tested] `M9-25.1` Unified §25.2 design tokens + WCAG AA contrast audit + split-rail open 3D Garage Showroom (`46.3%` open center) + left-anchored Main Menu + level-accurate mission/stop copy (zero raw `node-*` IDs)
+- [Tested] `M9-24.1` Authoritative `InputActionRegistry` (24 actions, capability predicates across all 152 vehicles, conflict-detecting live keyboard remapper + per-action unbind + locked `F9`/`Escape` protection + live HUD/Photo-Mode sync + persistence)
+- [Tested] `M9-24.2` Input context isolation (`driving`/`menu`/`modal`), editable-target + OS modifier chord + `Shift+H` guards, `blur` + `visibilitychange` keyboard+touch clear, brake-priority arbitration, multi-slot gamepad disconnect cleanup + menu-context gamepad navigation
+- [Tested] `M9-24.3` Mobile touch ergonomics: neutral-start rotating circular SVG wheel with `±180°` unwrap & hub-crossing guard, PointerEvent/TouchEvent double-fire suppression, multi-touch `onPointerDown` discrete controls, top-right `CAM`+`MENU`, expandable `VEH` drawer, centered speed/gear cluster, landscape & portrait left-handed mirror, `>= 44×44px` targets, 0 overlaps across 844×390 & 390×844
+- [Tested] `M9-25.1` Unified §25.2 design tokens + root `--dr-ui-scale` (`100/125/150%`) + `useModalFocusTrap` + split-rail open 3D Garage Showroom (`44.5%` open center, non-clipped `TRACTORS 50`) + first-paint lit 3D Main Menu + non-clipped Minimap labels + single-row desktop toolbar (`18.7%` 720p HUD footprint) + narrow desktop HUD preservation + level-accurate mission/stop copy (zero raw `node-*` IDs)
 - [Tested] `M9-25.2` Safe service-worker checkpoint reload gating (never reloads mid-drive; defers to pause/menu) + 60 Hz `visualTick` offload & memoized HUD/Minimap
 - [Implemented] `M9-25.3` Full §25.10 UI documentation suite (`docs/UI_ART_DIRECTION.md`, `UI_SCREEN_REGISTRY.md`, `UI_LAYOUT_SPEC.md`, `UI_COMPONENT_STATE_MATRIX.md`, `UI_VERIFICATION.md`, `M9_V22_UI_INPUT_REPORT.md`)
 - [In Progress] `M9-DEV.1` Physical Mac & iPhone 17 hardware 60 FPS + physical touch ergonomics verification (pending owner playtest)
