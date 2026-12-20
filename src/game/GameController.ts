@@ -1537,7 +1537,7 @@ export class GameController {
         const latAccel = this.camYawRateSmoothed * Math.abs(forwardSpeedMs);
         desiredPos.addInPlace(right.scaleToRef(Math.max(-0.06, Math.min(0.06, -latAccel * 0.008)), this.camTmpD));
         desiredLook.addInPlace(hRight.scaleToRef(turnLookM * 0.7, this.camTmpD));
-        targetFov = 1.04 + speedFactor * 0.04;
+        targetFov = 1.12 + speedFactor * 0.04;
         shakeModeAmp = 0.5;
       } else if (this.cameraMode === 'hood') {
         desiredPos.addInPlace(up.scaleToRef(0.04, this.camTmpD));

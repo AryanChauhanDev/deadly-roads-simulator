@@ -1,6 +1,7 @@
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Light } from '@babylonjs/core/Lights/light';
+import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { SpotLight } from '@babylonjs/core/Lights/spotLight';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -895,31 +896,35 @@ export function createSharedVehicleMaterials(
   glassMat.clearCoat.intensity = 0.6;
   glassMat.clearCoat.roughness = 0.05;
 
-  const interiorTrimMat = createPbrMaterial(scene, `${prefix}-interior`, '#1d2129', 0.05, 0.86);
-  interiorTrimMat.specularIntensity = 0.35;
+  const interiorTrimMat = createPbrMaterial(scene, `${prefix}-interior`, '#323842', 0.06, 0.80);
+  interiorTrimMat.specularIntensity = 0.4;
+  interiorTrimMat.emissiveColor = new Color3(0.03, 0.033, 0.038);
   applyGrime(interiorTrimMat, grime);
 
   const dashVinylMaps = createDashVinylMaps(scene, prefix);
-  const dashVinylMat = createPbrMaterial(scene, `${prefix}-dash-vinyl-mat`, '#ffffff', 0.03, 0.78);
+  const dashVinylMat = createPbrMaterial(scene, `${prefix}-dash-vinyl-mat`, '#7c828c', 0.04, 0.72);
   dashVinylMat.albedoTexture = dashVinylMaps.albedo;
   dashVinylMat.bumpTexture = dashVinylMaps.normal;
-  dashVinylMat.specularIntensity = 0.42;
+  dashVinylMat.specularIntensity = 0.48;
+  dashVinylMat.emissiveColor = new Color3(0.055, 0.058, 0.064);
   dashVinylMat.sheen.isEnabled = true;
-  dashVinylMat.sheen.intensity = 0.22;
-  dashVinylMat.sheen.color = new Color3(0.32, 0.34, 0.38);
-  dashVinylMat.sheen.roughness = 0.62;
+  dashVinylMat.sheen.intensity = 0.28;
+  dashVinylMat.sheen.color = new Color3(0.42, 0.45, 0.50);
+  dashVinylMat.sheen.roughness = 0.58;
 
   const brushedMaps = createBrushedMetalMaps(scene, prefix);
-  const brushedMetalMat = createPbrMaterial(scene, `${prefix}-brushed-metal-mat`, '#ffffff', 0.76, 0.36);
+  const brushedMetalMat = createPbrMaterial(scene, `${prefix}-brushed-metal-mat`, '#b2bcc6', 0.36, 0.42);
   brushedMetalMat.albedoTexture = brushedMaps.albedo;
   brushedMetalMat.bumpTexture = brushedMaps.normal;
   brushedMetalMat.specularIntensity = 0.95;
+  brushedMetalMat.emissiveColor = new Color3(0.075, 0.08, 0.09);
 
   const ribbedMaps = createRibbedRubberMaps(scene, prefix);
-  const ribbedRubberMat = createPbrMaterial(scene, `${prefix}-ribbed-rubber-mat`, '#ffffff', 0.0, 0.94);
+  const ribbedRubberMat = createPbrMaterial(scene, `${prefix}-ribbed-rubber-mat`, '#484d54', 0.0, 0.90);
   ribbedRubberMat.albedoTexture = ribbedMaps.albedo;
   ribbedRubberMat.bumpTexture = ribbedMaps.normal;
-  ribbedRubberMat.specularIntensity = 0.25;
+  ribbedRubberMat.specularIntensity = 0.28;
+  ribbedRubberMat.emissiveColor = new Color3(0.032, 0.034, 0.038);
 
   const seatMaps = createSeatFabricMaps(scene, prefix);
   const seatFabricMat = createPbrMaterial(scene, `${prefix}-seat`, '#ffffff', 0.0, 0.94);
@@ -2088,25 +2093,34 @@ export function createDashboardWithNeedles(
   const chromeMat = mats.chromeMat ?? mats.darkSteelMat;
   const dashBatch = new MeshBatch(scene, `${prefix}-dash-detail`);
 
-  // Sculpted recessed binnacle cowl & hood visor (SnowRunner heavy-truck geometry)
-  dashBatch.box(vinylMat, 0.88, 0.30, 0.24, { pos: [0, 0.032, 0.058] }, 0.036);
-  dashBatch.box(mats.panelGapMat, 0.85, 0.25, 0.035, { pos: [0, 0.034, -0.068] }, 0.014);
-  // Deep glare-shield hood visor overhanging the 6-dial cluster
-  dashBatch.box(vinylMat, 0.90, 0.044, 0.27, {
-    pos: [0, 0.175, 0.008],
-    rot: [0.09, 0, 0],
-  }, 0.018);
-  // Left & right side cheeks of the recessed binnacle hood
+  // Contoured recessed SnowRunner binnacle cowl & arched leather glare-shield brow
+  dashBatch.box(vinylMat, 0.88, 0.215, 0.20, { pos: [0, 0.032, 0.045] }, 0.034);
+  dashBatch.box(mats.panelGapMat, 0.84, 0.195, 0.025, { pos: [0, 0.032, -0.062] }, 0.012);
+  // Arched multi-facet glare-shield brow hugging tightly above the 6 dials
+  dashBatch.box(vinylMat, 0.74, 0.036, 0.22, {
+    pos: [0, 0.145, -0.015],
+    rot: [0.07, 0, 0],
+  }, 0.016);
   for (const side of [-1, 1]) {
-    dashBatch.box(vinylMat, 0.038, 0.27, 0.18, {
-      pos: [side * 0.435, 0.04, -0.025],
+    dashBatch.box(vinylMat, 0.14, 0.034, 0.20, {
+      pos: [side * 0.39, 0.128, -0.018],
+      rot: [0.07, 0, side * -0.26],
+    }, 0.014);
+    dashBatch.box(vinylMat, 0.036, 0.205, 0.16, {
+      pos: [side * 0.435, 0.032, -0.022],
       rot: [0, side * -0.08, 0],
     }, 0.014);
   }
-  // Brushed gunmetal instrument fascia plate surrounding the 6 dial bezels
-  dashBatch.box(brushedMat, 0.84, 0.245, 0.018, { pos: [0, 0.034, -0.075] }, 0.008);
-  // Lower shoulder blends cleanly into the wrap-around dash rail
-  dashBatch.box(vinylMat, 0.88, 0.10, 0.22, { pos: [0, -0.115, 0.048] }, 0.028);
+  // Brushed aluminum instrument fascia plate clearly visible around the 6 chrome bezels
+  dashBatch.box(brushedMat, 0.83, 0.205, 0.018, { pos: [0, 0.032, -0.075] }, 0.008);
+  // 4 corner hex mounting screws for authentic heavy-duty truck cluster trim
+  for (const sx of [-0.395, 0.395]) {
+    for (const sy of [-0.055, 0.118]) {
+      dashBatch.cyl(chromeMat, 0.012, 0.014, { pos: [sx, sy, -0.088], rot: [Math.PI / 2, 0, 0] }, 6);
+    }
+  }
+  // Sculpted lower shoulder blending into the wrap-around dash rail
+  dashBatch.box(vinylMat, 0.88, 0.072, 0.19, { pos: [0, -0.095, 0.035] }, 0.024);
 
   const faceWidth = 0.82;
   const faceHeight = faceWidth * 0.5; // 2:1 matches 1024x512 DynamicTexture cleanly
@@ -2226,11 +2240,11 @@ export function createDashboardWithNeedles(
       pos: [side * (readoutWidth / 2 + 0.004), readoutY, faceZ - 0.013],
     }, 0.0025);
   }
-  const telltaleY = 0.104;
-  const telltaleW = 0.22;
-  const telltaleH = 0.030;
-  dashBatch.box(mats.panelGapMat, telltaleW + 0.012, telltaleH + 0.010, 0.014, {
-    pos: [0, telltaleY, faceZ - 0.006],
+  const telltaleY = 0.102;
+  const telltaleW = 0.225;
+  const telltaleH = 0.032;
+  dashBatch.box(mats.panelGapMat, telltaleW + 0.014, telltaleH + 0.010, 0.010, {
+    pos: [0, telltaleY, faceZ - 0.004],
   }, 0.003);
 
   dashBatch.build(parent, allMeshes);
@@ -2257,10 +2271,14 @@ export function createDashboardWithNeedles(
     return mat;
   };
 
+  // Babylon StandardMaterial ALPHATEST reads alpha from diffuseTexture; ensure
+  // opacityTexture is also bound so the area outside the 6 circular dials is
+  // cleanly transparent, revealing the sculpted brushed-aluminum fascia plate!
   const dashFaceMat = instrumentMaterial('face', dashFaceTexture);
   dashFaceMat.diffuseTexture = dashFaceTexture;
+  dashFaceMat.opacityTexture = dashFaceTexture;
   dashFaceMat.transparencyMode = StandardMaterial.MATERIAL_ALPHATEST;
-  dashFaceMat.alphaCutOff = 0.5;
+  dashFaceMat.alphaCutOff = 0.45;
   const facePlane = CreatePlane(
     `${prefix}-dash-face`,
     { width: faceWidth, height: faceHeight },
@@ -2327,13 +2345,15 @@ export function createDashboardWithNeedles(
     height: 64,
   }, scene, false, Texture.BILINEAR_SAMPLINGMODE);
   const telltaleMat = instrumentMaterial('telltale', telltaleTexture);
-  telltaleMat.emissiveColor = new Color3(1, 1, 1);
+  telltaleMat.diffuseTexture = telltaleTexture;
+  telltaleMat.emissiveColor = new Color3(0.95, 0.95, 0.95);
   const telltalePlane = CreatePlane(`${prefix}-dash-telltales`, {
     width: telltaleW,
     height: telltaleH,
   }, scene);
   telltalePlane.parent = parent;
-  telltalePlane.position.set(0, telltaleY, faceZ - 0.008);
+  // Sit cleanly proud in front of the dark recessed bezel (faceZ - 0.004, depth 0.010 -> front at -0.009)
+  telltalePlane.position.set(0, telltaleY, faceZ - 0.020);
   telltalePlane.material = telltaleMat;
   allMeshes.push(telltalePlane);
 
@@ -2411,16 +2431,18 @@ export function createDashboardWithNeedles(
     const clamped = Math.max(0.35, Math.min(1.25, Number.isFinite(level) ? level : 0.75));
     if (Math.abs(clamped - lastBacklight) < 0.02) return;
     lastBacklight = clamped;
-    // Warm amber instrument glow that intensifies when headlights are switched on at night
+    // Keep warm amber dial glow crisp at night without washing out LCD digits
+    const dialGlow = Math.min(0.96, clamped);
     dashFaceMat.emissiveColor = new Color3(
-      0.88 * clamped,
-      0.76 * clamped,
-      0.56 * clamped,
+      0.88 * dialGlow,
+      0.76 * dialGlow,
+      0.56 * dialGlow,
     );
+    const lcdGlow = Math.min(0.84, 0.58 + (dialGlow - 0.35) * 0.42);
     readoutMat.emissiveColor = new Color3(
-      0.96 * clamped,
-      0.86 * clamped,
-      0.68 * clamped,
+      0.96 * lcdGlow,
+      0.86 * lcdGlow,
+      0.68 * lcdGlow,
     );
   };
 
@@ -2490,36 +2512,35 @@ export function createSteeringWheelAssembly(
   columnBatch.cyl(vinylMat, 0.045, 0.026, { pos: [0.215, 0.016, 0.02], rot: [0, 0, Math.PI / 2 + 0.12] }, 10);
   columnBatch.build(columnPivot, allMeshes);
 
-  // Heavy-duty 4-spoke SnowRunner truck steering wheel
+  // Heavy-duty 4-spoke SnowRunner truck steering wheel (sleek 0.40 m diameter, 0.036 m rim)
   const wheelBatch = new MeshBatch(scene, `${prefix}-steer-wheel`);
-  // Thick stitched matte-leather rim (diameter 0.42 m, grip thickness 0.042 m)
-  wheelBatch.torus(vinylMat, 0.42, 0.042);
-  // Ergonomic 9-and-3 & 10-and-2 sculpted thumb grip wraps
-  for (const gripA of [0.15, Math.PI - 0.15, 0.72, Math.PI - 0.72]) {
-    wheelBatch.sphere(ribbedMat, 0.078, {
-      pos: [Math.cos(gripA) * 0.21, 0, Math.sin(gripA) * 0.21],
-      scale: [1.45, 0.72, 0.72],
-      rot: [0, -gripA, 0],
-    }, 10);
-  }
-  // Padded center horn boss + brushed collar + embossed Himalaya/Kailash emblem
-  wheelBatch.cyl(vinylMat, 0.052, 0.145, { pos: [0, 0.008, 0] }, 18, 0.128);
-  wheelBatch.torus(brushedMat, 0.126, 0.010, { pos: [0, 0.032, 0] });
-  wheelBatch.cyl(brushedMat, 0.014, 0.068, { pos: [0, 0.036, 0] }, 16);
-  wheelBatch.box(chromeMat, 0.042, 0.008, 0.012, { pos: [0, 0.044, 0.006] }, 0.002);
-  wheelBatch.box(chromeMat, 0.028, 0.008, 0.012, { pos: [0, 0.044, -0.010] }, 0.002);
+  const topBandMat = createPbrMaterial(scene, `${prefix}-steer-top-band`, '#d4a13c', 0.05, 0.55);
+  topBandMat.emissiveColor = new Color3(0.18, 0.12, 0.03);
+  // Sleek stitched matte-leather rim facing driver when columnPivot.rotation.x = -1.14
+  wheelBatch.torus(vinylMat, 0.40, 0.036);
+  // Subtle amber-gold 12-o'clock centering stripe (local +Z aligns upward when tilted toward driver)
+  wheelBatch.cyl(topBandMat, 0.028, 0.041, {
+    pos: [0, 0, 0.20],
+    rot: [0, 0, Math.PI / 2],
+  }, 12);
+  // Sleek contoured horn boss + brushed aluminum ring + raised Himalaya crest emblem
+  wheelBatch.cyl(vinylMat, 0.050, 0.132, { pos: [0, 0.010, 0] }, 20, 0.118);
+  wheelBatch.torus(brushedMat, 0.118, 0.010, { pos: [0, 0.032, 0] });
+  wheelBatch.cyl(brushedMat, 0.016, 0.064, { pos: [0, 0.036, 0] }, 16);
+  wheelBatch.box(chromeMat, 0.040, 0.008, 0.010, { pos: [0, 0.045, 0.006] }, 0.002);
+  wheelBatch.box(chromeMat, 0.026, 0.008, 0.010, { pos: [0, 0.045, -0.008] }, 0.002);
 
   // 4 sculpted brushed-metal heavy-duty spokes (left, right, lower-left, lower-right)
-  // Upper-center stays wide open so the 6-dial instrument binnacle is 100% unobstructed!
+  // Upper-center stays wide open so all 6 illuminated dials remain unobstructed!
   const spokeAngles = [0.06, Math.PI - 0.06, -Math.PI * 0.34, -Math.PI * 0.66];
   for (const a of spokeAngles) {
-    wheelBatch.box(brushedMat, 0.038, 0.022, 0.175, {
-      pos: [Math.cos(a) * 0.118, -0.006, Math.sin(a) * 0.118],
+    wheelBatch.box(brushedMat, 0.038, 0.020, 0.168, {
+      pos: [Math.cos(a) * 0.112, -0.002, Math.sin(a) * 0.112],
       rot: [0, -a + Math.PI / 2, 0],
     }, 0.008);
-    // Decorative recessed bolt near rim junction
-    wheelBatch.cyl(chromeMat, 0.024, 0.010, {
-      pos: [Math.cos(a) * 0.165, 0.003, Math.sin(a) * 0.165],
+    // Decorative recessed chrome bolt near rim junction
+    wheelBatch.cyl(chromeMat, 0.022, 0.010, {
+      pos: [Math.cos(a) * 0.156, 0.007, Math.sin(a) * 0.156],
     }, 8);
   }
   wheelBatch.build(wheelPivot, allMeshes);
@@ -2678,17 +2699,17 @@ export function createCabInteriorDetail(
   // Ribbed rubber floor mat ridge at base of center tunnel
   b.box(ribbedMat, 0.52, 0.035, 0.62, { pos: [0, -0.52, -0.26] }, 0.012);
 
-  // Angled brushed-metal centre switch console: GPS/radio screen, louvered vents,
+  // Angled brushed-metal centre switch console: GPS/CB display, louvered vents,
   // backlit rocker switch bank (AWD/Diff/Low/Hazard/Beacons/Work), climate knobs
-  b.box(brushedMat, 0.46, 0.44, 0.07, { pos: [0, -0.02, -0.135], rot: [0.12, 0, 0] }, 0.02);
-  b.box(mats.panelGapMat, 0.40, 0.38, 0.024, { pos: [0, -0.02, -0.165], rot: [0.12, 0, 0] }, 0.01);
-  // Auxiliary rugged telemetry / CB radio display
-  b.box(mats.headlightMat, 0.28, 0.088, 0.016, { pos: [0, 0.105, -0.182], rot: [0.12, 0, 0] }, 0.006);
+  b.box(brushedMat, 0.48, 0.44, 0.075, { pos: [0, 0.01, -0.135], rot: [0.12, 0, 0] }, 0.02);
+  b.box(mats.panelGapMat, 0.42, 0.38, 0.024, { pos: [0, 0.01, -0.165], rot: [0.12, 0, 0] }, 0.01);
+  // Full-width brushed aluminum decorative inlay strip across the lower dash rail
+  b.box(brushedMat, 2.04, 0.026, 0.025, { pos: [0, -0.025, -0.036] }, 0.006);
   // Twin louvered center air vents
   for (const vx of [-0.125, 0.125]) {
-    b.box(mats.darkSteelMat, 0.16, 0.09, 0.018, { pos: [vx, 0.0, -0.176], rot: [0.12, 0, 0] }, 0.006);
+    b.box(mats.darkSteelMat, 0.16, 0.088, 0.018, { pos: [vx, 0.015, -0.176], rot: [0.12, 0, 0] }, 0.006);
     for (let s = 0; s < 3; s++) {
-      b.box(mats.panelGapMat, 0.145, 0.014, 0.018, { pos: [vx, 0.028 - s * 0.028, -0.184], rot: [0.12, 0, 0] }, 0.004);
+      b.box(mats.panelGapMat, 0.145, 0.014, 0.018, { pos: [vx, 0.043 - s * 0.028, -0.184], rot: [0.12, 0, 0] }, 0.004);
     }
   }
   // Heavy-duty backlit rocker switches (6 switches in two logical groups)
@@ -2698,18 +2719,31 @@ export function createCabInteriorDetail(
   ];
   switchMats.forEach((m, i) => {
     const sx = -0.145 + i * 0.058;
-    b.box(mats.panelGapMat, 0.044, 0.056, 0.016, { pos: [sx, -0.115, -0.174], rot: [0.12, 0, 0] }, 0.004);
-    b.box(m, 0.030, 0.026, 0.018, { pos: [sx, -0.112, -0.184], rot: [-0.08, 0, 0] }, 0.005);
+    b.box(mats.panelGapMat, 0.044, 0.056, 0.016, { pos: [sx, -0.095, -0.174], rot: [0.12, 0, 0] }, 0.004);
+    b.box(m, 0.030, 0.026, 0.018, { pos: [sx, -0.092, -0.184], rot: [-0.08, 0, 0] }, 0.005);
   });
   // Iconic yellow diamond Parking Brake valve + red octagonal Trailer Air Supply knob
-  b.cyl(chromeMat, 0.042, 0.022, { pos: [-0.09, -0.205, -0.172], rot: [Math.PI / 2, 0, 0] }, 10);
-  b.box(yellowAirMat, 0.054, 0.054, 0.024, { pos: [-0.09, -0.205, -0.202], rot: [0, 0, Math.PI / 4] }, 0.008);
-  b.cyl(chromeMat, 0.042, 0.022, { pos: [0.09, -0.205, -0.172], rot: [Math.PI / 2, 0, 0] }, 10);
-  b.cyl(redAirMat, 0.026, 0.058, { pos: [0.09, -0.205, -0.202], rot: [Math.PI / 2, 0, 0] }, 8);
+  b.cyl(chromeMat, 0.042, 0.024, { pos: [-0.09, -0.185, -0.172], rot: [Math.PI / 2, 0, 0] }, 10);
+  b.box(yellowAirMat, 0.056, 0.056, 0.026, { pos: [-0.09, -0.185, -0.204], rot: [0, 0, Math.PI / 4] }, 0.008);
+  b.cyl(chromeMat, 0.042, 0.024, { pos: [0.09, -0.185, -0.172], rot: [Math.PI / 2, 0, 0] }, 10);
+  b.cyl(redAirMat, 0.028, 0.058, { pos: [0.09, -0.185, -0.204], rot: [Math.PI / 2, 0, 0] }, 8);
   // Rotary HVAC dials across lower edge
   for (const kx of [-0.14, 0, 0.14]) {
-    b.cyl(chromeMat, 0.030, 0.048, { pos: [kx, -0.29, -0.16], rot: [Math.PI / 2, 0, 0] }, 12);
-    b.box(mats.panelGapMat, 0.01, 0.024, 0.012, { pos: [kx, -0.29, -0.178], rot: [0, 0, 0.4] }, 0.002);
+    b.cyl(chromeMat, 0.030, 0.048, { pos: [kx, -0.265, -0.16], rot: [Math.PI / 2, 0, 0] }, 12);
+    b.box(mats.panelGapMat, 0.01, 0.024, 0.012, { pos: [kx, -0.265, -0.178], rot: [0, 0, 0.4] }, 0.002);
+  }
+  // Driver-side auxiliary toggle switch pods flanking both LHD and RHD positions
+  for (const side of [-1, 1]) {
+    b.box(brushedMat, 0.17, 0.12, 0.035, { pos: [side * 0.90, 0.06, -0.055], rot: [0.10, side * -0.18, 0] }, 0.01);
+    for (let t = 0; t < 3; t++) {
+      b.cyl(chromeMat, 0.028, 0.012, {
+        pos: [side * 0.90 + (t - 1) * 0.046, 0.06, -0.082],
+        rot: [Math.PI / 2 - 0.35, 0, 0],
+      }, 8);
+      b.box(t === 0 ? mats.brakeMat : mats.markerMat, 0.026, 0.016, 0.012, {
+        pos: [side * 0.90 + (t - 1) * 0.046, 0.095, -0.075],
+      }, 0.003);
+    }
   }
 
   // Side vents, glovebox, chrome latch & passenger steel grab bar
@@ -2756,6 +2790,59 @@ export function createCabInteriorDetail(
   // Overhead dome light
   b.box(mats.headlightMat, 0.18, 0.02, 0.10, { pos: [0.16, 0.795, -0.02] }, 0.008);
   b.build(parent, allMeshes);
+
+  // Rugged Canvas-textured GPS/CB/Audio head unit replacing flat glowing white box
+  const radioPlate = createTextPlate(
+    scene,
+    prefix,
+    'cab-radio-screen',
+    0.30,
+    0.092,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#0e1318';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#33414e';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      // Signal strength bars
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i < 3 ? '#d4a13c' : '#2f3a44';
+        ctx.fillRect(22 + i * 14, h - 28 - i * 10, 9, 14 + i * 10);
+      }
+      ctx.fillStyle = '#f2be5c';
+      ctx.font = 'bold 34px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CH 19', 94, h * 0.40);
+      ctx.fillStyle = '#7fc4a8';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('27.185 MHz · GPS LOCK', 94, h * 0.72);
+      // Mini topo ridge line on right side
+      ctx.strokeStyle = '#d4a13c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(w - 130, h * 0.68);
+      ctx.lineTo(w - 102, h * 0.42);
+      ctx.lineTo(w - 76, h * 0.54);
+      ctx.lineTo(w - 46, h * 0.28);
+      ctx.lineTo(w - 20, h * 0.62);
+      ctx.stroke();
+    },
+    true,
+  );
+  radioPlate.parent = parent;
+  radioPlate.position.set(0, 0.132, -0.184);
+  radioPlate.rotation.x = 0.12;
+  allMeshes.push(radioPlate);
+
+  // Subtle warm cab interior fill light so leather dash grain, steering wheel
+  // spokes, yellow/red air knobs & switch bezels read clearly day and night.
+  const cabLight = new PointLight(`${prefix}-cab-fill`, new Vector3(0, 0.42, -0.22), scene);
+  cabLight.parent = parent;
+  cabLight.range = 2.8;
+  cabLight.intensity = 0.65;
+  cabLight.diffuse = new Color3(0.95, 0.90, 0.82);
+  cabLight.specular = new Color3(0.85, 0.82, 0.76);
 
   // Animated floor-mounted heavy truck gearstick (moves with telemetry.gear)
   const gearShifterPivot = new TransformNode(`${prefix}-gear-shifter-piv`, scene);

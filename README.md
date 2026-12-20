@@ -7,7 +7,7 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.7-D5B278?style=for-the-badge" alt="Build v0.9.7" />
+<img src="https://img.shields.io/badge/build-v0.9.8-D5B278?style=for-the-badge" alt="Build v0.9.8" />
 <img src="https://img.shields.io/badge/tests-1%2C300%20passing-brightgreen?style=for-the-badge" alt="1,300 tests passing" />
 <img src="https://img.shields.io/badge/E2E-4%2F4%20passing-brightgreen?style=for-the-badge" alt="4/4 E2E passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
@@ -27,15 +27,15 @@
 
 Every screenshot below is captured directly from the live `v0.9.7` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
-| **SnowRunner 6-Dial Truck Cockpit (Unobstructed)** | **SnowRunner 6-Dial Bus Cockpit (Unobstructed)** |
+| **SnowRunner 6-Dial Truck Cockpit (`v0.9.8` Sleek Wheel)** | **SnowRunner 6-Dial Bus Cockpit (`v0.9.8` Sleek Wheel)** |
 | --- | --- |
-| ![Truck 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v097-truck-cab-1280.png) | ![Bus 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v097-bus-cab-1280.png) |
-| **Night Ridge — Working Headlights (Cab View)** | **Night Ridge — Feathered Volumetric Headlight Beams** |
-| ![Night Ridge Headlights Cab](docs/graphics-overhaul/screenshots/v097-night-headlights-cab-1280.png) | ![Night Ridge Headlights Orbit](docs/graphics-overhaul/screenshots/v097-night-headlights-orbit-1280.png) |
-| **Sach Pass Glacial Cornice (NEW · 3,584 m Snowstorm)** | **Yungas Mist Abyss (NEW · 1,483 m Cliff Abyss)** |
-| ![Sach Pass Glacial Cornice](docs/graphics-overhaul/screenshots/v097-sach-pass-1280.png) | ![Yungas Mist Abyss](docs/graphics-overhaul/screenshots/v097-yungas-death-road-1280.png) |
-| **Himalayan Pass (CC0 Cliff PBR & Zero Guardrails)** | **Night Ridge — Chase View (Road Lit Ahead)** |
-| ![Himalayan Pass Chase](docs/graphics-overhaul/screenshots/v097-himalayan-chase-1280.png) | ![Night Ridge Chase](docs/graphics-overhaul/screenshots/v097-night-headlights-chase-1280.png) |
+| ![Truck 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v098-truck-cab-day-1280.png) | ![Bus 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v098-bus-cab-day-1280.png) |
+| **Night Ridge — Working Headlights & Live `AWD`/`BEAM` Telltales** | **Truck Cockpit — Active Steering Wheel Rotation** |
+| ![Night Ridge Headlights Cab](docs/graphics-overhaul/screenshots/v098-night-cab-headlights-1280.png) | ![Truck Cockpit Steered Right](docs/graphics-overhaul/screenshots/v098-truck-cab-steered-1280.png) |
+| **Night Ridge — Feathered Volumetric Headlight Beams** | **Sach Pass Glacial Cornice (3,584 m Snowstorm)** |
+| ![Night Ridge Headlights Orbit](docs/graphics-overhaul/screenshots/v097-night-headlights-orbit-1280.png) | ![Sach Pass Glacial Cornice](docs/graphics-overhaul/screenshots/v097-sach-pass-1280.png) |
+| **Yungas Mist Abyss (1,483 m Cliff Abyss)** | **Himalayan Pass (CC0 Cliff PBR & Zero Guardrails)** |
+| ![Yungas Mist Abyss](docs/graphics-overhaul/screenshots/v097-yungas-death-road-1280.png) | ![Himalayan Pass Chase](docs/graphics-overhaul/screenshots/v097-himalayan-chase-1280.png) |
 | **Off-Road Survival Guide (English-Only)** | **Interactive Expedition World Map** |
 | ![English Survival Guide](docs/graphics-overhaul/screenshots/v097-tutorial-en-1280.png) | ![Interactive World Map](docs/graphics-overhaul/screenshots/v23-world-map-1280.png) |
 | **Mobile Landscape Driving (`v0.9.7` Touch Controls)** | **Mobile Portrait Driving (`v0.9.7` Responsive HUD)** |
@@ -69,7 +69,7 @@ Every screenshot below is captured directly from the live `v0.9.7` WebGL2 build 
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.7` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.8` marker).*
 - **Strict Authenticity Policy:** Zero guardrails, concrete safety barriers, or invisible cliff-edge walls on extreme routes; zero fabricated FPS claims; zero stolen/unlicensed brand assets.
 - **What's New in `v0.9.7`:**
   - **12 Distinct Hardcore Maps:** Added 5 new extreme passes (*Sach Pass Glacial Cornice*, *Yungas Mist Abyss*, *Spiti Shale Gorge*, *Karakoram Glacier Track*, *Siberian Taiga Mudway*) with full bridge/tunnel, waterfall, and mud/snow-rut coverage.

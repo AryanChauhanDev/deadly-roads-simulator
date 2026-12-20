@@ -157,6 +157,15 @@ describe('SnowRunner 6-dial cockpit & headlight beam fix', () => {
       expect(extCockpit!.hasGrabHandles).toBe(true);
       expect(extCockpit!.hasAirBrakeKnobs).toBe(true);
 
+      // Steering wheel must be pitched BACK toward driver (-X rotation) and elevated visibly
+      expect(bundle.driverRig.steeringColumnPivot.rotation.x).toBeLessThan(-0.8);
+      expect(bundle.driverRig.steeringColumnPivot.position.y).toBeGreaterThan(bundle.driverRig.baseY + 0.55);
+      expect(bundle.driverRig.dashClusterPivot.position.z).toBeGreaterThan(bundle.driverRig.steeringColumnPivot.position.z);
+      // Telltale strip must sit proud in front of its bezel (more negative Z than face plane - 0.014)
+      const telltaleMesh = bundle.driverRig.dashClusterPivot.getChildMeshes().find((m: AbstractMesh) => m.name.includes('dash-telltales'));
+      expect(telltaleMesh).toBeDefined();
+      expect(telltaleMesh!.position.z).toBeLessThan(-0.10);
+
       // Headlights must use standard linear/range falloff so they illuminate the road ahead
       expect(bundle.lights.headlightSpots.length).toBeGreaterThanOrEqual(2);
       for (const spot of bundle.lights.headlightSpots) {

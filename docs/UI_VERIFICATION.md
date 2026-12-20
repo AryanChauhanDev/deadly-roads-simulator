@@ -107,3 +107,15 @@ Per §25.12, unknown/unverified criteria are explicitly withheld and never award
 - **Minor polish deferred to `v0.9.8`:**
   - Telltale indicator bar above LCD appears pale grey under night backlight; steering wheel hub sits slightly low in `cab` view; binnacle dark upper backing plane can be trimmed tighter to the arched eyebrow hood.
   - Physical Mac/iPhone 17 GPU 60 FPS benchmarks and real touch/gamepad play remain owner-hardware pending.
+
+
+## v0.9.8 Cockpit & Steering Wheel Upgrade (2026-12-20)
+
+- **Root Cause Fixed:** `steeringColumnPivot.rotation.x` was `+1.02` / `+0.98` (pitches the wheel down/away from driver) and buried at `y = baseY + 0.54`, while `telltalePlane` sat behind its grey bezel box and `dashFaceMat` lacked `opacityTexture` (leaving a black rectangle around the 6 dials).
+- **Upgrades Verified Visually via `read_file`:**
+  - Sleek 4-spoke `0.40 m` SnowRunner steering wheel rotated cleanly toward driver (`rotation.x = -1.14`, `y = baseY + 0.60`), amber-gold 12-o'clock centering stripe, brushed-aluminum horn ring & emblem, unobstructed across ALL 6 dials.
+  - Brushed-aluminum instrument fascia plate with 4 corner hex screws cleanly exposed around all 6 chrome-bezeled glowing analog dials (`opacityTexture` punch-out).
+  - Crisp recessed live telltale strip (`AWD` green / `BEAM` blue verified lit at night in `v098-night-cab-headlights-1280.png`).
+  - Canvas-textured rugged `CH 19 · 27.185 MHz · GPS LOCK` CB/GPS display replacing flat glowing white box.
+  - Warm cab interior `PointLight` fill + balanced night LCD glow (`no washout`).
+- **Verification:** `npm run typecheck` (0 errors), `npm run test:unit` (35/35 suites, 1,300/1,300 PASS), `npm run build` (`967 ms`), `src/physics/*` untouched.

@@ -642,12 +642,13 @@ export function buildGarudaTruckBundle(
 
   const dashClusterPivot = new TransformNode(`${prefix}-dash-cluster-piv`, scene);
   dashClusterPivot.parent = bodyRoot;
-  dashClusterPivot.rotation.x = 0.26;
-  dashClusterPivot.scaling.set(0.78, 0.78, 1);
+  dashClusterPivot.rotation.x = 0.14;
+  dashClusterPivot.scaling.set(0.76, 0.76, 1);
   const gauges = createDashboardWithNeedles(scene, prefix, dashClusterPivot, spec, mats, allMeshes);
   const steeringColumnPivot = new TransformNode(`${prefix}-steer-col-piv`, scene);
   steeringColumnPivot.parent = bodyRoot;
-  steeringColumnPivot.rotation.x = 1.02;
+  // Negative X rotation pitches the wheel face (+Y) BACK toward the driver (-Z, +Y)
+  steeringColumnPivot.rotation.x = -1.14;
   const steeringWheelPivot = new TransformNode(`${prefix}-steer-wheel-piv`, scene);
   steeringWheelPivot.parent = steeringColumnPivot;
   steeringWheelPivot.position.set(0, 0.06, 0);
@@ -677,8 +678,8 @@ export function buildGarudaTruckBundle(
     rhdXOffset,
     baseY: driverBaseY,
     baseZ: driverBaseZ,
-    cabCameraOffset: new Vector3(0, 1.07, -0.06),
-    cabLookOffset: new Vector3(0, -0.68, 12.0),
+    cabCameraOffset: new Vector3(0, 1.03, -0.15),
+    cabLookOffset: new Vector3(0, -0.72, 12.0),
     seatGroup,
     steeringColumnPivot,
     steeringWheelPivot,
@@ -790,9 +791,9 @@ export function buildGarudaTruckBundle(
     const x = hand === 'LHD' ? driverRig.lhdXOffset : driverRig.rhdXOffset;
     driverRig.seatGroup.position.set(x, driverRig.baseY, driverRig.baseZ);
     coSeatGroup.position.set(-x, driverRig.baseY, driverRig.baseZ);
-    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.54, driverRig.baseZ + 0.52);
-    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.64, driverRig.baseZ + 0.70);
-    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.74, driverRig.baseZ + 0.62);
+    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.60, driverRig.baseZ + 0.36);
+    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.70, driverRig.baseZ + 0.70);
+    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.81, driverRig.baseZ + 0.64);
     driverRig.pedalsPivot.position.set(x, driverRig.baseY + 0.04, driverRig.baseZ + 0.56);
     driverRig.cabCameraAnchor.position.set(
       x + driverRig.cabCameraOffset.x,
