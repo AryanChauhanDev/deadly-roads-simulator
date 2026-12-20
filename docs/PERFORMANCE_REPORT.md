@@ -66,3 +66,11 @@ See docs/graphics-overhaul/MILESTONE7_REPORT.md. Typecheck clean, 97/97 tests, b
   - Removed hot-loop `new Vector3()` allocations via scratch vectors; cached `playerInteriorMeshes` on vehicle spawn; single `pollGamepad()` call per UI snapshot; `React.memo` on `GameplayHud` & `Minimap` (with route-bounds memoization & pose dirty-skip); stabilized `App.tsx` callbacks with `useCallback`; zero `backdrop-filter: blur(...)` in driving HUD/touch controls.
 - Headless Chromium + SwiftShader CPU WebGL2 capture (`v22-qa-metrics.json`, `desktop1280ChaseTruck`, Medium preset, full scene): `0.7 FPS` SwiftShader CPU raster, `913` draw calls, `0` console/page errors; mobile landscape `844×390` Low tier: `1.0–4.9 FPS` SwiftShader CPU raster.
 - **Physical Mac and iPhone 17 GPU FPS remain UNVERIFIED** until tested directly on owner hardware.
+
+## 2026-12-20 — Milestones 10–14 (`v0.9.6`) Modal Redraw Gating & Headless SwiftShader Capture (NOT GPU FPS)
+- Added dirty-only redraw gating in `src/game/GameController.ts` while blocking modals (`Settings`, `WorldMap`, `Tutorial`, `TouchLayoutEditor`) are open over a paused scene (excluding live 3D Showroom turntable and Photo Mode), eliminating redundant GPU/CPU renders during heavy UI & preset interactions.
+- New M11 systems (`BridgesAndTunnelsSystem`, `WaterfallsAndMudSystem`) use thin-instanced batches (`<= 3` draw calls per feature), and `SnowfallSystem` enforces monotonic preset flake budgets (`Low: 320` .. `Cinematic: 2400`).
+- Headless Chromium + SwiftShader CPU WebGL2 captures (`v22-qa-metrics.json` & `v23-qa-metrics.json`, Medium preset, `1280×720`):
+  - `himalayan-pass` chase (`v22-qa-metrics.json`): `1.4 FPS` SwiftShader CPU raster, `871` draw calls (`0` errors).
+  - `border-checkpoint` (`692` draws), `desert-canyon` (`769` draws), `snow-summit` (`757` draws), `monsoon-valley` waterfall (`662` draws), `night-ridge` headlights (`877` draws), `himalayan-pass` rock-cut gallery (`813` draws) — all `0` console/page errors.
+- **Physical Mac and iPhone 17 GPU FPS remain UNVERIFIED** until tested directly on owner hardware.

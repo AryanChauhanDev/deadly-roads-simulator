@@ -1,0 +1,53 @@
+{
+  "timestamp": "2026-12-20T12:45:08.377Z",
+  "note": "Headless Chromium + SwiftShader CPU WebGL2. FPS reflects software rasterization, NOT real Mac/iPhone GPU performance.",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "captures": {
+    "menuHero": {
+      "version": "v0.9.6",
+      "cameraMode": "chase",
+      "vehicleId": "garuda-k650",
+      "altitudeM": 2841
+    },
+    "worldMap": {
+      "segments": 6,
+      "hasClearWaypoint": true,
+      "modalFitsViewport": true
+    },
+    "touchEditor": {
+      "open": true,
+      "modalFitsViewport": true,
+      "horizontalOverflowPx": 0
+    },
+    "tutorialHindi": {
+      "title": "पहाड़ी ड्राइविंग गाइड",
+      "hasDevanagari": true,
+      "uiScaleVar": "1.5",
+      "listFontPx": 21,
+      "modalFitsViewport": true,
+      "closeBtnVisible": true,
+      "horizontalOverflowPx": 0
+    },
+    "monsoonWaterfall": {
+      "weather": "rain",
+      "segmentId": "seg-main-02",
+      "speedKmh": 0.2,
+      "altitudeM": 1269,
+      "drawCalls": 662
+    },
+    "nightHeadlights": {
+      "headlightsOn": true,
+      "timeOfDayHours": 22.41,
+      "weather": "clear",
+      "speedKmh": 0.4,
+      "drawCalls": 877
+    },
+    "bridgeTunnel": {
+      "segmentId": "seg-main-02",
+      "altitudeM": 3006,
+      "speedKmh": 1.3,
+      "drawCalls": 813
+    }
+  }
+}

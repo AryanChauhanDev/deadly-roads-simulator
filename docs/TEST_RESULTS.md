@@ -10,7 +10,7 @@
 - `npm run test:e2e` — NOT RUN: Playwright Chromium download failed
   (CDN closed connection). Screenshots used chrome-headless-shell instead.
 
-- Push to `origin/muse/graphics-ui-overhaul`: initially blocked (no GitHub credentials), then completed 2026-12-17 after Aryan authorized `gh auth login` (account later renamed from `AryanChauhan4547` to `AryanChauhanDev` on 2026-12-19) and `gh auth setup-git`. Remote branch verified at `5eb5175` before this documentation update.
+- Push to `origin/muse/graphics-ui-overhaul`: initially blocked (no GitHub credentials), then completed 2026-12-17 after Aryan authorized `gh auth login` (account renamed to `AryanChauhanDev` on 2026-12-19) and `gh auth setup-git`. Remote branch verified at `5eb5175` before this documentation update.
 
 ## 2026-12-17 — Milestone 2 graphical fidelity overhaul
 - `npm run typecheck` — PASS
@@ -81,3 +81,15 @@ See docs/graphics-overhaul/MILESTONE7_REPORT.md. Typecheck clean, 97/97 tests, b
   - Test 2 timed out waiting for legacy pre-M3 selector `[data-testid="garage-select-himachal-sherpa-420"]` (replaced by `fleet-item-*` in M3; also asserts legacy `recovery-modal` gated OFF by `RECOVERY_DIALOG_ENABLED = false`).
 - Live GitHub Pages Publish & Verification (`2026-12-20T07:56:09Z`, `https://aryanchauhandev.github.io/deadly-roads-simulator/`, `gh-pages` SHA `363e0da844385ea56f4a60c770ff00d534cb63a8`): HTTP `200` on `/`, `/deadly-roads-simulator/assets/index-x43ttmuW.js` (`containsV095: true`), `/wasm/HavokPhysics.wasm`, `/manifest.webmanifest`, `/sw.js`; Playwright Chromium verified `[data-testid="app-version"] === "v0.9.5"`, `cargoBadge === "READY"`, `passengerBadge === "READY"`, `0` console/page errors, `0` failed/404 asset requests.
 - Physical Mac & iPhone 17 GPU FPS, physical Bluetooth/USB gamepad, and VoiceOver/NVDA screen-reader validation: **NOT RUN** (owner hardware verification required).
+
+## 2026-12-20 — Milestones 10–14 World Realism, AI Tumble/GLB, Full UI Suite & E2E Green (`v0.9.6`, `muse/graphics-ui-overhaul`)
+- `git diff --name-only f40104a -- src/physics` — **EMPTY** (`src/physics/*` 100% untouched)
+- `npm run typecheck` — **PASS** (`0` errors)
+- `npm run test:unit` — **PASS, 31 files / 1,149/1,149 tests** (`0` failures, `0` skipped; +61 new tests across `worldRealismM11.test.ts`, `aiFleetTumbleM12.test.ts`, and `uiSystemsM13.test.ts`)
+- `npm run build` — **PASS** (Vite + PWA precache `183` entries)
+- `node scripts/validate-fleet.mjs` — **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing size warning on 5 models > 400 KB)
+- `npx playwright test tests/e2e/expedition-boot.spec.ts tests/e2e/deadly-roads.spec.ts --project=desktop-chromium --reporter=list` — **PASS (4/4, 6.7m)**: `expedition-boot.spec.ts` 2/2 (`28.5s`, `9.8s`) + modernized `deadly-roads.spec.ts` 2/2 (`3.4m`, `2.6m`, Fleet Garage `himachal-sherpa-420` + outer-only cliff-fall verification with `RECOVERY_DIALOG_ENABLED = false`)
+- `node scripts/v22-visual-qa.mjs` (Playwright Chromium + SwiftShader WebGL2, `dist/`): **PASS — 0 console errors, 0 page errors, 0 bounding-box overlaps**; `desktop1280Menu.version === "v0.9.6"`, `desktop1280ChaseTruck.hudCoveragePct === 16.9%` (`< 18.0%`), `mobileLandscapeDrive` (`844×390`) `0` overlaps & 1-line `CLIFF EDGE` (`12.6px`) & untruncated `ROUTE` (`0px` bar overflow), `mobilePortraitDrive` (`390×844`) `0` overlaps normal & left-handed.
+- `node scripts/v22-level-shots.mjs` (`border-checkpoint`, `desert-canyon`, `snow-summit`): **PASS — 0 console/page errors**; visually confirmed `"Summit Border Post"` cleanly separated from `"N"` compass and visible falling snowflakes on `snow-summit`.
+- `node scripts/v23-full-qa.mjs` (7 genuine `1280×720` captures in `docs/graphics-overhaul/screenshots/v23-*.png`, metrics in `docs/graphics-overhaul/v23-qa-metrics.json`): **PASS — 0 console errors, 0 page errors, 7/7 assertions passed** (`v23-menu-hero-1280.png` 3/4 hero camera, `v23-world-map-1280.png` 6 segments + custom waypoint, `v23-touch-editor-1280.png` `0px` overflow, `v23-tutorial-hindi-1280.png` Devanagari `पहाड़ी ड्राइविंग गाइड` at `--dr-ui-scale: 1.5` / `21px` body / `0px` horizontal overflow, `v23-monsoon-waterfall-1280.png` rain + Twin Monsoon Falls, `v23-night-headlights-1280.png` `22:24` `headlightsOn: true`, `v23-bridge-tunnel-1280.png` Zoji Rock-Cut Gallery).
+- Physical Mac & iPhone 17 GPU FPS, physical USB/Bluetooth gamepad play, and VoiceOver/NVDA screen-reader checks: **NOT RUN** (owner hardware playtest required).

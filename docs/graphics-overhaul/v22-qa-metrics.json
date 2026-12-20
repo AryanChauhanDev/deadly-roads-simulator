@@ -1,11 +1,11 @@
 {
-  "timestamp": "2026-12-20T07:45:14.785Z",
+  "timestamp": "2026-12-20T12:38:26.349Z",
   "note": "Headless Chromium + SwiftShader software WebGL2. FPS values reflect CPU rasterization, NOT real Mac/iPhone GPU performance.",
   "consoleErrors": [],
   "pageErrors": [],
   "checks": {
     "desktop1280Menu": {
-      "version": "v0.9.5",
+      "version": "v0.9.6",
       "rawNodeIds": [],
       "cargoBadgeText": "READY",
       "passengerBadgeText": "READY",
@@ -30,17 +30,17 @@
     },
     "desktop1280ChaseTruck": {
       "pos": {
-        "x": 2.560020923614502,
-        "y": 2841.5657707452774,
-        "z": 40.71452522277832
+        "x": 2.5560795068740845,
+        "y": 2841.562912106514,
+        "z": 40.662353515625
       },
       "speedKmh": 32.7,
       "gear": 6,
-      "steerRad": -0.3051591314596494,
+      "steerRad": -0.3051478289636953,
       "doorsPillOnTruck": false,
-      "hudCoveragePct": 17.1,
-      "swiftShaderFps": 0.9,
-      "drawCalls": 913,
+      "hudCoveragePct": 16.9,
+      "swiftShaderFps": 1.4,
+      "drawCalls": 871,
       "movedM": 22.9,
       "narrowDesktopHudVisible": {
         "clusterVisible": true,
@@ -85,7 +85,7 @@
           "cliffSingleLine": true,
           "routeText": "Baltal Supply Run",
           "routeNotTruncated": true,
-          "fpsText": "1.4 FPS · WebGL2",
+          "fpsText": "7.2 pres · 7.2 ren · WebGL2",
           "barOverflowPx": 0
         },
         "drawer": {
@@ -95,7 +95,7 @@
           "cliffSingleLine": true,
           "routeText": "Baltal Supply Run",
           "routeNotTruncated": true,
-          "fpsText": "4.8 pres · 4.8 ren · WebGL2",
+          "fpsText": "6.8 pres · 6.8 ren · WebGL2",
           "barOverflowPx": 0
         },
         "leftHanded": {
@@ -105,7 +105,7 @@
           "cliffSingleLine": true,
           "routeText": "Baltal Supply Run",
           "routeNotTruncated": true,
-          "fpsText": "4.4 pres · 4.4 ren · WebGL2",
+          "fpsText": "6.7 pres · 6.7 ren · WebGL2",
           "barOverflowPx": 0
         }
       },
@@ -193,22 +193,22 @@
         "topTelemetry": {
           "left": 12,
           "top": 10,
-          "right": 572.5,
+          "right": 635.2,
           "bottom": 43.7,
-          "width": 560.5,
+          "width": 623.2,
           "height": 33.7
         },
         "desktopBottomCluster": null
       },
-      "movedM": 12,
-      "speedKmh": 27.8,
-      "steerRad": -0.03706558226749125,
+      "movedM": 15.4,
+      "speedKmh": 29.6,
+      "steerRad": -0.03549666438913561,
       "wheelTransform": "transform: rotate(-24.9deg);"
     },
     "mobilePortraitMenu": {
       "kbdHintsHidden": true,
       "saveNoteVisible": true,
-      "saveNoteText": "Local IndexedDB save · v0.9.5",
+      "saveNoteText": "Local IndexedDB save · v0.9.6",
       "cargoBadgeText": "READY"
     },
     "mobilePortraitDrive": {

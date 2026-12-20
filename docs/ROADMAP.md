@@ -58,9 +58,9 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [Tested] Deep valleys and ravines (pre-existing)
 - [Implemented] Natural rock formations (displaced icosphere boulders/erratics/talus, strata vertex color)
 - [Implemented] Mountain vegetation / pine forests (road-biased clustered pines/shrubs/tufts, treeline gating)
-- [In Progress] Rivers and water crossings (fords exist; waterfalls pending)
+- [Tested] Rivers and water crossings (fords + M11 animated cliffside waterfalls on `monsoon-valley`/`himalayan-pass`)
 - [Implemented] Roadside villages / settlements (M3 stone houses, tea stall, chorten, prayer wheels)
-- [Not Started] Bridges and tunnels
+- [Tested] Bridges and tunnels (M11 `BridgesAndTunnelsSystem`: timber/Bailey gorge bridges with `<= 0.22 m` wheel curbs & zero cliff guardrails + cantilevered rock-cut half-tunnels `>= 5.2 m` clearance)
 - [In Progress] Construction zones / road crew
 - [Implemented] Damaged road surfaces (rut bands, edge breakup, mud/asphalt splat layers)
 - [Tested] Landslide environments (rockfall zones, pre-existing)
@@ -75,7 +75,7 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [Tested] Dynamic day/night, sunrise/sunset (pre-existing)
 - [In Progress] Realistic cloud coverage
 - [Tested] Rainfall (pre-existing; preset particle scaling now wired)
-- [Not Started] Snowfall
+- [Tested] Snowfall (M11 `SnowfallSystem`: camera-anchored preset-scaled primary flakes + blowing spindrift, eye-level volume + prewarm, verified on `snow-summit`)
 - [Tested] Mountain fog (pre-existing; transitions smoothed)
 - [In Progress] Thunderstorms (lightning in sky shader)
 - [Implemented] Wet roads / wetness material response
@@ -95,7 +95,7 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [In Progress] Continue/new journey, free drive (exist); career mode (pending)
 - [Tested] Garage with real customization (pre-existing; visual polish pending)
 - [Implemented] Interactive 3D garage inspection (M3 fleet showroom, live-scene preview + turntable)
-- [In Progress] World map and navigation UI (M3 minimap + contracts board; full world map pending)
+- [Tested] World map and navigation UI (M3 minimap + contracts board; M13 interactive `WorldMapModal` with real road graph, elevation profile, rockfall status, pan/zoom & custom waypoints)
 - [Tested] Driving HUD with real telemetry only
 - [In Progress] HUD navigation/route objectives/warnings completeness
 - [Tested] Pause/settings with persistence (pre-existing)
@@ -104,7 +104,7 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [In Progress] Career progression / trip completion / accident reporting UI
 - [In Progress] Dynamic event warnings
 - [Implemented] Motion design with reduced-motion respect
-- [Not Started] UI audio
+- [Tested] UI audio (M13 procedural Web Audio `UiAudioSystem`: click/confirm/back/focus synced with mute/volume)
 - [Tested] Keyboard navigation + gamepad driving/prompts + menu gamepad navigation (`Start`/`B`/`D-pad`/`A` verified in unit tests; physical controller playtest pending)
 - [Tested] Multiple viewports (1280×720, 390×844 screenshots)
 - [Verified] Every implemented button works — menu/HUD controls wired to real
@@ -123,7 +123,7 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [Implemented] Isolated branch/worktree; physics branch untouched
 - [In Progress] Meaningful commits + push of validated branch (this milestone)
 - [Verified] No merge to main without approval; no secrets/unlicensed assets
-- [In Progress] Full Playwright e2e green run (`expedition-boot.spec.ts` 2/2 PASS; legacy `deadly-roads.spec.ts` 0/2 due to SwiftShader Ultra timeout & pre-M3 selectors; see `TEST_RESULTS.md`)
+- [Tested] Full Playwright e2e green run (`expedition-boot.spec.ts` 2/2 + `deadly-roads.spec.ts` 2/2 = **4/4 PASS** in M14 `v0.9.6`; see `TEST_RESULTS.md`)
 
 ## Milestone 3 additions (2026-12-18)
 - [Implemented] 50 trucks + 50 buses + 50 tractors, every model different (parametric GLB, catalog, validation 150/150)
@@ -146,3 +146,10 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [Tested] `M9-25.2` Safe service-worker checkpoint reload gating (never reloads mid-drive; defers to pause/menu) + 60 Hz `visualTick` offload & memoized HUD/Minimap
 - [Implemented] `M9-25.3` Full §25.10 UI documentation suite (`docs/UI_ART_DIRECTION.md`, `UI_SCREEN_REGISTRY.md`, `UI_LAYOUT_SPEC.md`, `UI_COMPONENT_STATE_MATRIX.md`, `UI_VERIFICATION.md`, `M9_V22_UI_INPUT_REPORT.md`)
 - [In Progress] `M9-DEV.1` Physical Mac & iPhone 17 hardware 60 FPS + physical touch ergonomics verification (pending owner playtest)
+
+## Milestones 10–14 — World Realism, AI Cliff-Tumble/GLB, Full UI Suite & E2E Green (2026-12-20, `v0.9.6`)
+- [Tested] `M11-WORLD` `SnowfallSystem` (preset-scaled primary + spindrift flakes, floating-origin rebase, `snow-summit` verified), `BridgesAndTunnelsSystem` (timber/Bailey bridges w/ zero cliff guardrails + rock-cut half-tunnels `>= 5.2 m` clearance), `WaterfallsAndMudSystem` (cliffside waterfalls + mud/snow-rut zones + `getMudDragAt()`), and layered foliage silhouette pass (`HeroRouteDetail`, `OpeningPineCanopy`, `LevelProps`)
+- [Tested] `M10/M12-AI` Bounded `AiCliffTumble` physics (`TrafficAISystem` + `MountainHeightField` bounce/water settle/recycle) and pooled `AiGlbAdapter` for fleet GLB AI meshes with procedural fallback
+- [Tested] `M13-UI` Interactive `WorldMapModal` (real road graph, elevation strip, passing bays, rockfalls, custom waypoints), `TouchLayoutEditorModal` (per-orientation drag/snap/scale/opacity/presets/undo-redo), 4-step `TutorialModal` with live keybindings, English/Hindi (`हिन्दी`) `i18n` with verified `150%` UI text scale (`21 px` body, `0 px` overflow), procedural `UiAudioSystem`, dedicated 3/4 Hero Main Menu camera, and dirty-only modal redraw gating
+- [Tested] `M14-QA` Modernized `tests/e2e/deadly-roads.spec.ts` (**4/4 E2E PASS** across `expedition-boot` + `deadly-roads`), `scripts/v23-full-qa.mjs` 7-capture visual sweep (**0 console/page errors**), `31/31` unit/integration suites (**1,149/1,149 PASS**), `150/150` fleet GLBs valid
+- [In Progress] `M14-HW` Physical Mac & iPhone 17 GPU FPS, real USB/Bluetooth gamepad play, and VoiceOver/NVDA accessibility audit (pending owner hardware test)

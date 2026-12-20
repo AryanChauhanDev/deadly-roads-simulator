@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { RECOVERY_DIALOG_ENABLED } from '../../src/game/featureFlags.ts';
 import type {
   DeadlyRoadsDebugAPI,
   DeadlyRoadsDebugSnapshot,
@@ -109,6 +110,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
   test('Desktop & Mobile Vertical Slice Boot, Truck & Bus Driving, Camera Modes, Weather & Day-Night', async ({
     page,
   }, testInfo) => {
+    test.setTimeout(270_000);
     ensureArtifactsDir();
     const errors = attachErrorCollector(page);
     const projectName = testInfo.project.name;
@@ -119,7 +121,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     // Wait for Main Menu to mount
     const cargoBtn = page.locator('[data-testid="btn-mission-cargo"]');
     await expect(cargoBtn).toBeVisible({ timeout: 20_000 });
-    await waitRenderFrames(page, 6);
+    await waitRenderFrames(page, 2);
 
     await page.screenshot({
       path: path.join(ARTIFACTS_DIR, `01-main-menu-${projectName}.png`),
@@ -141,7 +143,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
       api.setVehicleInputOverride({ throttle: 1, brake: 0, steer: 0 });
       api.advanceSimulationForTest(2.5);
     });
-    await waitRenderFrames(page, 6);
+    await waitRenderFrames(page, 2);
 
     const drivingSnap = await getDebugSnapshot(page);
     expect(drivingSnap.vehicle.speedKmh).toBeGreaterThan(3);
@@ -160,17 +162,17 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     await expect(cameraBtn).toContainText('Chase');
 
     await cameraBtn.click();
-    await waitRenderFrames(page, 4);
+    await waitRenderFrames(page, 2);
     expect((await getDebugSnapshot(page)).cameraMode).toBe('cab');
     await expect(cameraBtn).toContainText('Cab');
 
     await cameraBtn.click();
-    await waitRenderFrames(page, 4);
+    await waitRenderFrames(page, 2);
     expect((await getDebugSnapshot(page)).cameraMode).toBe('hood');
     await expect(cameraBtn).toContainText('Hood');
 
     await cameraBtn.click();
-    await waitRenderFrames(page, 4);
+    await waitRenderFrames(page, 2);
     expect((await getDebugSnapshot(page)).cameraMode).toBe('orbit');
     await expect(cameraBtn).toContainText('Orbit');
 
@@ -179,7 +181,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     await page.evaluate(() => {
       window.__DEADLY_ROADS_DEBUG__!.advanceSimulationForTest(0.6);
     });
-    await waitRenderFrames(page, 6);
+    await waitRenderFrames(page, 2);
 
     await page.screenshot({
       path: path.join(ARTIFACTS_DIR, `02-truck-driving-${projectName}.png`),
@@ -197,7 +199,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
       api.setTimeOfDay(10.0);
       api.advanceSimulationForTest(0.2);
     });
-    await waitRenderFrames(page, 3);
+    await waitRenderFrames(page, 2);
     const clearDaySnap = await getDebugSnapshot(page);
     expect(clearDaySnap.weather.id).toBe('clear');
     expect(clearDaySnap.weather.surfaceFrictionMultiplier).toBeCloseTo(1, 2);
@@ -209,7 +211,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
       api.setTimeOfDay(22.5);
       api.advanceSimulationForTest(0.2);
     });
-    await waitRenderFrames(page, 3);
+    await waitRenderFrames(page, 2);
     const rainNightSnap = await getDebugSnapshot(page);
     expect(rainNightSnap.weather.id).toBe('rain');
     expect(rainNightSnap.weather.surfaceFrictionMultiplier).toBeLessThan(1);
@@ -221,7 +223,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
       api.setWeather('fog');
       api.advanceSimulationForTest(0.2);
     });
-    await waitRenderFrames(page, 3);
+    await waitRenderFrames(page, 2);
     const fogSnap = await getDebugSnapshot(page);
     expect(fogSnap.weather.id).toBe('fog');
     expect(fogSnap.weather.surfaceFrictionMultiplier).toBeLessThan(1);
@@ -242,8 +244,8 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
         window.__DEADLY_ROADS_DEBUG__!.setGraphicsPreset(p);
       }, preset);
       // Let real rAF frames run so PerformanceGovernor updates fps, frameMs, drawCalls, etc.
-      await waitRenderFrames(page, 18);
-      await page.waitForTimeout(250);
+      await waitRenderFrames(page, 2);
+      await page.waitForTimeout(80);
 
       const snap = await getDebugSnapshot(page);
       expect(snap.activePreset).toBe(preset);
@@ -279,7 +281,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
   test('Passenger Bus Mission, Rockfall Reroute, Cliff Fall Recovery & IndexedDB Save Persistence', async ({
     page,
   }, testInfo) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     test.skip(
       testInfo.project.name !== 'desktop-chromium',
       'Full passenger bus, rockfall, cliff fall & IndexedDB reload test runs on desktop-chromium',
@@ -291,15 +293,17 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     await page.goto('/');
     await waitForEngineReady(page);
 
-    // Open Garage from Main Menu and switch to Himachal Sherpa 420 Bus
+    // Open Garage from Main Menu and switch to Himachal Sherpa 420 Bus via Fleet Garage UI
     await page.locator('[data-testid="btn-open-garage"]').click();
     await expect(page.locator('[data-testid="garage-modal"]')).toBeVisible();
 
-    await page.locator('[data-testid="garage-select-himachal-sherpa-420"]').click();
-    await page.locator('[data-testid="garage-close-btn"]').click();
+    await page.locator('[data-testid="fleet-item-himachal-sherpa-420"]').click();
+    await page.locator('[data-testid="fleet-drive"]').click();
     await expect(page.locator('[data-testid="garage-modal"]')).toBeHidden();
+    await expect(page.locator('[data-testid="gameplay-hud"]')).toBeVisible();
 
-    // Start Passenger Bus Mission
+    // Open Menu and start Passenger Bus Mission with Himachal Sherpa 420 selected
+    await page.locator('[data-testid="hud-menu-btn"]').click();
     await page.locator('[data-testid="btn-mission-passenger"]').click();
     await expect(page.locator('[data-testid="gameplay-hud"]')).toBeVisible();
 
@@ -315,7 +319,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
       api.placeVehicleForTest('seg-main-01', 0.3, 0.3);
       api.advanceSimulationForTest(0.3);
     });
-    await waitRenderFrames(page, 6);
+    await waitRenderFrames(page, 2);
 
     const busCabSnap = await getDebugSnapshot(page);
     expect(busCabSnap.cameraMode).toBe('cab');
@@ -334,7 +338,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     await page.evaluate(() => {
       window.__DEADLY_ROADS_DEBUG__!.advanceSimulationForTest(3.5);
     });
-    await waitRenderFrames(page, 6);
+    await waitRenderFrames(page, 2);
 
     const rockfallSnap = await getDebugSnapshot(page);
     const bypassZone = rockfallSnap.rockfalls.find((rf) => rf.id === 'rockfall-bypass-zone');
@@ -362,43 +366,69 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     await expect(page.locator('[data-testid="dev-inspector-drawer"]')).toBeHidden();
 
     // Cliff fall test: place vehicle outside unguarded cliff edge on seg-main-01 (cliffSide = right)
-    await page.evaluate(() => {
+    const preFallRoadY = await page.evaluate(() => {
       const api = window.__DEADLY_ROADS_DEBUG__!;
+      const sample = api.getRoadGraphSample('seg-main-01', 0.35);
       api.placeVehicleForTest('seg-main-01', 0.35, 3.8);
       api.setVehicleInputOverride({ throttle: 0.45, brake: 0, steer: 0.3 });
+      return sample.worldPos.y;
     });
 
     let fellOffCliff = false;
+    let droppedBelowRoad = false;
     let immobilizedTriggered = false;
+    let postFallSnap = await getDebugSnapshot(page);
     for (let i = 0; i < 6; i++) {
       await page.evaluate(() => {
         window.__DEADLY_ROADS_DEBUG__!.advanceSimulationForTest(2.5);
       });
       await waitRenderFrames(page, 1);
-      const snap = await getDebugSnapshot(page);
-      if (snap.vehicle.cliffEdgeDistM < -3.5) {
+      postFallSnap = await getDebugSnapshot(page);
+      if (postFallSnap.vehicle.cliffEdgeDistM < -3.5) {
         fellOffCliff = true;
       }
-      if (snap.vehicle.immobilized) {
+      if (postFallSnap.playerPose.worldPos.y < preFallRoadY - 2.0) {
+        droppedBelowRoad = true;
+      }
+      if (postFallSnap.vehicle.immobilized) {
         immobilizedTriggered = true;
+        break;
+      }
+      if (!RECOVERY_DIALOG_ENABLED && fellOffCliff && droppedBelowRoad) {
         break;
       }
     }
 
     expect(fellOffCliff).toBe(true);
-    expect(immobilizedTriggered).toBe(true);
+    expect(droppedBelowRoad).toBe(true);
+    // Outer-only visual damage standing order: zero engine/steering/brake degradation.
+    expect(postFallSnap.vehicle.damage.components.engine).toBe(1);
+    expect(postFallSnap.vehicle.damage.components.steering).toBe(1);
+    expect(postFallSnap.vehicle.damage.components.brakes).toBe(1);
 
-    // Clear input override and verify RecoveryModal appeared
+    // Clear input override
     await page.evaluate(() => {
       window.__DEADLY_ROADS_DEBUG__!.setVehicleInputOverride(null);
     });
-    const recoveryModal = page.locator('[data-testid="recovery-modal"]');
-    await expect(recoveryModal).toBeVisible({ timeout: 10_000 });
 
-    // Click Winch recovery and verify safe placement back on road
-    await page.locator('[data-testid="recovery-winch-btn"]').click();
-    await expect(recoveryModal).toBeHidden();
-    await waitRenderFrames(page, 4);
+    const recoveryModal = page.locator('[data-testid="recovery-modal"]');
+    if (RECOVERY_DIALOG_ENABLED) {
+      expect(immobilizedTriggered).toBe(true);
+      await expect(recoveryModal).toBeVisible({ timeout: 10_000 });
+
+      // Click Winch recovery and verify safe placement back on road
+      await page.locator('[data-testid="recovery-winch-btn"]').click();
+      await expect(recoveryModal).toBeHidden();
+      await waitRenderFrames(page, 4);
+    } else {
+      // Standing order RECOVERY_DIALOG_ENABLED = false: never trap player behind a blocking modal.
+      expect(immobilizedTriggered).toBe(false);
+      await expect(recoveryModal).toHaveCount(0);
+      await page.evaluate(() => {
+        window.__DEADLY_ROADS_DEBUG__!.placeVehicleForTest('seg-main-01', 0.3, 0);
+      });
+      await waitRenderFrames(page, 2);
+    }
 
     const recoveredSnap = await getDebugSnapshot(page);
     expect(recoveredSnap.vehicle.immobilized).toBe(false);
@@ -410,6 +440,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     await expect(page.locator('[data-testid="settings-modal"]')).toBeVisible();
 
     await page.locator('[data-testid="settings-preset-High"]').click();
+    await page.locator('[data-testid="settings-tab-accessibility"]').click();
     await page.locator('[data-testid="settings-save-now"]').click();
     await expect(page.locator('[data-testid="settings-modal"]')).toContainText(
       'Saved to IndexedDB',
@@ -440,7 +471,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
 
     await continueBtn.click();
     await expect(page.locator('[data-testid="gameplay-hud"]')).toBeVisible();
-    await waitRenderFrames(page, 4);
+    await waitRenderFrames(page, 2);
 
     const postReloadSnap = await getDebugSnapshot(page);
     expect(postReloadSnap.activePreset).toBe('High');

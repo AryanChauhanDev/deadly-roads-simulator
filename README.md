@@ -7,8 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.5-D5B278?style=for-the-badge" alt="Build v0.9.5" />
-<img src="https://img.shields.io/badge/tests-1%2C088%20passing-brightgreen?style=for-the-badge" alt="1,088 tests passing" />
+<img src="https://img.shields.io/badge/build-v0.9.6-D5B278?style=for-the-badge" alt="Build v0.9.6" />
+<img src="https://img.shields.io/badge/tests-1%2C149%20passing-brightgreen?style=for-the-badge" alt="1,149 tests passing" />
+<img src="https://img.shields.io/badge/E2E-4%2F4%20passing-brightgreen?style=for-the-badge" alt="4/4 E2E passing" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
@@ -17,29 +18,33 @@
 
 </div>
 
-<img src="docs/graphics-overhaul/screenshots/v22-desktop-chase-1920.png" alt="DEADLY ROADS v0.9.5 Himalayan Pass 1080p chase view" width="100%" />
+<img src="docs/graphics-overhaul/screenshots/v23-menu-hero-1280.png" alt="DEADLY ROADS v0.9.6 3/4 Hero Main Menu — Garuda K-650 Expedition 6x4" width="100%" />
 
 ---
 
-## Screenshots (`v0.9.5` Genuine Gameplay Captures)
+## Screenshots (`v0.9.6` Genuine Gameplay Captures)
 
-Every screenshot below is captured directly from the live `v0.9.5` WebGL2 build on headless Chromium (zero mocked images, zero error banners). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
+Every screenshot below is captured directly from the live `v0.9.6` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
-| **Border Checkpoint Pass** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
+| **Interactive Expedition World Map** | **Zoji Rock-Cut Half-Tunnel (Himalayan Pass)** |
 | --- | --- |
-| ![Border Checkpoint Pass](docs/graphics-overhaul/screenshots/v22-level-border-checkpoint.png) | ![Fleet Garage & 3D Showroom](docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
-| **Desert Canyon** | **Snow Summit** |
-| ![Desert Canyon](docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png) | ![Snow Summit](docs/graphics-overhaul/screenshots/v22-level-snow-summit.png) |
-| **Driver-Seat Cab View (Truck)** | **Mobile Landscape Driving (`v0.9.5` Touch Wheel & Pedals)** |
+| ![Interactive World Map](docs/graphics-overhaul/screenshots/v23-world-map-1280.png) | ![Zoji Rock-Cut Half-Tunnel](docs/graphics-overhaul/screenshots/v23-bridge-tunnel-1280.png) |
+| **Monsoon Valley Rain & Cliffside Waterfall** | **Snow Summit (Active Snowfall & Fog)** |
+| ![Monsoon Valley Waterfall](docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png) | ![Snow Summit](docs/graphics-overhaul/screenshots/v22-level-snow-summit.png) |
+| **Night Ridge (Headlights & Oncoming AI)** | **Border Checkpoint Pass** |
+| ![Night Ridge](docs/graphics-overhaul/screenshots/v23-night-headlights-1280.png) | ![Border Checkpoint Pass](docs/graphics-overhaul/screenshots/v22-level-border-checkpoint.png) |
+| **Desert Canyon** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
+| ![Desert Canyon](docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png) | ![Fleet Garage & 3D Showroom](docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
+| **Touch Layout Editor (Drag, Snap & Presets)** | **Quick-Start Guide (`हिन्दी` Hindi at 150% UI Scale)** |
+| ![Touch Layout Editor](docs/graphics-overhaul/screenshots/v23-touch-editor-1280.png) | ![Quick-Start Guide in Hindi](docs/graphics-overhaul/screenshots/v23-tutorial-hindi-1280.png) |
+| **Driver-Seat Cab View (Truck)** | **Mobile Landscape Driving (`v0.9.6` Touch Wheel & Pedals)** |
 | ![Driver-Seat Cab View — Truck](docs/graphics-overhaul/screenshots/v22-desktop-cab-truck-1280.png) | ![Mobile Landscape Driving](docs/graphics-overhaul/screenshots/v22-mobile-drive-landscape.png) |
-| **Driver-Seat Cab View (Alpine Coach)** | **Main Menu & Route Select (`v0.9.5`)** |
-| ![Driver-Seat Cab View — Alpine Coach](docs/graphics-overhaul/screenshots/v22-desktop-cab-bus-1280.png) | ![Main Menu & Route Select](docs/graphics-overhaul/screenshots/v22-desktop-menu-1280.png) |
 
 ---
 
 ## Table of Contents
 
-1. [Project Vision & Current Status (`v0.9.5`)](#1-project-vision--current-status-v095)
+1. [Project Vision & Current Status (`v0.9.6`)](#1-project-vision--current-status-v096)
 2. [What Is Implemented Today](#2-what-is-implemented-today)
 3. [Technology Stack](#3-technology-stack)
 4. [Architecture & Core Subsystems](#4-architecture--core-subsystems)
@@ -59,11 +64,11 @@ Every screenshot below is captured directly from the live `v0.9.5` WebGL2 build 
 
 ---
 
-## 1. Project Vision & Current Status (`v0.9.5`)
+## 1. Project Vision & Current Status (`v0.9.6`)
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.5` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.6` marker).*
 - **Strict Authenticity Policy:** Zero guardrails, concrete safety barriers, or invisible cliff-edge walls on extreme routes; zero fabricated FPS claims; zero stolen/unlicensed brand assets.
 - **Honest Limits:** Visuals are still stylized/procedural (not AAA or SnowRunner parity). Physical Mac/iPhone 17 GPU FPS, real iOS Safari thumb comfort, physical USB/Bluetooth gamepad play, and VoiceOver/NVDA remain **unverified** pending owner hardware testing.
 
@@ -78,11 +83,13 @@ Every screenshot below is captured directly from the live `v0.9.5` WebGL2 build 
   - **150 Parametric GLB Fleet Models** (`50` trucks + `50` buses + `50` tractors), validated `150/150` by `scripts/validate-fleet.mjs`, browsable and drivable from the split-rail **Fleet Garage & 3D Showroom** (`44.5%` open center live turntable).
 - **Principled Steering & Heavy Vehicle Physics:** Ackermann geometry, Pacejka-lite tyre model (peak/post-peak slip, load sensitivity, friction ellipse), bicycle-model yaw with understeer gradient, self-aligning return-to-center, weight transfer, rollover caps, `4L` low-range, diff-lock, AWD, retarder, air brakes, and hydrodynamic water drag.
 - **Outer-Only Visual Damage Policy:** Collisions deform outer body panels and crack windshields visually without degrading engine power, top speed, or immobilizing the player (`RECOVERY_DIALOG_ENABLED = false` until endgame approval).
-- **Cross-Platform Input & UI Overhaul (`v0.9.5`):**
+- **World Realism & Infrastructure (`v0.9.6` M11):** Camera-anchored `SnowfallSystem` (preset-scaled primary flakes + blowing spindrift on *Snow Summit*/winter passes), `BridgesAndTunnelsSystem` (thin-instanced timber/Bailey gorge bridges with low wheel curbs & zero cliff guardrails + cantilevered rock-cut mountain half-tunnels with `>= 5.2 m` clearance), `WaterfallsAndMudSystem` (scrolling-foam cliffside waterfalls on *Monsoon Valley* & *Himalayan Pass* + road-surface mud/snow-rut zones), and upgraded layered pine/broadleaf/shrub foliage silhouettes.
+- **Cross-Platform Input, Full UI Suite & Hindi i18n (`v0.9.6` M9/M13):**
   - Authoritative 24-action `InputActionRegistry` with live keyboard remapping (`H → J`, `P → K` Photo Mode, conflict swap, per-action unbind, locked `F9`/`Escape` protection), OS modifier chord & `Shift+H` guards, modal focus trapping (`useModalFocusTrap`), and menu-context gamepad navigation.
+  - Interactive **World Map** (`M`, clickable HUD minimap, HUD `Map`, Menu `World Map`) with real road graph, elevation strip, passing bays, rockfall closure alerts, pan/zoom/recenter, and click-to-place custom waypoints; **Touch Layout Editor** (per-orientation drag/snap/scale/opacity/presets/undo-redo); 4-step **Quick-Start Survival Guide** with live keybindings; **English / हिन्दी (Hindi)** language toggle verified at `150%` UI scale (`0 px` overflow); procedural Web Audio **UI sound effects** (`UiAudioSystem`); and a dedicated **3/4 Hero Main Menu camera**.
   - First-class **mobile multi-touch controls** with neutral-start rotating circular SVG steering wheel (`±180°` unwrap + hub-crossing guard), PointerEvent/TouchEvent double-fire suppression, multi-touch `onPointerDown` discrete controls, top-right `CAM` + `MENU`, expandable `VEH` drawer, landscape & portrait Left-Handed mirror, and `>= 44×44px` targets (**0 overlaps** across `844×390` and `390×844`).
-  - Unified slate-charcoal/sandstone/ivory design system (`--dr-ui-scale` `100/125/150%`), custom 24×24 stroke SVG icon set (zero emoji), first-paint lit 3D Main Menu, single-row desktop quick bar (`17.1%` HUD footprint at `1280×720`), and safe service-worker checkpoint reload deferral.
-- **Autonomous Living World AI:** Up to 5 spaced AI trucks, buses, and cars negotiating single-lane passes (keep-left, side-pass preferred, passing-bay yielding, horn/headlight signaling, deadlock recovery), rerouting around bypass rockfalls, alongside pedestrians, wildlife, and offline Co-Driver/Dispatcher alerts.
+  - Unified slate-charcoal/sandstone/ivory design system (`--dr-ui-scale` `100/125/150%`), custom 24×24 stroke SVG icon set (zero emoji), first-paint lit 3D Main Menu, single-row desktop quick bar (`16.9%` HUD footprint at `1280×720`), and safe service-worker checkpoint reload deferral.
+- **Autonomous Living World AI (`v0.9.6` M10/M12):** Up to 5 spaced AI trucks, buses, and cars negotiating single-lane passes (keep-left, side-pass preferred, passing-bay yielding, horn/headlight signaling, deadlock recovery), rerouting around bypass rockfalls, bounded **AI cliff-tumble physics** (`AiCliffTumble`) + pooled **fleet GLB AI models** (`AiGlbAdapter`), alongside pedestrians, wildlife, and offline Co-Driver/Dispatcher alerts.
 - **Missions, Audio & Persistence:** *Cargo Supply Run*, *Multi-Stop Passenger Bus Express*, and *Free Roam* (level-accurate route names across all 7 maps), procedural Web Audio synthesis, IndexedDB save/load, and VitePWA offline support.
 
 ---
@@ -96,7 +103,7 @@ Every screenshot below is captured directly from the live `v0.9.5` WebGL2 build 
 | **UI Framework** | `react` `^19.3.1`, `react-dom` `^19.3.1` | Slate-charcoal/sandstone expedition HUD, Main Menu, 3D Garage Showroom, Settings/Remapper, Photo Mode, Dev Inspector, and Multi-Touch Controls |
 | **Language & Build** | `typescript` `^5.8.3`, `vite` `^8.4.4`, `vite-plugin-pwa` `^2.0.0` | Strict TS checking, production bundling, Workbox offline service worker + PWA manifest |
 | **Audio & Storage** | Web Audio API, `IndexedDB` (`localStorage` fallback) | Procedural diesel/turbo/retarder/horn/weather synthesis and versioned `SaveGameV1` persistence |
-| **Testing** | `vitest` `^5.1.2`, `fake-indexeddb`, `@playwright/test` `^1.59.1` | **28 suites / 1,088 unit & integration tests** + Playwright Chromium E2E & visual QA scripts |
+| **Testing** | `vitest` `^5.1.2`, `fake-indexeddb`, `@playwright/test` `^1.59.1` | **31 suites / 1,149 unit & integration tests** + **4/4 Playwright E2E** + visual QA scripts |
 
 ---
 
@@ -153,7 +160,7 @@ All controls are defined in `src/engine/InputActionRegistry.ts` and can be **liv
 | Manual Gear Down / Up | `,` / `.` | Reverse-while-moving guard active above `5 km/h` |
 | Headlights / Hazards / Signals | `F` / `Z` / `Q` & `E` | Required in night/fog blind corners |
 | Horn / Wipers / Bus Doors / LHD-RHD | `H` / `V` / `G` / `T` | `DOORS` shown only on buses; horn scatters wildlife |
-| Cycle Camera / Photo Mode | `C` / `P` | `Chase` → `Cab` → `Hood` → `Orbit`; `Photo Mode` rebindable |
+| Cycle Camera / Photo Mode / World Map | `C` / `P` / `M` | `Chase` → `Cab` → `Hood` → `Orbit`; `Photo Mode` rebindable; `M` opens World Map |
 | Toggle No-HUD Mode | `Shift + H` | Does not trigger air horn |
 | Dev AI & Rockfall Inspector | `F9` | System-locked key (cannot be overwritten in remapper) |
 | Pause / Main Menu | `Esc` (or Gamepad `Start`) | Full menu-context gamepad nav (`D-pad`/`A`/`B`/`Start`) |
@@ -169,27 +176,27 @@ deadly-roads-simulator/
 ├── vite.config.ts                    # Vite + React + VitePWA + Havok WASM copy plugin
 ├── vitest.config.ts                  # Vitest jsdom unit/integration config
 ├── playwright.config.ts              # Desktop & Mobile E2E config
-├── scripts/                          # copy-havok-wasm, validate-fleet, v22-visual-qa, v22-level-shots
+├── scripts/                          # copy-havok-wasm, validate-fleet, v22-visual-qa, v22-level-shots, v23-full-qa
 ├── tools/fleet/                      # Deterministic Python generator for 150 GLB fleet vehicles
 ├── public/                           # icons/, wasm/HavokPhysics.wasm, models/ (150 GLBs), textures/cc0/
 ├── src/
 │   ├── main.tsx / App.tsx            # React 19 entry & modal/input-context orchestration
 │   ├── game/GameController.ts        # Babylon + Havok + AI + Mission orchestrator
 │   ├── engine/                       # Engine, FixedTimestep, InputActionRegistry, InputManager, Presets, Governor
-│   ├── world/                        # LevelCatalog, LevelRouteGenerator, RoadGraph, HeightField, Chunks, Origin, Sky, Weather
+│   ├── world/                        # LevelCatalog, LevelRouteGenerator, RoadGraph, HeightField, Chunks, Origin, Sky, Weather, Snowfall, Bridges/Tunnels, Waterfalls/Mud
 │   ├── vehicles/ & src/fleet/        # Procedural hero builders + 150-model GLB catalog/loader
 │   ├── physics/                      # HeavyVehiclePhysics, SteeringPhysics, ComponentDamage, Recovery
-│   ├── ai/                           # LivingWorldEngine, TrafficAI, PassingBays, RockfallPlanner, Wildlife, Dispatcher
+│   ├── ai/                           # LivingWorldEngine, TrafficAI, AiCliffTumble, AiGlbAdapter, PassingBays, RockfallPlanner, Wildlife, Dispatcher
 │   ├── missions/MissionManager.ts    # Cargo, Passenger Bus & Free Roam engine
-│   ├── audio/ProceduralAudioEngine.ts# Procedural Web Audio synthesizer
+│   ├── audio/                        # ProceduralAudioEngine + UiAudioSystem
 │   ├── pwa/registerServiceWorker.ts  # Safe checkpoint SW update flow
 │   ├── storage/                      # IndexedDbStore + SaveManager (SaveGameV1)
 │   ├── schemas/                      # Engine-agnostic TypeScript interfaces + JSON data catalogs
-│   └── ui/                           # Expedition HUD, MainMenu, GarageModal, SettingsModal, Minimap, MobileTouchControls, Icons
+│   └── ui/                           # Expedition HUD, MainMenu, GarageModal, SettingsModal, WorldMapModal, TouchLayoutEditorModal, TutorialModal, i18n, Minimap, MobileTouchControls, Icons
 ├── docs/                             # AI_HANDOFF, DEVELOPMENT_STATUS, ROADMAP, UI_*, OPEN_SOURCE_REFERENCES, graphics-overhaul/
 └── tests/
-    ├── unit/ & tests/integration/    # 28 suites / 1,088 passing tests
-    └── e2e/                          # expedition-boot.spec.ts (2/2) + deadly-roads.spec.ts (legacy)
+    ├── unit/ & tests/integration/    # 31 suites / 1,149 passing tests
+    └── e2e/                          # expedition-boot.spec.ts (2/2) + deadly-roads.spec.ts (2/2) = 4/4 PASS
 ```
 
 ---
@@ -227,7 +234,7 @@ npm run dev
 # 3. TypeScript strict check
 npm run typecheck
 
-# 4. Run Vitest unit & integration suites (28 files / 1,088 tests)
+# 4. Run Vitest unit & integration suites (31 files / 1,149 tests)
 npm run test:unit
 
 # 5. Build production + PWA bundle into dist/
@@ -239,31 +246,28 @@ npm run preview
 # 7. Validate 150 GLB fleet assets
 node scripts/validate-fleet.mjs
 
-# 8. Capture & verify v0.9.5 UI/input visual QA screenshots
+# 8. Capture & verify v0.9.6 UI/input/world visual QA screenshots
 npx playwright install chromium   # First time only
 node scripts/v22-visual-qa.mjs
 node scripts/v22-level-shots.mjs
+node scripts/v23-full-qa.mjs
 ```
 
 ---
 
-## 9. Verification & Benchmark Summary (`v0.9.5`)
+## 9. Verification & Benchmark Summary (`v0.9.6`)
 
 - **TypeScript (`npm run typecheck`):** PASS (`0` errors).
-- **Vitest (`npm run test:unit`):** **28 files / 1,088/1,088 tests PASS** (`0` failed, `0` skipped).
-- **Production Build (`npm run build`):** PASS (Vite + PWA precache).
+- **Vitest (`npm run test:unit`):** **31 files / 1,149/1,149 tests PASS** (`0` failed, `0` skipped).
+- **Production Build (`npm run build`):** PASS (Vite + PWA precache `183` entries).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`):** **150/150 GLBs valid** (`48.89 MB`, 1 pre-existing warning on 5 models `> 400 KB`).
-- **Playwright Visual QA (`scripts/v22-visual-qa.mjs` & `scripts/v22-level-shots.mjs`):** `0` console errors, `0` page errors, `0` bounding-box overlaps across desktop `1280×720` (`17.1%` HUD footprint), narrow desktop `820×680`, `1920×1080`, mobile landscape `844×390`, mobile portrait `390×844`, and 3 freshly captured level shots (*Border Checkpoint Pass*, *Desert Canyon*, *Snow Summit*).
-- **Playwright E2E (`desktop-chromium`):**
-  - `tests/e2e/expedition-boot.spec.ts`: **2/2 PASS**.
-  - `tests/e2e/deadly-roads.spec.ts`: **0/2 FAIL** (pre-existing legacy drift: Test 1 times out at `150s` on CPU SwiftShader Ultra; Test 2 expects legacy pre-M3 selector `garage-select-himachal-sherpa-420` & owner-disabled `recovery-modal`).
-- **Hardware Status:** Headless SwiftShader (`~0.5–5.7 FPS` CPU rasterization) is **not** real GPU performance. Physical Mac GPU 60 FPS, physical iPhone 17 Safari touch comfort & Dynamic Island safe areas, real USB/Bluetooth gamepad play, and VoiceOver/NVDA remain **UNVERIFIED (pending owner device playtest)**.
+- **Playwright Visual QA (`scripts/v22-visual-qa.mjs`, `scripts/v22-level-shots.mjs` & `scripts/v23-full-qa.mjs`):** `0` console errors, `0` page errors, `0` bounding-box overlaps across desktop `1280×720` (`16.9%` HUD footprint), narrow desktop `820×680`, `1920×1080`, mobile landscape `844×390`, mobile portrait `390×844`, 3 level captures (*Border Checkpoint Pass*, *Desert Canyon*, *Snow Summit* with active snowfall), and 7 `v23-*` captures (3/4 Hero Main Menu, World Map + custom waypoint, Touch Layout Editor, Hindi `हिन्दी` Quick-Start Guide at `150%` UI scale, Monsoon Valley waterfall, Night Ridge headlights, and Zoji Rock-Cut Gallery).
+- **Playwright E2E (`desktop-chromium`):** **4/4 PASS** (`tests/e2e/expedition-boot.spec.ts` 2/2 + modernized `tests/e2e/deadly-roads.spec.ts` 2/2).
+- **Hardware Status:** Headless SwiftShader (`~1.1–7.2 FPS` CPU rasterization) is **not** real GPU performance. Physical Mac GPU 60 FPS, physical iPhone 17 Safari touch comfort & Dynamic Island safe areas, real USB/Bluetooth gamepad play, and VoiceOver/NVDA remain **UNVERIFIED (pending owner device playtest)**.
 
 ---
 
 ## 10. Long-Term AAA & Cross-Platform Roadmap
 
-Milestone 9 (`v0.9.5`) establishes the verified web input, mobile ergonomics, and UI shell. Subsequent milestones in [`docs/ROADMAP.md`](docs/ROADMAP.md) continue into:
-- **M10–M11:** Hero vehicle/interior authored GLB lift, AI fleet GLB swap, mud height deformation, bridges/tunnels, waterfalls, and snowfall.
-- **M12–M14:** Living-world depth, interactive full World Map, touch layout drag editor, UI audio, WebGPU WGSL sky maturity, and full E2E green matrix.
-- **M15+:** Endgame recovery-dialog restoration (per owner standing order), final polish, multiplayer/cloud saves, and future native platform ports once compiled and tested on target hardware.
+Milestones 9–14 (`v0.9.5`–`v0.9.6`) establish the verified cross-platform input/UI suite, snowfall/bridges/tunnels/waterfalls/mud realism, AI cliff-tumble & pooled fleet GLB traffic, World Map, Touch Layout Editor, Tutorial, Hindi i18n, UI audio, and a `4/4` green E2E suite. Subsequent milestones in [`docs/ROADMAP.md`](docs/ROADMAP.md) continue into:
+- **M15+:** Physical Mac & iPhone 17 hardware performance tuning, hand-authored hero GLB refinement, WebGPU WGSL sky maturity, endgame recovery-dialog restoration (per owner standing order), multiplayer/cloud saves, and future native platform ports once compiled and tested on target hardware.
