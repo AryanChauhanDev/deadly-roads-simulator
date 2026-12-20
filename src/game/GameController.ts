@@ -3,7 +3,7 @@ import { RECOVERY_DIALOG_ENABLED } from './featureFlags.ts';
 import { RescueDispatch } from '../ai/RescueDispatch.ts';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
 import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
 import '@babylonjs/core/Physics/v2/physicsEngineComponent';
@@ -28,6 +28,7 @@ import {
   type InputContext,
   type TouchInputState,
 } from '../engine/index.ts';
+import { CameraSpringSmoother, PoseSmoother } from '../engine/PoseSmoother.ts';
 import { MISSIONS_CATALOG, MissionManager } from '../missions/MissionManager.ts';
 import {
   HeavyVehiclePhysics,
@@ -280,6 +281,12 @@ export class GameController {
   private readonly camPosSmoothed = new Vector3();
   private readonly camLookSmoothed = new Vector3();
   private camSmoothedReady = false;
+  private readonly poseSmoother = new PoseSmoother();
+  private readonly cameraSmoother = new CameraSpringSmoother({ posStiffness: 14, targetStiffness: 18 });
+  private readonly interpPos = new Vector3();
+  private readonly interpRot = new Quaternion();
+  private readonly savedPhysPos = new Vector3();
+  private readonly savedPhysRot = new Quaternion();
   // Cinematic camera state (see updateCamera).
   private camFov = 0.92;
   private camShakeTime = 0;
@@ -670,7 +677,7 @@ export class GameController {
       this.fixedLoop.setMobileFpsMode(this.saveGame.mobileFpsMode);
       this.fixedLoop.start(
         (dt) => this.stepSimulation(dt),
-        (frameMs, physicsMs) => this.onFrameRendered(frameMs, physicsMs),
+        (frameMs, physicsMs, alpha) => this.onFrameRendered(frameMs, physicsMs, alpha ?? 1),
       );
 
       this.installDebugApi();
@@ -883,6 +890,15 @@ export class GameController {
     this.vehicleAnim = new VehicleAnimationController(scene, this.vehicleBundle, spec);
     this.vehicleBundle.setCameraMode(this.cameraMode);
     this.camSmoothedReady = false;
+    this.cameraSmoother.reset();
+    if (this.vehicleBundle.chassisRoot.rotationQuaternion) {
+      this.poseSmoother.snap(
+        this.vehicleBundle.chassisRoot.position,
+        this.vehicleBundle.chassisRoot.rotationQuaternion,
+      );
+    } else {
+      this.poseSmoother.reset();
+    }
     this.updateCamera(0.016, true);
     this.emitUiState();
   }
@@ -1005,7 +1021,23 @@ export class GameController {
       this.vehiclePhysics.lastRoadSample ?? this.roadGraph.findClosestSample(newWorldPos);
 
     // 3. Floating origin rebase check
-    if (this.originManager.checkAndRebase(newLocalPos)) this.camSmoothedReady = false;
+    if (this.originManager.checkAndRebase(newLocalPos)) {
+      this.camSmoothedReady = false;
+      this.cameraSmoother.reset();
+      if (this.vehicleBundle.chassisRoot.rotationQuaternion) {
+        this.poseSmoother.snap(
+          this.vehicleBundle.chassisRoot.position,
+          this.vehicleBundle.chassisRoot.rotationQuaternion,
+        );
+      } else {
+        this.poseSmoother.reset();
+      }
+    } else if (this.vehicleBundle.chassisRoot.rotationQuaternion) {
+      this.poseSmoother.captureStep(
+        this.vehicleBundle.chassisRoot.position,
+        this.vehicleBundle.chassisRoot.rotationQuaternion,
+      );
+    }
 
     // 4. Weather & rockfall simulation
     if (visualTick) this.weatherSystem.update(visualDt, newWorldPos, this.vehiclePhysics.getLocalPosition(), true);
@@ -1156,9 +1188,8 @@ export class GameController {
       void this.persistSaveNow();
     }
 
-    // 8. Camera & periodic autosave/UI sync
-    this.updateCamera(dt, false);
-
+    // 8. Periodic autosave/UI sync (active-driving camera runs once per render
+    // frame in onFrameRendered using the interpolated physics pose).
     this.autoSaveTimerS += dt;
     if (this.autoSaveTimerS >= 6.0) {
       this.autoSaveTimerS = 0;
@@ -1172,7 +1203,7 @@ export class GameController {
     }
   }
 
-  private onFrameRendered(frameMs: number, physicsMs: number): void {
+  private onFrameRendered(frameMs: number, physicsMs: number, interpolationAlpha = 1): void {
     if (!this.engineManager || !this.perfGovernor) return;
     const nowMs = performance.now();
     this.msSinceRealRender += frameMs;
@@ -1251,6 +1282,43 @@ export class GameController {
 
     this.updateShadowAndStaticRegistry(this.msSinceRealRender / 1000);
     this.msSinceRealRender = 0;
+    // Smoothly interpolate vehicle visual pose + camera once per render frame
+    // from the 120 Hz physics buffer, then restore the exact Havok chassis pose
+    // immediately after scene.render() so physics stays 100% deterministic.
+    const root = this.vehicleBundle?.chassisRoot ?? null;
+    const applySmoothPose =
+      !this.paused &&
+      !this.inMenu &&
+      !this.photoMode &&
+      !this.showroomActive &&
+      root !== null &&
+      root.rotationQuaternion !== null &&
+      this.poseSmoother.isInitialized();
+
+    const renderWithSmoothedPose = (draw: () => void): void => {
+      if (!applySmoothPose || !root || !root.rotationQuaternion) {
+        if (!this.paused && !this.inMenu) {
+          this.updateCamera(frameMs / 1000, false);
+        }
+        draw();
+        return;
+      }
+      this.savedPhysPos.copyFrom(root.position);
+      this.savedPhysRot.copyFrom(root.rotationQuaternion);
+      this.poseSmoother.sampleInterpolated(interpolationAlpha, this.interpPos, this.interpRot);
+      root.position.copyFrom(this.interpPos);
+      root.rotationQuaternion.copyFrom(this.interpRot);
+      root.computeWorldMatrix(true);
+      try {
+        this.updateCamera(frameMs / 1000, false);
+        draw();
+      } finally {
+        root.position.copyFrom(this.savedPhysPos);
+        root.rotationQuaternion.copyFrom(this.savedPhysRot);
+        root.computeWorldMatrix(true);
+      }
+    };
+
     if (fgActive && presenter) {
       const renderedIntervalMs = Math.max(frameMs, nowMs - this.frameGenLastRealAtMs);
       this.frameGenLastRealAtMs = nowMs;
@@ -1264,21 +1332,23 @@ export class GameController {
         renderedIntervalMs,
       );
       if (presenter.beginRealFrame()) {
-        this.engineManager.scene.render();
-        presenter.presentRealFrame();
-        this.frameGenLastRealPose = presenter.captureCameraPose();
+        renderWithSmoothedPose(() => {
+          this.engineManager!.scene.render();
+          presenter.presentRealFrame();
+          this.frameGenLastRealPose = presenter.captureCameraPose();
+        });
         return;
       }
       presenter.detach();
       this.frameGenLastRealPose = null;
-      this.engineManager.scene.render();
+      renderWithSmoothedPose(() => this.engineManager!.scene.render());
       return;
     }
     presenter?.detach();
     this.frameGenLastRealPose = null;
     this.frameGenLastRealAtMs = nowMs;
     this.perfGovernor.recordFrame(frameMs, physicsMs, this.chunkStreamer.activeChunkCount);
-    this.engineManager.scene.render();
+    renderWithSmoothedPose(() => this.engineManager!.scene.render());
   }
 
   /**
@@ -1467,7 +1537,7 @@ export class GameController {
         const latAccel = this.camYawRateSmoothed * Math.abs(forwardSpeedMs);
         desiredPos.addInPlace(right.scaleToRef(Math.max(-0.06, Math.min(0.06, -latAccel * 0.008)), this.camTmpD));
         desiredLook.addInPlace(hRight.scaleToRef(turnLookM * 0.7, this.camTmpD));
-        targetFov = 0.99 + speedFactor * 0.04;
+        targetFov = 1.04 + speedFactor * 0.04;
         shakeModeAmp = 0.5;
       } else if (this.cameraMode === 'hood') {
         desiredPos.addInPlace(up.scaleToRef(0.04, this.camTmpD));
@@ -1497,12 +1567,13 @@ export class GameController {
 
     const teleport = Vector3.DistanceSquared(this.camPosSmoothed, desiredPos) > 900;
     if (snap || !this.camSmoothedReady || rigid || teleport) {
+      this.cameraSmoother.snap(desiredPos, desiredLook);
       this.camPosSmoothed.copyFrom(desiredPos);
       this.camLookSmoothed.copyFrom(desiredLook);
       this.camSmoothedReady = true;
     } else {
-      Vector3.LerpToRef(this.camPosSmoothed, desiredPos, 1 - Math.exp(-posRate * safeDt), this.camPosSmoothed);
-      Vector3.LerpToRef(this.camLookSmoothed, desiredLook, 1 - Math.exp(-lookRate * safeDt), this.camLookSmoothed);
+      this.cameraSmoother.setStiffness(posRate, lookRate);
+      this.cameraSmoother.update(desiredPos, desiredLook, safeDt, this.camPosSmoothed, this.camLookSmoothed);
     }
 
     // Subtle surface/speed shake (never nauseating: <= ~4.5 cm at chase,

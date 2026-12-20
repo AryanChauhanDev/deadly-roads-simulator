@@ -61,6 +61,12 @@ export const FRAME_GEN_AUTO_PROBE_DURATION_S = 1.2;
 export const FRAME_GEN_STALL_INTERVAL_MS = 34;
 /** Hard cap on generated-frame warp, in UV units (anti-swim/ghosting). */
 export const FRAME_GEN_MAX_UV_SHIFT = 0.06;
+/**
+ * Maximum per-frame camera yaw delta (radians) allowed for reprojection.
+ * Above ~0.06 rad (~3.4° per 16.7 ms frame, i.e. sharp hairpin steering),
+ * reprojection is disabled so steering feels razor-sharp with zero ghosting.
+ */
+export const FRAME_GEN_MAX_YAW_DELTA_RAD = 0.06;
 /** Cap on how much of the generated frame is the warped image. */
 export const FRAME_GEN_MAX_WARP_STRENGTH = 0.95;
 /**
@@ -129,12 +135,31 @@ function applyMat3(m: Float32Array, v: { x: number; y: number; z: number }) {
   };
 }
 
+/** Compute signed shortest-arc yaw delta (radians) between two quaternions. */
+export function cameraYawDeltaRad(
+  previous: { x: number; y: number; z: number; w: number },
+  current: { x: number; y: number; z: number; w: number },
+): number {
+  const fwdPrev = applyMat3(quatToMat3(previous), { x: 0, y: 0, z: 1 });
+  const fwdCurr = applyMat3(quatToMat3(current), { x: 0, y: 0, z: 1 });
+  const yawPrev = Math.atan2(fwdPrev.x, fwdPrev.z);
+  const yawCurr = Math.atan2(fwdCurr.x, fwdCurr.z);
+  let delta = yawCurr - yawPrev;
+  while (delta > Math.PI) delta -= 2 * Math.PI;
+  while (delta < -Math.PI) delta += 2 * Math.PI;
+  return delta;
+}
+
 /**
  * True when warping from `previous` to `current` is safe: small camera
- * motion, no cut/teleport/FOV jump. Anything else must reset history and
- * present a real frame.
+ * motion, no sharp steering yaw spike, no cut/teleport/FOV jump. Anything
+ * else must reset history and present a real frame.
  */
-export function isWarpSafe(previous: CameraPoseSample, current: CameraPoseSample): boolean {
+export function isWarpSafe(
+  previous: CameraPoseSample,
+  current: CameraPoseSample,
+  maxYawDeltaRad = FRAME_GEN_MAX_YAW_DELTA_RAD,
+): boolean {
   const dx = current.pos.x - previous.pos.x;
   const dy = current.pos.y - previous.pos.y;
   const dz = current.pos.z - previous.pos.z;
@@ -147,6 +172,7 @@ export function isWarpSafe(previous: CameraPoseSample, current: CameraPoseSample
   );
   const angleRad = 2 * Math.acos(clamp(dot, 0, 1));
   if (angleRad > 0.4) return false;
+  if (Math.abs(cameraYawDeltaRad(previous.quat, current.quat)) > maxYawDeltaRad) return false;
   if (Math.abs(current.fovRad - previous.fovRad) > 0.2) return false;
   if (!Number.isFinite(current.aspect) || current.aspect <= 0) return false;
   return true;
@@ -232,6 +258,12 @@ export interface FrameGenerationFrameInput {
   /** Milliseconds since the previous presented frame. */
   presentedIntervalMs: number;
   nowMs: number;
+  /**
+   * Optional per-frame camera yaw delta (radians). When `|yawDeltaRad|`
+   * exceeds `FRAME_GEN_MAX_YAW_DELTA_RAD`, a real frame is rendered so sharp
+   * steering stays razor-sharp and jitter-free.
+   */
+  yawDeltaRad?: number;
 }
 
 /**
@@ -365,11 +397,17 @@ export class FrameGenerationController {
       }
     }
 
+    const sharpYaw =
+      input.yawDeltaRad !== undefined &&
+      Number.isFinite(input.yawDeltaRad) &&
+      Math.abs(input.yawDeltaRad) > FRAME_GEN_MAX_YAW_DELTA_RAD;
+
     const canGenerate =
       this.active &&
       !this.probing &&
       this.historyValid &&
       this.lastKind === 'real' &&
+      !sharpYaw &&
       intervalMs <= FRAME_GEN_STALL_INTERVAL_MS;
 
     if (canGenerate) {

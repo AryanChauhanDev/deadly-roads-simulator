@@ -34,13 +34,14 @@ export class ChunkStreamer {
 
   // Keep geometry construction outside the 120 Hz vehicle tick. The loaded
   // physics radius leaves ample margin for small movements between scans.
-  public requestAround(pos: Vec3): void {
+  public requestAround(pos: Vec3, velocityXZ?: { x: number; z: number }): void {
     if (this.pendingTask !== undefined) return;
-    if (this.settledAt && Math.hypot(pos.x-this.settledAt.x,pos.z-this.settledAt.z) < 12) return;
+    if (this.settledAt && Math.hypot(pos.x - this.settledAt.x, pos.z - this.settledAt.z) < 12) return;
+    const vel = velocityXZ ? { x: velocityXZ.x, z: velocityXZ.z } : undefined;
     this.pendingTask = setTimeout(() => {
       this.pendingTask = undefined;
-      this.update(pos,1);
-    },0);
+      this.update(pos, 1, vel);
+    }, 0);
   }
 
   constructor(builder: TerrainChunkBuilder, options: ChunkStreamerOptions = {}) {
@@ -107,6 +108,7 @@ export class ChunkStreamer {
           item.lodLevel,
           this.vegetationDensity,
         );
+        this.optimizeBuiltChunk(chunk);
         this.chunks.set(chunk.spec.chunkId, chunk);
       }
       this.recomputeVertexCount();
@@ -121,11 +123,42 @@ export class ChunkStreamer {
     this.update(playerWorldPos, Number.MAX_SAFE_INTEGER);
   }
 
+  /** Alias for bulk initial boot preloading (keeps boot/unit tests instant). */
+  public preloadInitial(playerWorldPos: Vec3): void {
+    this.preloadAround(playerWorldPos);
+  }
+
+  /** Alias for synchronous full flush around a target world position. */
+  public flushAll(playerWorldPos: Vec3): void {
+    this.preloadAround(playerWorldPos);
+  }
+
+  /**
+   * Re-sync frozen world matrices on all loaded chunk meshes & static child props
+   * after a floating-origin rebase shifts chunk root positions.
+   */
+  public refreshFrozenWorldMatrices(): void {
+    for (const chunk of this.chunks.values()) {
+      chunk.mesh?.computeWorldMatrix?.(true);
+      if (Array.isArray(chunk.childMeshes)) {
+        for (const child of chunk.childMeshes) {
+          child?.computeWorldMatrix?.(true);
+        }
+      }
+    }
+  }
+
   /**
    * Updates streamed chunks around `playerWorldPos`.
-   * Prioritizes closest lodLevel=0 physics chunks first and caps builds per frame when driving.
+   * Enforces a strict default budget of 1 chunk build per render frame during
+   * driving to eliminate streaming hitch stalls, prioritizing chunks ahead of
+   * `velocityXZ` and physics-critical lodLevel=0 chunks first.
    */
-  public update(playerWorldPos: Vec3, maxBuildsPerFrame = 4): void {
+  public update(
+    playerWorldPos: Vec3,
+    maxBuildsPerFrame = 1,
+    velocityXZ?: { x: number; z: number },
+  ): void {
     const halfDiag = CHUNK_SIZE_M * 0.71;
     const disposeRadius = this.vistaRadiusM + halfDiag + 80;
     const disposeRadiusSq = disposeRadius * disposeRadius;
@@ -153,10 +186,23 @@ export class ChunkStreamer {
       gz: number;
       lod: 0 | 1 | 2;
       distSq: number;
+      priorityScore: number;
     }> = [];
 
     const maxIncludeDist = this.vistaRadiusM + halfDiag;
     const maxIncludeDistSq = maxIncludeDist * maxIncludeDist;
+
+    let fwdX = 0;
+    let fwdZ = 0;
+    let hasForward = false;
+    if (velocityXZ && Number.isFinite(velocityXZ.x) && Number.isFinite(velocityXZ.z)) {
+      const speed = Math.hypot(velocityXZ.x, velocityXZ.z);
+      if (speed > 0.5) {
+        fwdX = velocityXZ.x / speed;
+        fwdZ = velocityXZ.z / speed;
+        hasForward = true;
+      }
+    }
 
     for (let dz = -gridRadius; dz <= gridRadius; dz++) {
       for (let dx = -gridRadius; dx <= gridRadius; dx++) {
@@ -174,23 +220,31 @@ export class ChunkStreamer {
         const id = chunkIdFor(gx, gz);
         const existing = this.chunks.get(id);
 
+        // Chunks immediately ahead of vehicle velocity receive up to 35%
+        // priority boost so road/terrain ahead always bakes before chunks behind.
+        let priorityScore = dist;
+        if (hasForward && dist > 1e-3) {
+          const forwardDot = (ddx * fwdX + ddz * fwdZ) / dist;
+          priorityScore = dist * (1 - 0.35 * forwardDot);
+        }
+
         if (!existing) {
-          pending.push({ id, gx, gz, lod: targetLod, distSq });
+          pending.push({ id, gx, gz, lod: targetLod, distSq, priorityScore });
         } else if (existing.spec.lodLevel !== targetLod) {
           // Apply 45 m hysteresis so LOD transitions don't thrash at chunk boundaries
           if (this.shouldSwitchLod(existing.spec.lodLevel, targetLod, dist)) {
-            pending.push({ id, gx, gz, lod: targetLod, distSq });
+            pending.push({ id, gx, gz, lod: targetLod, distSq, priorityScore });
           }
         }
       }
     }
 
-    // Build closest / physics-critical chunks first
-    pending.sort((a, b) => a.distSq - b.distSq);
+    // Build physics-critical (lod 0) and ahead-of-vehicle chunks first
+    pending.sort((a, b) => (a.lod !== b.lod ? a.lod - b.lod : a.priorityScore - b.priorityScore));
 
     const budget = Math.max(1, maxBuildsPerFrame);
     const count = Math.min(budget, pending.length);
-    this.settledAt = count === pending.length ? {...playerWorldPos} : undefined;
+    this.settledAt = count === pending.length ? { ...playerWorldPos } : undefined;
     for (let i = 0; i < count; i++) {
       const item = pending[i];
       const existing = this.chunks.get(item.id);
@@ -199,6 +253,7 @@ export class ChunkStreamer {
         this.chunks.delete(item.id);
       }
       const built = this.builder.buildChunk(item.gx, item.gz, item.lod, this.vegetationDensity);
+      this.optimizeBuiltChunk(built);
       this.chunks.set(item.id, built);
       changed = true;
     }
@@ -250,6 +305,30 @@ export class ChunkStreamer {
       return distM <= this.midLodRadiusM + halfDiag;
     }
     return true;
+  }
+
+  /**
+   * Freezes static chunk & child deco world matrices and disables picking on
+   * non-collider visual meshes so Babylon's per-frame active-mesh & ray-pick
+   * scan cost drops dramatically.
+   */
+  private optimizeBuiltChunk(chunk: BuiltTerrainChunk): void {
+    if (chunk.mesh) {
+      chunk.mesh.freezeWorldMatrix?.();
+      if (chunk.spec.lodLevel > 0) {
+        chunk.mesh.isPickable = false;
+      }
+    }
+    if (Array.isArray(chunk.childMeshes)) {
+      for (const child of chunk.childMeshes) {
+        if (!child) continue;
+        child.freezeWorldMatrix?.();
+        const isCollider = Boolean((child.metadata as { isCollider?: boolean } | null)?.isCollider);
+        if (!isCollider) {
+          child.isPickable = false;
+        }
+      }
+    }
   }
 
   private recomputeVertexCount(): void {

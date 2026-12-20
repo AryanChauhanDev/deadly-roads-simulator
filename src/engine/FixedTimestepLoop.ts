@@ -18,7 +18,11 @@ export function substepsForFrame(rawDtS: number): number {
 }
 
 export type FixedTickCallback = (fixedDt: number) => void;
-export type FrameRenderCallback = (frameMs: number, physicsStepMs: number) => void;
+export type FrameRenderCallback = (
+  frameMs: number,
+  physicsStepMs: number,
+  interpolationAlpha?: number,
+) => void;
 
 export class FixedTimestepLoop {
   private running = false;
@@ -48,6 +52,15 @@ export class FixedTimestepLoop {
     return this.running;
   }
 
+  /**
+   * Fractional remainder `[0, 1]` between the last completed 120 Hz physics
+   * step and the next one. Pass to `PoseSmoother.sampleInterpolated(alpha, ...)`
+   * to eliminate alternating 1-vs-2 substep visual jitter on 60/120 Hz displays.
+   */
+  public getInterpolationAlpha(): number {
+    return Math.min(1, Math.max(0, this.accumulatorS / FIXED_DT));
+  }
+
   public start(tickFn: FixedTickCallback, renderFn: FrameRenderCallback): void {
     if (this.running) return;
     this.tickFn = tickFn;
@@ -63,7 +76,10 @@ export class FixedTimestepLoop {
       this.rafId = requestAnimationFrame(step);
 
       const targetIntervalMs = 1000 / this.mobileFpsMode;
-      const earlyToleranceMs = 0.5;
+      // On 60 Hz macOS ProMotion / iOS Safari displays, rAF timestamps can
+      // jitter by ±1-2 ms; a 2.0 ms early tolerance prevents skipping a native
+      // 60 Hz frame while still holding 60 FPS cap cleanly on 75/120/144 Hz.
+      const earlyToleranceMs = this.mobileFpsMode === 60 ? 2.0 : 0.5;
       if (this.nextCappedRenderTimeMs === 0) {
         this.nextCappedRenderTimeMs = this.lastRenderTimeMs + targetIntervalMs;
       }
@@ -95,8 +111,9 @@ export class FixedTimestepLoop {
         this.accumulatorS = 0;
       }
       const physicsStepMs = performance.now() - physicsStartMs;
+      const alpha = this.getInterpolationAlpha();
 
-      this.renderFn?.(frameIntervalMs > 0 ? frameIntervalMs : 16.67, physicsStepMs);
+      this.renderFn?.(frameIntervalMs > 0 ? frameIntervalMs : 16.67, physicsStepMs, alpha);
     };
 
     this.rafId = requestAnimationFrame(step);
@@ -123,7 +140,7 @@ export class FixedTimestepLoop {
       activeTick?.(FIXED_DT);
     }
     const physicsStepMs = performance.now() - physicsStartMs;
-    activeRender?.(16.67, physicsStepMs);
+    activeRender?.(16.67, physicsStepMs, this.getInterpolationAlpha());
     return ticks;
   }
 }

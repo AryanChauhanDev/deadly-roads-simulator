@@ -36,6 +36,16 @@ export interface GraphicsPresetProfile {
   mirrorWidth: number;
   mirrorHeight: number;
   mirrorStaggered: boolean;
+  /**
+   * RTT mirror refresh cadence (0 = disabled, 1 = every frame, 2 = every 2nd
+   * frame, 3 = every 3rd frame). Matches Babylon's RenderTargetTexture.refreshRate.
+   */
+  mirrorRefreshRate: number;
+  /**
+   * When true, RTT side mirrors MUST pause completely outside the `cab` camera
+   * (Chase/Hood/Orbit/Menu), saving 2 full scene render passes every frame.
+   */
+  mirrorsOnlyInCab: boolean;
   fxaaEnabled: boolean;
   /** MSAA samples on the post-process render target (1 = off). Ultra+ only. */
   pipelineSamples: number;
@@ -109,13 +119,12 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     // Now 1.5 effective Retina-sharp; governor ladder cuts post/draws first.
     hardwareScalingLevel: 1.0,
     maxDevicePixelRatio: 1.5,
-    // M6: Low keeps a real (single-cascade, 512px, short-range) shadow so
-    // the vehicle stays grounded; one small depth pass over <=70 casters
-    // is far cheaper than the washed, shadowless look it replaces.
-    shadowsEnabled: true,
+    // 60 FPS lock on iPhone / low-end GPUs: disable full shadow map pass on Low
+    // (crisp contact shadow under chassis carries grounding at ~0 GPU cost).
+    shadowsEnabled: false,
     shadowMapSize: 512,
     shadowCascadeCount: 1,
-    shadowMaxDistanceM: 55,
+    shadowMaxDistanceM: 45,
     shadowFilteringQuality: 'low',
     vegetationDensity: 0.25,
     particleMultiplier: 0.3,
@@ -123,6 +132,8 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     mirrorWidth: 0,
     mirrorHeight: 0,
     mirrorStaggered: false,
+    mirrorRefreshRate: 0,
+    mirrorsOnlyInCab: true,
     fxaaEnabled: false,
     pipelineSamples: 1,
     bloomEnabled: false,
@@ -150,7 +161,7 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     ssaoMaxZM: 60,
     ssaoBilateralSamples: 4,
     ssrEnabled: false,
-    shadowCasterBudget: 70,
+    shadowCasterBudget: 0,
   },
   Medium: {
     preset: 'Medium',
@@ -158,16 +169,19 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     maxDevicePixelRatio: 1.0,
     shadowsEnabled: true,
     shadowMapSize: 1024,
-    // 2-cascade CSM: crisp near-field contact shadow, far cascade to 80 m.
-    shadowCascadeCount: 2,
-    shadowMaxDistanceM: 80,
-    shadowFilteringQuality: 'medium',
+    // 1-cascade 1024px with 16 casters keeps Apple Silicon & integrated GPUs
+    // locked at 60 FPS while keeping the hero truck & nearby props grounded.
+    shadowCascadeCount: 1,
+    shadowMaxDistanceM: 70,
+    shadowFilteringQuality: 'low',
     vegetationDensity: 0.45,
     particleMultiplier: 0.6,
     mirrorRttEnabled: true,
     mirrorWidth: 256,
     mirrorHeight: 192,
     mirrorStaggered: true,
+    mirrorRefreshRate: 3,
+    mirrorsOnlyInCab: true,
     fxaaEnabled: true,
     pipelineSamples: 1,
     bloomEnabled: true,
@@ -193,7 +207,7 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     ssaoMaxZM: 75,
     ssaoBilateralSamples: 6,
     ssrEnabled: false,
-    shadowCasterBudget: 110,
+    shadowCasterBudget: 16,
   },
   High: {
     preset: 'High',
@@ -210,6 +224,8 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     mirrorWidth: 256,
     mirrorHeight: 192,
     mirrorStaggered: true,
+    mirrorRefreshRate: 2,
+    mirrorsOnlyInCab: true,
     fxaaEnabled: false,
     pipelineSamples: 2,
     bloomEnabled: true,
@@ -235,25 +251,27 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     ssaoMaxZM: 95,
     ssaoBilateralSamples: 8,
     ssrEnabled: false,
-    shadowCasterBudget: 160,
+    shadowCasterBudget: 24,
   },
   Ultra: {
     preset: 'Ultra',
     hardwareScalingLevel: 1.0,
-    maxDevicePixelRatio: 2.0,
+    maxDevicePixelRatio: 1.5,
     shadowsEnabled: true,
     shadowMapSize: 2048,
-    shadowCascadeCount: 3,
-    shadowMaxDistanceM: 140,
-    shadowFilteringQuality: 'high',
-    vegetationDensity: 1.0,
+    shadowCascadeCount: 2,
+    shadowMaxDistanceM: 120,
+    shadowFilteringQuality: 'medium',
+    vegetationDensity: 0.85,
     particleMultiplier: 1.0,
     mirrorRttEnabled: true,
-    mirrorWidth: 512,
-    mirrorHeight: 384,
-    mirrorStaggered: false,
+    mirrorWidth: 384,
+    mirrorHeight: 288,
+    mirrorStaggered: true,
+    mirrorRefreshRate: 2,
+    mirrorsOnlyInCab: true,
     fxaaEnabled: false,
-    pipelineSamples: 4,
+    pipelineSamples: 2,
     bloomEnabled: true,
     bloomThreshold: 0.85,
     bloomWeight: 0.2,
@@ -262,33 +280,32 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     contrast: 1.07,
     saturation: 10,
     sharpenEnabled: true,
-    sharpenEdgeAmount: 0.32,
+    sharpenEdgeAmount: 0.35,
     vignetteEnabled: true,
     vignetteWeight: 0.42,
     chromaticAberrationEnabled: false,
     chromaticAberrationAmount: 0,
     environmentIntensity: 0.62,
     ssaoEnabled: true,
-    ssaoRatio: 0.65,
-    ssaoSamples: 12,
+    ssaoRatio: 0.5,
+    ssaoSamples: 8,
     ssaoRadius: 1.5,
     ssaoStrength: 1.1,
     ssaoBase: 0.3,
-    ssaoMaxZM: 120,
-    ssaoBilateralSamples: 12,
+    ssaoMaxZM: 110,
+    ssaoBilateralSamples: 8,
     ssrEnabled: false,
-    shadowCasterBudget: 420,
+    shadowCasterBudget: 32,
   },
   Cinematic: {
     preset: 'Cinematic',
-    // M8 optimization for 60 FPS target: was 0.85 scaling / DPR 2 /
-    // 4096x4 shadows / MSAA4 / SSAO 16 — that combination cannot hold
-    // 60 on integrated GPUs. Still the highest tier visually.
+    // 60 FPS lock across presets: 2048px 3-cascade capped at 40 casters,
+    // Retina 1.5x sharpness floor, MSAA 2x, mirrors cab-only & staggered.
     hardwareScalingLevel: 1.0,
     maxDevicePixelRatio: 1.5,
     shadowsEnabled: true,
     shadowMapSize: 2048,
-    shadowCascadeCount: 2,
+    shadowCascadeCount: 3,
     shadowMaxDistanceM: 125,
     shadowFilteringQuality: 'medium',
     vegetationDensity: 0.9,
@@ -297,6 +314,8 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     mirrorWidth: 384,
     mirrorHeight: 288,
     mirrorStaggered: true,
+    mirrorRefreshRate: 2,
+    mirrorsOnlyInCab: true,
     fxaaEnabled: false,
     pipelineSamples: 2,
     bloomEnabled: true,
@@ -322,7 +341,7 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     ssaoMaxZM: 90,
     ssaoBilateralSamples: 8,
     ssrEnabled: true,
-    shadowCasterBudget: 140,
+    shadowCasterBudget: 40,
   },
 };
 
@@ -344,6 +363,20 @@ export function resolveHardwareScalingLevel(
   const cappedDpr = Math.min(dpr, profile.maxDevicePixelRatio);
   const effectivePixelRatio = Math.min(2.0, Math.max(0.5, cappedDpr / profile.hardwareScalingLevel));
   return 1 / effectivePixelRatio;
+}
+
+/**
+ * Returns true only when RTT side mirrors should actively render this frame.
+ * Pausing mirrors outside `cab` camera saves 2 full scene render passes every
+ * frame in Chase/Hood/Orbit/Menu views.
+ */
+export function shouldRenderMirrorsForCamera(
+  profile: Pick<GraphicsPresetProfile, 'mirrorRttEnabled' | 'mirrorsOnlyInCab'>,
+  cameraMode: string,
+): boolean {
+  if (!profile.mirrorRttEnabled) return false;
+  if (profile.mirrorsOnlyInCab && cameraMode !== 'cab') return false;
+  return true;
 }
 
 /** Maps a preset filtering tier onto ShadowGenerator.QUALITY_* constants. */
@@ -444,8 +477,21 @@ export class GraphicsPresetManager {
   static applyAdaptiveLadder(base: GraphicsPresetProfile, level: AdaptiveQualityLevel): GraphicsPresetProfile {
     if (level === 0) return base;
     const p = { ...base };
-    if (level >= 1) p.ssrEnabled = false;
-    if (level >= 2) { p.ssaoEnabled = false; p.ssaoStrength = 0; }
+    // Level 1: Cut SSR + halve mirror refresh rate first (zero visual blur).
+    if (level >= 1) {
+      p.ssrEnabled = false;
+      if (p.mirrorRttEnabled) {
+        p.mirrorRefreshRate = Math.max(p.mirrorRefreshRate, 4);
+        p.mirrorStaggered = true;
+      }
+    }
+    // Level 2: Cut SSAO prepass + drop shadow cascades to 1.
+    if (level >= 2) {
+      p.ssaoEnabled = false;
+      p.ssaoStrength = 0;
+      p.shadowCascadeCount = Math.min(p.shadowCascadeCount, 1);
+    }
+    // Level 3: Cut bloom, trim foliage/draw distance & shadow casters (keep sharpen!).
     if (level >= 3) {
       // Sharpen is NEVER laddered off: it is the cheapest blur countermeasure
       // (CAS lesson from SnowRunner/ETS2) and costs one convolution tap set.
@@ -455,13 +501,16 @@ export class GraphicsPresetManager {
       p.mirrorWidth = Math.min(p.mirrorWidth, 192);
       p.mirrorHeight = Math.min(p.mirrorHeight, 144);
       p.mirrorStaggered = true;
-      p.shadowCasterBudget = Math.min(p.shadowCasterBudget, 70);
-      p.shadowMaxDistanceM = Math.min(p.shadowMaxDistanceM, 70);
+      p.shadowCasterBudget = Math.min(p.shadowCasterBudget, 16);
+      p.shadowMaxDistanceM = Math.min(p.shadowMaxDistanceM, 65);
+      p.vegetationDensity *= 0.8;
       p.particleMultiplier *= 0.6;
     }
+    // Level 4: Disable mirrors completely & minimal shadow casters/foliage.
     if (level >= 4) {
       p.mirrorRttEnabled = false;
-      p.shadowCasterBudget = Math.min(p.shadowCasterBudget, 35);
+      p.mirrorRefreshRate = 0;
+      p.shadowCasterBudget = Math.min(p.shadowCasterBudget, 8);
       p.vegetationDensity *= 0.7;
     }
     return p;

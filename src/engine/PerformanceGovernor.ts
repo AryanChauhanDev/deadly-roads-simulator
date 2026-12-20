@@ -32,8 +32,8 @@ export interface DynamicResolutionState {
 }
 
 const DYNAMIC_RESOLUTION_WARMUP_FRAMES = 3;
-const DYNAMIC_RESOLUTION_DOWNSCALE_COOLDOWN_S = 0.5;
-const DYNAMIC_RESOLUTION_UPSCALE_COOLDOWN_S = 1.5;
+const DYNAMIC_RESOLUTION_DOWNSCALE_COOLDOWN_S = 0.8;
+const DYNAMIC_RESOLUTION_UPSCALE_COOLDOWN_S = 2.5;
 /**
  * Sharpness floor (2026-12-19 blur fix): the old governor could crush
  * Medium on a Retina Mac to hardwareScaling 2.5 = 0.4 effective pixels per
@@ -47,8 +47,8 @@ export function sharpnessFloorMaxScaling(baseline: number): number {
   const absoluteCap = b <= 1 ? 1.25 : 1.67;
   return Math.max(b, Math.min(b * 1.35, absoluteCap));
 }
-/** Sustained overload before resolution may step (post ladder goes first). */
-const LADDER_FIRST_DELAY_S = 2.4;
+/** Sustained overload before resolution may step (post/mirror/shadow ladder goes first). */
+const LADDER_FIRST_DELAY_S = 3.2;
 
 export class PerformanceGovernor {
   private readonly engine: AbstractEngine;
@@ -269,11 +269,11 @@ export class PerformanceGovernor {
       return;
     }
 
-    // EMA over ~20 frames; frameMs is the rAF interval, so at a vsync cap
+    // EMA over ~24 frames; frameMs is the rAF interval, so at a vsync cap
     // it cannot drop below the target — the upscale threshold therefore sits
-    // just above target, with a wide hysteresis band and longer cooldown
-    // than downscaling to avoid resolution oscillation.
-    this.dynamicEmaFrameMs += (frameMs - this.dynamicEmaFrameMs) * 0.14;
+    // just above target, with a wide hysteresis band (1.12 vs 1.02) and longer
+    // cooldown than downscaling to prevent resolution oscillation.
+    this.dynamicEmaFrameMs += (frameMs - this.dynamicEmaFrameMs) * 0.12;
     this.dynamicCooldownS = Math.max(0, this.dynamicCooldownS - frameMs / 1000);
 
     this.overloadCooldownS = Math.max(0, this.overloadCooldownS - frameMs / 1000);
@@ -303,8 +303,8 @@ export class PerformanceGovernor {
     if (this.dynamicCooldownS > 0) return;
 
     const current = this.engine.getHardwareScalingLevel();
-    const downscaleThreshold = this.dynamicTargetFrameMs * 1.05;
-    const upscaleThreshold = this.dynamicTargetFrameMs * 1.03;
+    const downscaleThreshold = this.dynamicTargetFrameMs * 1.12;
+    const upscaleThreshold = this.dynamicTargetFrameMs * 1.02;
 
     const severe = this.dynamicEmaFrameMs > this.dynamicTargetFrameMs * 2.2;
     if (
@@ -312,11 +312,11 @@ export class PerformanceGovernor {
       current < this.dynamicMaxScaling &&
       (severe || this.overloadSustainedS >= LADDER_FIRST_DELAY_S)
     ) {
-      // Ladder-first: post/shadow/mirror steps (0.8 s apart) get ~2.4 s to
-      // rescue frame time before a single resolution step; severe overload
-      // (>2.2x budget) may step immediately, but only gently and never
-      // past the sharpness floor above.
-      const step = severe ? 1.15 : this.dynamicEmaFrameMs > this.dynamicTargetFrameMs * 1.25 ? 1.1 : 1.06;
+      // Ladder-first: mirror rate -> SSAO/cascades -> bloom/foliage/casters ->
+      // mirrors off get 3.2 s to rescue frame time before a single resolution
+      // step; severe overload (>2.2x budget) may step immediately, but only
+      // gently and never past the sharpness floor above.
+      const step = severe ? 1.12 : this.dynamicEmaFrameMs > this.dynamicTargetFrameMs * 1.25 ? 1.08 : 1.05;
       const next = Math.min(this.dynamicMaxScaling, current * step);
       this.dynamicLastAppliedScaling = next;
       this.engine.setHardwareScalingLevel(next);
@@ -325,7 +325,7 @@ export class PerformanceGovernor {
       this.dynamicEmaFrameMs < upscaleThreshold &&
       current > this.dynamicBaselineScaling
     ) {
-      const next = Math.max(this.dynamicBaselineScaling, current / 1.12);
+      const next = Math.max(this.dynamicBaselineScaling, current / 1.08);
       this.dynamicLastAppliedScaling = next;
       this.engine.setHardwareScalingLevel(next);
       this.dynamicCooldownS = DYNAMIC_RESOLUTION_UPSCALE_COOLDOWN_S;
