@@ -161,14 +161,18 @@ function watchtower(ctx: Ctx, s: RoadSample): void {
     ctx.props.box(wx, (gy + baseY + legH) / 2, wz, 0.3, legH + (baseY - gy) + 0.6, 0.3, yaw, DARK_TIMBER,
       lz * 0.045, -lx * 0.045);
   }
-  // Cross braces + platform + cabin with window band + pyramid roof.
+  // Cross braces on both axes + platform + parapet rim + cabin + roof eaves.
   ctx.props.box(c.x, baseY + legH * 0.45, c.z, 3.4, 0.18, 0.18, yaw, TIMBER, 0, 0.5);
   ctx.props.box(c.x, baseY + legH * 0.45, c.z, 3.4, 0.18, 0.18, yaw, TIMBER, 0, -0.5);
-  ctx.props.box(c.x, baseY + legH + 0.12, c.z, 4.3, 0.24, 4.3, yaw, TIMBER);
+  ctx.props.box(c.x, baseY + legH * 0.45, c.z, 0.18, 0.18, 3.4, yaw, TIMBER, 0.5, 0);
+  ctx.props.box(c.x, baseY + legH * 0.45, c.z, 0.18, 0.18, 3.4, yaw, TIMBER, -0.5, 0);
+  ctx.props.box(c.x, baseY + legH + 0.12, c.z, 4.5, 0.24, 4.5, yaw, TIMBER);
+  ctx.props.box(c.x, baseY + legH + 0.52, c.z, 4.35, 0.14, 4.35, yaw, DARK_TIMBER);
   ctx.props.box(c.x, baseY + legH + 1.25, c.z, 3.5, 2.0, 3.5, yaw, [1.55, 1.42, 1.2]);
   const face = offsetSample(s, inner, s.widthM / 2 + 10.5 - 1.78, 6);
   ctx.props.box(face.x, baseY + legH + 1.55, face.z, 3.0, 0.85, 0.1, yaw, [0.16, 0.24, 0.34]);
-  ctx.props.cone(c.x, baseY + legH + 3.1, c.z, 5.4, 1.7, [0.48, 0.3, 0.2], yaw + Math.PI / 4);
+  ctx.props.box(c.x, baseY + legH + 2.32, c.z, 4.4, 0.18, 4.4, yaw, DARK_TIMBER);
+  ctx.props.cone(c.x, baseY + legH + 3.15, c.z, 5.6, 1.75, [0.48, 0.3, 0.2], yaw + Math.PI / 4);
   // Flag pole + pennant on the roof.
   ctx.props.cyl(c.x, baseY + legH + 4.6, c.z, 0.09, 2.6, CONCRETE);
   ctx.props.plane(c.x + s.tangent.x * 0.75, baseY + legH + 5.55, c.z + s.tangent.z * 0.75,
@@ -264,6 +268,10 @@ function buildDesert(ctx: Ctx): void {
   for (const [lx, lz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]] as const) {
     ctx.props.box(tank.x + lx, tankY + 2.2, tank.z + lz, 0.28, 4.6, 0.28, 0, DARK_TIMBER);
   }
+  // Cross-bracing and timber deck platform under the desert water tank
+  ctx.props.box(tank.x, tankY + 2.1, tank.z, 3.2, 0.16, 0.16, 0, TIMBER, 0, 0.56);
+  ctx.props.box(tank.x, tankY + 2.1, tank.z, 3.2, 0.16, 0.16, 0, TIMBER, 0, -0.56);
+  ctx.props.box(tank.x, tankY + 4.48, tank.z, 3.9, 0.24, 3.9, 0, TIMBER);
   ctx.props.cyl(tank.x, tankY + 6.1, tank.z, 3.6, 3.2, [1.5, 1.42, 1.3]);
   ctx.props.cone(tank.x, tankY + 8.35, tank.z, 4.1, 1.3, RUST);
   for (const [segId, sNorm] of [['seg-main-01', 0.4], ['seg-main-02', 0.55], ['seg-main-04', 0.45]] as const) {
@@ -307,6 +315,10 @@ function buildSnow(ctx: Ctx): void {
   const hy = groundY(ctx, hut.x, hut.z, s.worldPos.y);
   const yaw = yawOf(s);
   ctx.props.box(hut.x, hy + 1.5, hut.z, 4.6, 3.0, 6.0, yaw, [0.72, 0.5, 0.34]);
+  // Stone plinth + timber ridge beam + stovepipe chimney on the snow refuge hut
+  ctx.props.box(hut.x, hy + 0.32, hut.z, 5.1, 0.72, 6.5, yaw, CONCRETE);
+  ctx.props.box(hut.x, hy + 4.86, hut.z, 0.24, 0.28, 7.0, yaw, DARK_TIMBER);
+  ctx.props.cyl(hut.x + s.tangent.x * 1.4, hy + 5.1, hut.z + s.tangent.z * 1.4, 0.26, 1.65, [0.32, 0.34, 0.38]);
   for (const sideSign of [-1, 1]) {
     const p = offsetSample(s, inner, s.widthM / 2 + 7.5 + sideSign * 1.35);
     ctx.props.box(p.x, hy + 3.85, p.z, 3.1, 0.18, 6.8, yaw, [1.85, 1.9, 1.98], 0, sideSign * 0.72);
@@ -406,6 +418,36 @@ function buildNight(ctx: Ctx): void {
   }
 }
 
+function buildHimalayan(ctx: Ctx): void {
+  // Stacked mani-stone roadside cairns & wooden pass-marker poles on the
+  // inner mountain shoulder only (zero cliff barriers, complements HeroRouteDetail).
+  const cairnSpots: Array<[string, number]> = [
+    ['seg-main-01', 0.24],
+    ['seg-main-02', 0.58],
+    ['seg-main-03', 0.42],
+    ['seg-main-04', 0.66],
+    ['seg-main-05', 0.72],
+  ];
+  for (const [segId, sNorm] of cairnSpots) {
+    if (!ctx.road.getSegment(segId)) continue;
+    const s = ctx.road.sampleSegment(segId, sNorm);
+    const inner = innerSign(s);
+    const p = offsetSample(s, inner, s.widthM / 2 + 2.35);
+    const gy = groundY(ctx, p.x, p.z, s.worldPos.y);
+    if (gy < s.worldPos.y - 2.0) continue;
+    const yaw = yawOf(s);
+    // 3-tier stacked alpine stone cairn + prayer pole
+    ctx.props.box(p.x, gy + 0.28, p.z, 1.15, 0.56, 1.15, yaw, CONCRETE);
+    ctx.props.box(p.x, gy + 0.76, p.z, 0.82, 0.44, 0.82, yaw + 0.25, [1.05, 1.0, 0.92]);
+    ctx.props.box(p.x, gy + 1.16, p.z, 0.48, 0.36, 0.48, yaw - 0.18, WHITE);
+    ctx.props.cyl(p.x, gy + 2.25, p.z, 0.08, 2.5, DARK_TIMBER);
+    ctx.props.plane(
+      p.x + s.tangent.x * 0.46, gy + 3.12, p.z + s.tangent.z * 0.46,
+      0.85, 0.46, yaw + Math.PI / 2, AMBER,
+    );
+  }
+}
+
 export function buildLevelProps(
   scene: Scene,
   level: LevelSpec,
@@ -427,7 +469,7 @@ export function buildLevelProps(
     case 'monsoon': buildMonsoon(ctx); break;
     case 'autumn': buildAutumn(ctx); break;
     case 'night': buildNight(ctx); break;
-    case 'himalayan': break; // existing hero-route detail is the prop set
+    case 'himalayan': buildHimalayan(ctx); break;
   }
 
   const meshes: Mesh[] = [];

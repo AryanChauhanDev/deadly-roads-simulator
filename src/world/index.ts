@@ -13,3 +13,6 @@ export * from './WeatherAndDisasterSystem.ts';
 export * from './LevelCatalog.ts';
 export * from './LevelProps.ts';
 export * from './LevelRouteGenerator.ts';
+export * from './SnowfallSystem.ts';
+export * from './BridgesAndTunnels.ts';
+export * from './WaterfallsAndMud.ts';

@@ -1016,17 +1016,13 @@ export function buildWaterCrossingDetail(
 }
 
 /**
- * Branch-shelf pine canopy (M6 rebuild). The M5 version displaced a
- * tapered cylinder, which still read as a bright cone at driving
- * distance. This builds five open, drooping branch shelves around a
- * dark inner core instead: each shelf is a top surface sloping down
- * from the trunk to uneven, sometimes-missing branch tips, with a
- * separately shaded dark underside, so the silhouette has real
- * notches and tier banding. Flat per-face normals, deep blue-green
- * vertex colour (the foliage material albedo is bright; darkness and
- * hue depth live here). Local origin at canopy centre, Y spans
- * roughly -2.8..3.3 so the trunk stays visible below the first shelf.
- * ~254 triangles vs ~242 for the old displaced cylinder.
+ * Multi-tier drooping Himalayan deodar / pine canopy (M11 rebuild).
+ * Six staggered, sweeping bough shelves with hanging distal branchlet tufts
+ * around a dark inner core and wind-sculpted apical leader. Replaces flat
+ * geometric cones with rich tiered conifer silhouettes, deep underside
+ * shadowing, and cool-to-warm sunlit needle color banding — still ONE merged
+ * ThinInstance template mesh per chunk (zero extra draw calls). Local Y spans
+ * roughly -2.95..3.35 matching ProceduralPBRMaterials wind-sway expectations.
  */
 export function pineCanopyMesh(scene: Scene, name: string, seed: number): Mesh {
   const positions: number[] = [];
@@ -1036,14 +1032,15 @@ export function pineCanopyMesh(scene: Scene, name: string, seed: number): Mesh {
   const indices: number[] = [];
   const phase = seed * 1.37;
   const SIDES = 9;
-  // [shelf height, branch reach] bottom to top: broad deodar tiers
-  // narrowing to a leader, not a straight cone profile.
-  const TIERS: ReadonlyArray<readonly [number, number]> = [
-    [-2.35, 2.45],
-    [-1.25, 2.1],
-    [-0.15, 1.68],
-    [0.95, 1.22],
-    [1.95, 0.78],
+  // [shelf height, bough reach, droop scale] bottom to top: 6 staggered
+  // Himalayan deodar tiers narrowing to a wind-bent leader.
+  const TIERS: ReadonlyArray<readonly [number, number, number]> = [
+    [-2.42, 2.72, 1.25],
+    [-1.52, 2.38, 1.12],
+    [-0.60, 1.98, 1.00],
+    [0.32, 1.56, 0.88],
+    [1.22, 1.14, 0.74],
+    [2.04, 0.72, 0.58],
   ];
   type Pt = readonly [number, number, number];
   const pushTri = (a: Pt, b: Pt, c: Pt, shadeA: number, shadeB: number, shadeC: number): void => {
@@ -1065,30 +1062,32 @@ export function pineCanopyMesh(scene: Scene, name: string, seed: number): Mesh {
     for (const [pt, shade] of pts) {
       positions.push(pt[0], pt[1], pt[2]);
       normals.push(nx, ny, nz);
-      const warm = Math.max(0, shade - 0.6);
+      const warm = Math.max(0, shade - 0.58);
+      const cool = Math.max(0, 0.44 - shade);
       colors.push(
-        shade * (0.66 + warm * 0.55),
-        shade,
-        shade * (0.74 - warm * 0.28),
+        shade * (0.60 + warm * 0.62 - cool * 0.14),
+        shade * (0.98 + warm * 0.06),
+        shade * (0.76 + cool * 0.22 - warm * 0.30),
         1,
       );
-      uvs.push(0.5 + pt[0] * 0.23 + pt[2] * 0.16, (pt[1] + 2.8) / 6.1 + pt[2] * 0.11);
+      uvs.push(0.5 + pt[0] * 0.23 + pt[2] * 0.16, (pt[1] + 2.95) / 6.3 + pt[2] * 0.11);
     }
     indices.push(base, base + 1, base + 2);
   };
   const branchGap = (tier: number, side: number): number => {
     const h = Math.sin(seed * 12.9898 + tier * 78.233 + side * 37.719) * 43758.5453;
     const frac = h - Math.floor(h);
-    return frac < 0.18 ? 0.5 + frac * 0.8 : 0.84 + frac * 0.36;
+    return frac < 0.2 ? 0.46 + frac * 0.75 : 0.84 + frac * 0.38;
   };
 
   for (let tier = 0; tier < TIERS.length; tier++) {
-    const [tierY, reach] = TIERS[tier];
-    // Wandering axis per shelf: crowns step and lean, never stack true.
-    const axisX = Math.sin(phase + tier * 0.95) * 0.17 + tier * 0.05;
+    const [tierY, reach, droopScale] = TIERS[tier];
+    // Wandering alpine wind-leaned axis per shelf so crowns never stack symmetrically.
+    const axisX = Math.sin(phase + tier * 0.92) * 0.18 + tier * 0.045;
     const axisZ = Math.cos(phase * 0.8 + tier * 0.75) * 0.14;
-    const rot = phase + tier * 0.71; // shelves never align spoke-to-spoke
+    const rot = phase + tier * 0.79;
     const inner: Pt[] = [];
+    const mid: Pt[] = [];
     const tip: Pt[] = [];
     const tipShade: number[] = [];
     for (let side = 0; side < SIDES; side++) {
@@ -1096,31 +1095,34 @@ export function pineCanopyMesh(scene: Scene, name: string, seed: number): Mesh {
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
       const gap = branchGap(tier, side);
-      const wobble = 1 + fbm2D(cosA * 1.8 + seed, sinA * 1.8 + tier * 2.3, 2) * 0.16;
+      const wobble = 1 + fbm2D(cosA * 1.9 + seed, sinA * 1.9 + tier * 2.3, 2) * 0.18;
       const tipR = reach * gap * wobble;
-      // Tips droop below the shelf root, unevenly; short/missing boughs
-      // sit higher, which deepens the notch between shelves.
-      const droop = 0.34 + 0.3 * (0.5 + 0.5 * Math.sin(ang * 2 - phase + tier)) - (gap < 0.7 ? 0.22 : 0);
-      inner.push([axisX + cosA * reach * 0.3, tierY + 0.46, axisZ + sinA * reach * 0.28]);
-      tip.push([axisX + cosA * tipR, tierY - droop, axisZ + sinA * tipR * 0.92]);
-      tipShade.push(0.62 + tier * 0.07 + fbm2D(cosA * 2.6 - seed, sinA * 2.6 + tier, 2) * 0.22);
+      const midR = tipR * 0.62;
+      // Sweeping deodar droop: boughs bow down along mid-span then flare slightly at tips.
+      const droop = (0.36 + 0.32 * (0.5 + 0.5 * Math.sin(ang * 2 - phase + tier))) * droopScale
+        - (gap < 0.7 ? 0.22 : 0);
+      inner.push([axisX + cosA * reach * 0.26, tierY + 0.44, axisZ + sinA * reach * 0.24]);
+      mid.push([axisX + cosA * midR, tierY + 0.08 - droop * 0.45, axisZ + sinA * midR * 0.92]);
+      tip.push([axisX + cosA * tipR, tierY - droop, axisZ + sinA * tipR * 0.91]);
+      tipShade.push(0.58 + tier * 0.065 + fbm2D(cosA * 2.6 - seed, sinA * 2.6 + tier, 2) * 0.24);
     }
     for (let side = 0; side < SIDES; side++) {
       const next = (side + 1) % SIDES;
-      // Lit shelf top: dark at the trunk, sunlit at the branch tips.
-      pushTri(inner[side], inner[next], tip[side], 0.34, 0.34, tipShade[side]);
-      pushTri(inner[next], tip[next], tip[side], 0.34, tipShade[next], tipShade[side]);
-      // Shadowed underside back to a low inner point: the dark band
-      // that separates one shelf from the next at distance.
-      const lowSide: Pt = [inner[side][0] * 0.8, tierY - 0.52, inner[side][2] * 0.8];
-      const lowNext: Pt = [inner[next][0] * 0.8, tierY - 0.52, inner[next][2] * 0.8];
-      pushTri(tip[side], tip[next], lowSide, 0.3, 0.3, 0.2);
-      pushTri(tip[next], lowNext, lowSide, 0.3, 0.2, 0.2);
+      // Lit upper bough shoulder (inner -> mid -> drooping tip)
+      const midShadeS = 0.46 + tier * 0.05;
+      pushTri(inner[side], inner[next], mid[side], 0.30, 0.30, midShadeS);
+      pushTri(inner[next], mid[next], mid[side], 0.30, midShadeS, midShadeS);
+      pushTri(mid[side], mid[next], tip[side], midShadeS, midShadeS, tipShade[side]);
+      pushTri(mid[next], tip[next], tip[side], midShadeS, tipShade[next], tipShade[side]);
+      // Deep shadowed underside back to inner trunk collar — creates strong horizontal shelf separation.
+      const lowSide: Pt = [inner[side][0] * 0.78, tierY - 0.56 * droopScale, inner[side][2] * 0.78];
+      const lowNext: Pt = [inner[next][0] * 0.78, tierY - 0.56 * droopScale, inner[next][2] * 0.78];
+      pushTri(tip[side], tip[next], lowSide, 0.24, 0.24, 0.16);
+      pushTri(tip[next], lowNext, lowSide, 0.24, 0.16, 0.16);
     }
   }
 
-  // Dark inner core: fills the gaps between shelves so the crown never
-  // reads hollow against the sky, at near-black green.
+  // Dark inner heartwood/needle core filling gaps between bough whorls.
   const CORE_SIDES = 7;
   const coreRing = (y: number, r: number): Pt[] => {
     const ring: Pt[] = [];
@@ -1131,23 +1133,23 @@ export function pineCanopyMesh(scene: Scene, name: string, seed: number): Mesh {
     return ring;
   };
   const coreLevels: Array<readonly [number, number]> = [
-    [-2.75, 0.52], [-1.5, 0.46], [-0.3, 0.38], [0.9, 0.29], [2.0, 0.19],
+    [-2.85, 0.50], [-1.65, 0.44], [-0.45, 0.36], [0.75, 0.28], [2.05, 0.19],
   ];
   for (let level = 0; level + 1 < coreLevels.length; level++) {
     const lower = coreRing(coreLevels[level][0], coreLevels[level][1]);
     const upper = coreRing(coreLevels[level + 1][0], coreLevels[level + 1][1]);
     for (let side = 0; side < CORE_SIDES; side++) {
       const next = (side + 1) % CORE_SIDES;
-      pushTri(lower[side], lower[next], upper[side], 0.2, 0.2, 0.26);
-      pushTri(lower[next], upper[next], upper[side], 0.2, 0.26, 0.26);
+      pushTri(lower[side], lower[next], upper[side], 0.18, 0.18, 0.24);
+      pushTri(lower[next], upper[next], upper[side], 0.18, 0.24, 0.24);
     }
   }
-  // Leader spike above the top shelf, offset like a real terminal shoot.
-  const leaderBase = coreRing(2.0, 0.3);
-  const leaderTip: Pt = [0.34, 3.3, -0.08];
+  // Wind-bent terminal leader shoot above the top shelf.
+  const leaderBase = coreRing(2.05, 0.28);
+  const leaderTip: Pt = [0.38, 3.35, -0.09];
   for (let side = 0; side < CORE_SIDES; side++) {
     const next = (side + 1) % CORE_SIDES;
-    pushTri(leaderBase[side], leaderBase[next], leaderTip, 0.55, 0.55, 0.98);
+    pushTri(leaderBase[side], leaderBase[next], leaderTip, 0.54, 0.54, 0.98);
   }
 
   const vertexData = new VertexData();
@@ -1207,43 +1209,100 @@ export function pineTrunkMesh(scene: Scene, name: string, seed: number): Mesh {
 }
 
 /**
- * Alpine shrub (M6): lobed, spiky juniper-like blob, wider than tall
- * with a flattened buried base. Vertex colours are bright multipliers
- * because the shrub material albedo is very dark — the M5 values made
- * shrubs vanish into the slope. Dark shaded base, lit crown, dry
- * ochre patches.
+ * Layered alpine juniper / rhododendron scrub (M11 rebuild).
+ * Replaces the single displaced rock-blob with a multi-tiered splayed alpine
+ * shrub: 4 overlapping radiating bough cushions + irregular outer foliage
+ * sprays emerging from a dark grounded root collar. Still ONE merged mesh
+ * per chunk for ThinInstancing (zero extra draw calls), with strong interior
+ * shadow vs sunlit olive/ochre shoot-tip vertex colors.
  */
 export function shrubMesh(scene: Scene, name: string, seed: number): Mesh {
-  const shrub = displacedRockMesh(scene, name, 0.92, 1, seed);
-  const pos = shrub.getVerticesData(VertexBuffer.PositionKind);
-  if (pos) {
-    for (let i = 0; i < pos.length; i += 3) {
-      const ang = Math.atan2(pos[i + 2], pos[i]);
-      const lobe = 1 + fbm2D(pos[i] * 2.4 + seed, pos[i + 2] * 2.4 - seed, 2) * 0.3
-        + Math.sin(ang * 5 + seed * 2.1) * 0.09;
-      pos[i] *= lobe * 1.18;
-      pos[i + 2] *= lobe * 1.18;
-      // Crown spikes up, base stays buried: origin sits at ground level
-      // in placement, so most of the blob must live above y=0.
-      pos[i + 1] = pos[i + 1] > 0
-        ? pos[i + 1] * 0.95 + 0.22 + Math.max(0, fbm2D(ang * 1.7 + seed, pos[i] * 2, 2)) * 0.18
-        : pos[i + 1] * 0.55 + 0.22;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const phase = seed * 1.63;
+
+  type Pt = readonly [number, number, number];
+  const pushTri = (a: Pt, b: Pt, c: Pt, shadeA: number, shadeB: number, shadeC: number, dryBias = 0): void => {
+    const ux = b[0] - a[0];
+    const uy = b[1] - a[1];
+    const uz = b[2] - a[2];
+    const vx = c[0] - a[0];
+    const vy = c[1] - a[1];
+    const vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const inv = 1 / Math.max(1e-6, Math.hypot(nx, ny, nz));
+    nx *= inv;
+    ny *= inv;
+    nz *= inv;
+    const base = positions.length / 3;
+    const pts: Array<readonly [Pt, number]> = [[a, shadeA], [b, shadeB], [c, shadeC]];
+    for (const [pt, shade] of pts) {
+      positions.push(pt[0], pt[1], pt[2]);
+      normals.push(nx, ny, nz);
+      const dry = clamp01(dryBias + fbm2D(pt[0] * 2.8 + seed, pt[2] * 2.8 - seed, 2) * 0.75 + 0.25);
+      colors.push(
+        shade * (0.54 + dry * 0.44),
+        shade * (1.02 + dry * 0.08),
+        shade * (0.60 - dry * 0.22),
+        1,
+      );
+      uvs.push(0.5 + pt[0] * 0.45, clamp01((pt[1] + 0.25) / 1.4));
     }
-    shrub.updateVerticesData(VertexBuffer.PositionKind, pos);
-    const colors = new Float32Array((pos.length / 3) * 4);
-    for (let v = 0; v < pos.length / 3; v++) {
-      const y = pos[v * 3 + 1];
-      const t = clamp01(y / 1.05 + 0.25);
-      const dry = clamp01(fbm2D(pos[v * 3] * 3 + seed, pos[v * 3 + 2] * 3, 2) * 1.4 + 0.25);
-      const shade = 0.4 + t * 0.75;
-      colors[v * 4] = shade * (0.55 + dry * 0.4);
-      colors[v * 4 + 1] = shade * (1.02 + dry * 0.1);
-      colors[v * 4 + 2] = shade * (0.6 - dry * 0.2);
-      colors[v * 4 + 3] = 1;
+    indices.push(base, base + 1, base + 2);
+  };
+
+  // Build 4 staggered alpine scrub bough cushions (broad low skirt, 2 offset mid
+  // lobes, and an asymmetric top crown) so the shrub reads as layered foliage
+  // rather than a round icosphere blob.
+  const cushions: ReadonlyArray<{ ox: number; oy: number; oz: number; rx: number; ry: number; rz: number; dry: number }> = [
+    { ox: 0, oy: 0.14, oz: 0, rx: 1.18, ry: 0.46, rz: 1.12, dry: 0.18 },
+    { ox: Math.cos(phase) * 0.42, oy: 0.42, oz: Math.sin(phase) * 0.38, rx: 0.84, ry: 0.44, rz: 0.78, dry: 0.34 },
+    { ox: Math.cos(phase + 2.25) * 0.46, oy: 0.36, oz: Math.sin(phase + 2.25) * 0.44, rx: 0.82, ry: 0.38, rz: 0.88, dry: 0.26 },
+    { ox: Math.cos(phase + 4.3) * 0.24, oy: 0.68, oz: Math.sin(phase + 4.3) * 0.22, rx: 0.62, ry: 0.42, rz: 0.58, dry: 0.45 },
+  ];
+
+  const SIDES = 7;
+  for (let ci = 0; ci < cushions.length; ci++) {
+    const c = cushions[ci];
+    const crown: Pt = [c.ox, c.oy + c.ry, c.oz];
+    const root: Pt = [c.ox * 0.55, Math.min(-0.18, c.oy - c.ry * 0.75), c.oz * 0.55];
+    const rim: Pt[] = [];
+    const rimShade: number[] = [];
+    for (let s = 0; s < SIDES; s++) {
+      const ang = phase * 0.7 + ci * 1.1 + (s / SIDES) * Math.PI * 2;
+      const spray = 0.78 + ((Math.sin(ang * 3 + seed + ci * 2.1) * 0.5 + 0.5) * 0.46);
+      const lift = (Math.cos(ang * 2 - seed + ci) * 0.5 + 0.5) * 0.16;
+      rim.push([
+        c.ox + Math.cos(ang) * c.rx * spray,
+        c.oy + lift,
+        c.oz + Math.sin(ang) * c.rz * spray,
+      ]);
+      rimShade.push(0.58 + ci * 0.11 + lift * 0.75);
     }
-    shrub.setVerticesData(VertexBuffer.ColorKind, colors, false, 4);
+    const topShade = 0.84 + ci * 0.09;
+    for (let s = 0; s < SIDES; s++) {
+      const next = (s + 1) % SIDES;
+      // Lit upper foliage spray facets
+      pushTri(rim[s], rim[next], crown, rimShade[s], rimShade[next], topShade, c.dry);
+      // Shaded woody underside tapering cleanly into the ground (prevents slope floating)
+      pushTri(rim[next], rim[s], root, rimShade[next] * 0.55, rimShade[s] * 0.55, 0.26, 0);
+    }
   }
-  return shrub;
+
+  const vertexData = new VertexData();
+  vertexData.positions = positions;
+  vertexData.normals = normals;
+  vertexData.colors = colors;
+  vertexData.uvs = uvs;
+  vertexData.indices = indices;
+  const mesh = new Mesh(name, scene);
+  vertexData.applyToMesh(mesh, false);
+  return mesh;
 }
 
 /**
@@ -1413,38 +1472,102 @@ export function cactusMesh(scene: Scene, name: string, seed: number): Mesh {
 }
 
 /**
- * Broadleaf canopy (M8 monsoon/autumn levels): lobed, flattened crown
- * with warm/cool vertex-color variation, replacing the conifer shelves.
- * Local origin at crown centre; pair with pineTrunkMesh at a lower offset.
+ * Multi-cluster broadleaf canopy (M11 rebuild for monsoon/autumn levels):
+ * Fuses 4 asymmetric foliage bough domes with deep interior shade clefts
+ * and dappled sunlit outer leaves — breaks up the single-ball silhouette
+ * while keeping ONE ThinInstance template mesh per chunk.
  */
 export function broadleafCanopyMesh(scene: Scene, name: string, seed: number): Mesh {
-  const canopy = displacedRockMesh(scene, name, 2.55, 2, seed);
-  const pos = canopy.getVerticesData(VertexBuffer.PositionKind);
-  if (pos) {
-    for (let i = 0; i < pos.length; i += 3) {
-      const x = pos[i];
-      const y = pos[i + 1];
-      const z = pos[i + 2];
-      const lobe = 1 + fbm2D(x * 0.55 + seed, z * 0.55 - seed, 3) * 0.34
-        + fbm2D(y * 0.8 - seed, x * 0.4, 2) * 0.16;
-      pos[i] = x * lobe * 1.12;
-      pos[i + 2] = z * lobe * 1.05;
-      // Flattened crown, lifted skirt: broadleaf silhouette, not a ball.
-      pos[i + 1] = y > 0 ? y * 0.72 + 0.35 : y * 0.42 + 0.1;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const phase = seed * 1.47;
+
+  type Pt = readonly [number, number, number];
+  const pushTri = (a: Pt, b: Pt, c: Pt, shadeA: number, shadeB: number, shadeC: number): void => {
+    const ux = b[0] - a[0];
+    const uy = b[1] - a[1];
+    const uz = b[2] - a[2];
+    const vx = c[0] - a[0];
+    const vy = c[1] - a[1];
+    const vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const inv = 1 / Math.max(1e-6, Math.hypot(nx, ny, nz));
+    nx *= inv;
+    ny *= inv;
+    nz *= inv;
+    const base = positions.length / 3;
+    const pts: Array<readonly [Pt, number]> = [[a, shadeA], [b, shadeB], [c, shadeC]];
+    for (const [pt, shade] of pts) {
+      positions.push(pt[0], pt[1], pt[2]);
+      normals.push(nx, ny, nz);
+      const warm = clamp01(fbm2D(pt[0] * 0.72 + seed, pt[2] * 0.72 - seed, 2) * 1.4 + 0.42);
+      colors.push(
+        shade * (0.72 + warm * 0.56),
+        shade * (0.95 + warm * 0.14),
+        shade * (0.60 - warm * 0.24),
+        1,
+      );
+      uvs.push(0.5 + pt[0] * 0.18, clamp01((pt[1] + 1.4) / 3.8));
     }
-    canopy.updateVerticesData(VertexBuffer.PositionKind, pos);
-    const colors = new Float32Array((pos.length / 3) * 4);
-    for (let v = 0; v < pos.length / 3; v++) {
-      const y = pos[v * 3 + 1];
-      const t = clamp01(y / 2.4 + 0.45);
-      const warm = clamp01(fbm2D(pos[v * 3] * 0.7 + seed, pos[v * 3 + 2] * 0.7, 2) * 1.5 + 0.4);
-      const shade = 0.38 + t * 0.72;
-      colors[v * 4] = shade * (0.72 + warm * 0.55);
-      colors[v * 4 + 1] = shade * (0.95 + warm * 0.12);
-      colors[v * 4 + 2] = shade * (0.62 - warm * 0.24);
-      colors[v * 4 + 3] = 1;
+    indices.push(base, base + 1, base + 2);
+  };
+
+  const lobes: ReadonlyArray<{ ox: number; oy: number; oz: number; rx: number; ry: number; rz: number }> = [
+    { ox: 0, oy: 0.42, oz: 0, rx: 2.35, ry: 1.55, rz: 2.15 },
+    { ox: Math.cos(phase) * 1.38, oy: -0.04, oz: Math.sin(phase) * 1.25, rx: 1.75, ry: 1.15, rz: 1.65 },
+    { ox: Math.cos(phase + 2.1) * 1.42, oy: 0.12, oz: Math.sin(phase + 2.1) * 1.32, rx: 1.68, ry: 1.22, rz: 1.58 },
+    { ox: Math.cos(phase + 4.2) * 1.22, oy: -0.18, oz: Math.sin(phase + 4.2) * 1.18, rx: 1.62, ry: 1.04, rz: 1.55 },
+  ];
+
+  const SIDES = 8;
+  for (let li = 0; li < lobes.length; li++) {
+    const l = lobes[li];
+    const upperRing: Pt[] = [];
+    const lowerRing: Pt[] = [];
+    const upperShade: number[] = [];
+    const top: Pt = [l.ox, l.oy + l.ry, l.oz];
+    const bottom: Pt = [l.ox * 0.65, l.oy - l.ry * 0.62, l.oz * 0.65];
+
+    for (let s = 0; s < SIDES; s++) {
+      const ang = phase * 0.6 + li * 0.9 + (s / SIDES) * Math.PI * 2;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      const n = 1 + fbm2D(cosA * 1.6 + seed + li, sinA * 1.6 - seed, 2) * 0.24;
+      upperRing.push([
+        l.ox + cosA * l.rx * 0.74 * n,
+        l.oy + l.ry * 0.56,
+        l.oz + sinA * l.rz * 0.74 * n,
+      ]);
+      lowerRing.push([
+        l.ox + cosA * l.rx * n,
+        l.oy - l.ry * 0.14 + Math.sin(ang * 2 + seed) * 0.14,
+        l.oz + sinA * l.rz * n,
+      ]);
+      upperShade.push(0.76 + (l.oy > 0.1 ? 0.14 : 0.04) + Math.max(0, sinA) * 0.12);
     }
-    canopy.setVerticesData(VertexBuffer.ColorKind, colors, false, 4);
+
+    const topShade = 0.96 + (li === 0 ? 0.14 : 0.04);
+    for (let s = 0; s < SIDES; s++) {
+      const next = (s + 1) % SIDES;
+      pushTri(upperRing[s], upperRing[next], top, upperShade[s], upperShade[next], topShade);
+      pushTri(lowerRing[s], lowerRing[next], upperRing[s], 0.56, 0.56, upperShade[s]);
+      pushTri(lowerRing[next], upperRing[next], upperRing[s], 0.56, upperShade[next], upperShade[s]);
+      pushTri(lowerRing[next], lowerRing[s], bottom, 0.42, 0.42, 0.26);
+    }
   }
-  return canopy;
+
+  const vertexData = new VertexData();
+  vertexData.positions = positions;
+  vertexData.normals = normals;
+  vertexData.colors = colors;
+  vertexData.uvs = uvs;
+  vertexData.indices = indices;
+  const mesh = new Mesh(name, scene);
+  vertexData.applyToMesh(mesh, false);
+  return mesh;
 }

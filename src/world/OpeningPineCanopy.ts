@@ -14,31 +14,24 @@ export function useOpeningPineCanopy(
 }
 
 const SIDES = 8;
-// M6: the M5 crown read as a smooth bright-green cone in the menu shot —
-// narrow (max radius 1.67 m over 6.4 m of height), smooth normals and
-// near-uniform lime vertex colours. Same closed 9-ring topology and the
-// same 144-triangle budget, but reshaped as a broad deodar: wide drooping
-// branch skirts separated by deep narrow notches, a wandering crown axis,
-// per-side reach/droop break-up (some branches short or missing), banded
-// tier normals (dark undersides, lit shelf tops) and deep blue-green
-// vertex colour so it stops glowing against the terrain.
-// Ring layout: [height, reach, reach variation, shade]. Odd rings are the
-// drooping skirt tips; even rings are the shadowed inner whorls between
-// shelves. The skirt/notch radius ratio (~3:1) is what breaks the cone
-// silhouette — keep it large when retuning.
+// M11: Sculpted multi-tier drooping Himalayan deodar (Cedrus deodara) crown.
+// Preserves the exact closed 9-ring / 74-vertex / 144-triangle manifold budget
+// while exaggerating sweeping lower bough skirts, deep shadowed inner whorls
+// (~3.4:1 skirt-to-notch ratio), wind-bent crown lean, and deep conifer
+// blue-green to sunlit-tip vertex color stratification.
 const CROWN_PROFILE = [
-  [-2.62, 0.42, 0.14, 0.30],
-  [-2.38, 2.42, 0.52, 0.52],
-  [-1.52, 0.78, 0.20, 0.66],
-  [-1.18, 2.08, 0.46, 0.58],
-  [-0.34, 0.64, 0.16, 0.74],
-  [0.02, 1.66, 0.38, 0.64],
-  [0.82, 0.5, 0.13, 0.82],
-  [1.16, 1.18, 0.3, 0.72],
-  [1.92, 0.34, 0.1, 0.92],
+  [-2.68, 0.38, 0.12, 0.24],
+  [-2.36, 2.74, 0.58, 0.48],
+  [-1.48, 0.72, 0.18, 0.62],
+  [-1.12, 2.34, 0.52, 0.56],
+  [-0.26, 0.58, 0.15, 0.72],
+  [0.12, 1.84, 0.42, 0.64],
+  [0.92, 0.46, 0.12, 0.80],
+  [1.26, 1.28, 0.34, 0.74],
+  [2.02, 0.32, 0.10, 0.92],
 ] as const;
 
-/** Indexed, closed, branch-layered crown. Same 144 triangles as the cone. */
+/** Indexed, closed, branch-layered deodar crown. Exact 74 vertices / 144 triangles. */
 export function buildOpeningPineCanopy(seed: number): VertexData {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -46,12 +39,12 @@ export function buildOpeningPineCanopy(seed: number): VertexData {
   const indices: number[] = [];
   const uvs: number[] = [];
   const phase = (((seed >>> 0) % 1009) / 1009) * Math.PI * 2;
-  // Deterministic per-side branch break-up: a couple of skirt sides pull
-  // in hard (missing/short boughs) so no two silhouettes are round.
+  // Deterministic per-side branch break-up: uneven missing/short boughs +
+  // protruding windward limbs so no silhouette reads as a symmetric cone.
   const branchGap = (ring: number, side: number): number => {
     const h = Math.sin(seed * 0.617 + ring * 12.9898 + side * 78.233) * 43758.5453;
     const frac = h - Math.floor(h);
-    return frac < 0.16 ? 0.52 + frac : 0.86 + frac * 0.34;
+    return frac < 0.2 ? 0.46 + frac * 0.8 : 0.84 + frac * 0.38;
   };
   const vertex = (
     x: number, y: number, z: number, shade: number,
@@ -61,14 +54,14 @@ export function buildOpeningPineCanopy(seed: number): VertexData {
     // Directional planar mapping keeps the procedural foliage normal
     // usable without introducing a cylindrical UV seam.
     uvs.push(0.5 + x * 0.23 + z * 0.16, (y + 2.7) / 6.0 + z * 0.11);
-    // Deep blue-green multiplier: the foliage material albedo is bright,
-    // so the vertex colour carries the darkness and hue depth. Sunlit
-    // shelf tops (high shade) warm slightly toward yellow-green.
-    const warm = Math.max(0, shade - 0.62);
+    // Rich Himalayan deodar needle palette: cool shadowed cyan-pine depths,
+    // deep blue-green mid-boughs, and sunlit warm olive-emerald shelf tops.
+    const warm = Math.max(0, shade - 0.58);
+    const coolDepth = Math.max(0, 0.45 - shade);
     colors.push(
-      shade * (0.66 + warm * 0.55),
-      shade,
-      shade * (0.74 - warm * 0.28),
+      shade * (0.60 + warm * 0.62 - coolDepth * 0.14),
+      shade * (0.98 + warm * 0.06),
+      shade * (0.76 + coolDepth * 0.22 - warm * 0.32),
       1,
     );
     const inv = 1 / Math.max(1e-5, Math.hypot(nx, ny, nz));
@@ -77,41 +70,41 @@ export function buildOpeningPineCanopy(seed: number): VertexData {
   for (let ring = 0; ring < CROWN_PROFILE.length; ring++) {
     const [height, reach, irregularity, shade] = CROWN_PROFILE[ring];
     const skirt = ring % 2 === 1;
-    // Wandering crown axis: each shelf is offset from the last, so the
-    // crown leans and steps instead of stacking on one cone axis.
-    const axisX = Math.sin(phase + ring * 0.9) * 0.16 + ring * 0.045;
-    const axisZ = Math.cos(phase * 0.8 + ring * 0.7) * 0.13;
+    // Wandering alpine wind-leaned crown axis: shelves step asymmetrically.
+    const axisX = Math.sin(phase + ring * 0.92) * 0.19 + ring * 0.052;
+    const axisZ = Math.cos(phase * 0.82 + ring * 0.74) * 0.15;
     for (let side = 0; side < SIDES; side++) {
-      const angle = side * (2 * Math.PI / SIDES) + ring * 0.42 + phase * 0.3;
+      const angle = side * (2 * Math.PI / SIDES) + ring * 0.46 + phase * 0.3;
       const swing = Math.cos(angle * 3 + phase + ring * 0.53);
       const fold = Math.sin(angle * 2 - phase * 0.72 + ring * 0.91);
-      let radius = reach + irregularity * (swing * 0.8 + fold * 0.4);
-      if (skirt) radius *= branchGap(ring, side);
-      // Skirt tips droop, unevenly per side; inner whorls stay tucked up.
+      const gap = skirt ? branchGap(ring, side) : 1;
+      const radius = (reach + irregularity * (swing * 0.82 + fold * 0.42)) * gap;
+      // Lower bough skirts droop heavily with subtle upturned distal tips;
+      // inner whorls tuck high to carve crisp horizontal shadow tiers.
+      const lowerWeight = 1 - ring / CROWN_PROFILE.length;
       const droop = skirt
-        ? -0.3 - 0.22 * (0.5 + 0.5 * fold) - (branchGap(ring, side) < 0.7 ? -0.18 : 0)
-        : 0.1 * fold;
-      const y = height + droop + (skirt ? 0.1 : 0.06) * swing;
+        ? -(0.34 + 0.16 * lowerWeight) - 0.24 * (0.5 + 0.5 * fold) + (gap < 0.7 ? 0.22 : 0)
+        : 0.14 * fold + 0.08;
+      const y = height + droop + (skirt ? 0.11 : 0.06) * swing;
       const cosA = Math.cos(angle);
       const sinA = Math.sin(angle);
-      // Banded normals: skirt tips face out/down (shadowed underside),
-      // inner whorls face out/up (lit shelf top). This tier banding is
-      // what the smooth cone normals were washing out.
+      // Crisp banded normals: drooping undersides catch cool sky bounce while
+      // upper inner-whorl shoulders catch direct sun.
       vertex(
         axisX + cosA * radius,
         y,
-        axisZ + sinA * radius * 0.92,
-        shade * (1 + fold * 0.13 + swing * 0.08),
-        cosA * (skirt ? 0.85 : 0.55),
-        skirt ? -0.62 : 0.78,
-        sinA * (skirt ? 0.85 : 0.55),
+        axisZ + sinA * radius * 0.91,
+        shade * (1 + fold * 0.15 + swing * 0.09),
+        cosA * (skirt ? 0.88 : 0.52),
+        skirt ? -0.66 : 0.82,
+        sinA * (skirt ? 0.88 : 0.52),
       );
     }
   }
   const bottom = positions.length / 3;
-  vertex(0, -2.78, 0, 0.2, 0, -1, 0);
+  vertex(0, -2.84, 0, 0.18, 0, -1, 0);
   const top = positions.length / 3;
-  vertex(0.42, 3.3, -0.1, 1.0, 0.25, 0.95, -0.1);
+  vertex(0.46, 3.34, -0.11, 1.0, 0.24, 0.96, -0.1);
   for (let side = 0; side < SIDES; side++) {
     const next = (side + 1) % SIDES;
     indices.push(bottom, next, side);
