@@ -8,7 +8,7 @@
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
 <img src="https://img.shields.io/badge/build-v0.9.5-D5B278?style=for-the-badge" alt="Build v0.9.5" />
-<img src="https://img.shields.io/badge/tests-1%2C087%20passing-brightgreen?style=for-the-badge" alt="1,087 tests passing" />
+<img src="https://img.shields.io/badge/tests-1%2C088%20passing-brightgreen?style=for-the-badge" alt="1,088 tests passing" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
@@ -96,7 +96,7 @@ Every screenshot below is captured directly from the live `v0.9.5` WebGL2 build 
 | **UI Framework** | `react` `^19.3.1`, `react-dom` `^19.3.1` | Slate-charcoal/sandstone expedition HUD, Main Menu, 3D Garage Showroom, Settings/Remapper, Photo Mode, Dev Inspector, and Multi-Touch Controls |
 | **Language & Build** | `typescript` `^5.8.3`, `vite` `^8.4.4`, `vite-plugin-pwa` `^2.0.0` | Strict TS checking, production bundling, Workbox offline service worker + PWA manifest |
 | **Audio & Storage** | Web Audio API, `IndexedDB` (`localStorage` fallback) | Procedural diesel/turbo/retarder/horn/weather synthesis and versioned `SaveGameV1` persistence |
-| **Testing** | `vitest` `^5.1.2`, `fake-indexeddb`, `@playwright/test` `^1.59.1` | **28 suites / 1,087 unit & integration tests** + Playwright Chromium E2E & visual QA scripts |
+| **Testing** | `vitest` `^5.1.2`, `fake-indexeddb`, `@playwright/test` `^1.59.1` | **28 suites / 1,088 unit & integration tests** + Playwright Chromium E2E & visual QA scripts |
 
 ---
 
@@ -188,7 +188,7 @@ deadly-roads-simulator/
 │   └── ui/                           # Expedition HUD, MainMenu, GarageModal, SettingsModal, Minimap, MobileTouchControls, Icons
 ├── docs/                             # AI_HANDOFF, DEVELOPMENT_STATUS, ROADMAP, UI_*, OPEN_SOURCE_REFERENCES, graphics-overhaul/
 └── tests/
-    ├── unit/ & tests/integration/    # 28 suites / 1,087 passing tests
+    ├── unit/ & tests/integration/    # 28 suites / 1,088 passing tests
     └── e2e/                          # expedition-boot.spec.ts (2/2) + deadly-roads.spec.ts (legacy)
 ```
 
@@ -205,7 +205,7 @@ deadly-roads-simulator/
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Master requirements checklist (never silently pruned) |
 | [`docs/AAA_COMPONENT_MATRIX.md`](docs/AAA_COMPONENT_MATRIX.md) | Component comparison against top truck/bus/off-road reference games |
 | [`docs/OPEN_SOURCE_REFERENCES.md`](docs/OPEN_SOURCE_REFERENCES.md) | 262-entry skills & repos registry with verified licenses & statuses |
-| [`docs/UI_VERIFICATION.md`](docs/UI_VERIFICATION.md) | §25.12 100-point rubric (`79/100` verified headless, 21 pts withheld), before/after visual evidence |
+| [`docs/UI_VERIFICATION.md`](docs/UI_VERIFICATION.md) | §25.12 100-point rubric (`80/100` verified headless, 20 pts withheld), before/after visual evidence |
 | [`docs/graphics-overhaul/M9_V22_UI_INPUT_REPORT.md`](docs/graphics-overhaul/M9_V22_UI_INPUT_REPORT.md) | Detailed Milestone 9 (`v0.9.5`) input & UI engineering report |
 | [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md) | Exact executed command outputs (passes, failures, skipped, not-run) |
 | [`docs/PERFORMANCE_REPORT.md`](docs/PERFORMANCE_REPORT.md) | Measured telemetry logs (SwiftShader CPU raster vs real GPU) |
@@ -227,7 +227,7 @@ npm run dev
 # 3. TypeScript strict check
 npm run typecheck
 
-# 4. Run Vitest unit & integration suites (28 files / 1,087 tests)
+# 4. Run Vitest unit & integration suites (28 files / 1,088 tests)
 npm run test:unit
 
 # 5. Build production + PWA bundle into dist/
@@ -250,7 +250,7 @@ node scripts/v22-level-shots.mjs
 ## 9. Verification & Benchmark Summary (`v0.9.5`)
 
 - **TypeScript (`npm run typecheck`):** PASS (`0` errors).
-- **Vitest (`npm run test:unit`):** **28 files / 1,087/1,087 tests PASS** (`0` failed, `0` skipped).
+- **Vitest (`npm run test:unit`):** **28 files / 1,088/1,088 tests PASS** (`0` failed, `0` skipped).
 - **Production Build (`npm run build`):** PASS (Vite + PWA precache).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`):** **150/150 GLBs valid** (`48.89 MB`, 1 pre-existing warning on 5 models `> 400 KB`).
 - **Playwright Visual QA (`scripts/v22-visual-qa.mjs` & `scripts/v22-level-shots.mjs`):** `0` console errors, `0` page errors, `0` bounding-box overlaps across desktop `1280×720` (`17.1%` HUD footprint), narrow desktop `820×680`, `1920×1080`, mobile landscape `844×390`, mobile portrait `390×844`, and 3 freshly captured level shots (*Border Checkpoint Pass*, *Desert Canyon*, *Snow Summit*).
