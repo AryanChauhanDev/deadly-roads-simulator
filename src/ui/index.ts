@@ -29,3 +29,14 @@ export type { PhotoModeProps } from './PhotoMode.tsx';
 
 export { computeDriverProgression } from './progression.ts';
 export type { DriverProgression } from './progression.ts';
+
+export { WorldMapModal } from './WorldMapModal.tsx';
+export type { WorldMapModalProps, WorldMapWaypoint } from './WorldMapModal.tsx';
+
+export { TouchLayoutEditorModal } from './TouchLayoutEditorModal.tsx';
+export type { TouchLayoutEditorModalProps } from './TouchLayoutEditorModal.tsx';
+
+export { TutorialModal } from './TutorialModal.tsx';
+export type { TutorialModalProps } from './TutorialModal.tsx';
+
+export * from './i18n.ts';

@@ -20,6 +20,8 @@ import { computeDriverProgression } from './progression.ts';
 import { resolveMissionDisplayForLevel } from './hudPreferences.ts';
 import { APP_VERSION } from '../version.ts';
 import { IconGarage, IconSettings } from './Icons.tsx';
+import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
+import { playUiSound } from '../audio/UiAudioSystem.ts';
 
 const WEATHER_LABELS: Record<WeatherId, string> = {
   clear: 'Clear',
@@ -57,6 +59,9 @@ export interface MainMenuProps {
   onStartMission: (missionId: string) => void;
   onOpenGarage: () => void;
   onOpenSettings: () => void;
+  onOpenWorldMap?: () => void;
+  onOpenTutorial?: () => void;
+  language?: AppLanguage;
 }
 
 type MenuTab = 'drive' | 'contracts' | 'controls';
@@ -86,7 +91,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onStartMission,
   onOpenGarage,
   onOpenSettings,
+  onOpenWorldMap,
+  onOpenTutorial,
+  language,
 }) => {
+  const [lang] = useAppLanguage(language);
   const [tab, setTab] = useState<MenuTab>('drive');
   const [keyBindings, setKeyBindings] = useState<KeyBindingMap>(loadKeyBindings);
 
@@ -198,27 +207,42 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 type="button"
                 className="dr-btn dr-btn-primary dr-menu-cta-btn"
                 data-testid="btn-continue"
-                onClick={onContinue}
+                onClick={() => {
+                  playUiSound('confirm');
+                  onContinue();
+                }}
               >
-                {isPausedInGame ? 'Resume Drive' : 'Continue Journey'}
+                {lang === 'hi'
+                  ? isPausedInGame
+                    ? t('menu.resume', lang)
+                    : t('menu.continue', lang)
+                  : isPausedInGame
+                    ? 'Resume Drive'
+                    : 'Continue Journey'}
               </button>
               <button
                 type="button"
                 className="dr-btn dr-btn-amber-outline"
                 data-testid="btn-open-garage"
-                onClick={onOpenGarage}
+                onClick={() => {
+                  playUiSound('click');
+                  onOpenGarage();
+                }}
               >
                 <IconGarage size={16} />
-                <span>Garage ({vehicles.length})</span>
+                <span>{t('menu.garage', lang)} ({vehicles.length})</span>
               </button>
               <button
                 type="button"
                 className="dr-btn"
                 data-testid="btn-open-settings"
-                onClick={onOpenSettings}
+                onClick={() => {
+                  playUiSound('click');
+                  onOpenSettings();
+                }}
               >
                 <IconSettings size={16} />
-                <span>Settings</span>
+                <span>{t('menu.settings', lang)}</span>
               </button>
             </div>
           </header>
@@ -227,9 +251,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           <div className="dr-menu-tabs" role="tablist" aria-label="Menu sections">
             {(
               [
-                { id: 'drive', label: `Expeditions & Routes (${LEVELS.length})` },
-                { id: 'contracts', label: 'Contracts' },
-                { id: 'controls', label: 'Controls' },
+                {
+                  id: 'drive',
+                  label:
+                    lang === 'hi'
+                      ? `${t('menu.drive', lang)} (${LEVELS.length})`
+                      : `Expeditions & Routes (${LEVELS.length})`,
+                },
+                { id: 'contracts', label: t('menu.contracts', lang) },
+                { id: 'controls', label: lang === 'hi' ? 'नियंत्रण' : 'Controls' },
               ] as const
             ).map((item) => (
               <button
@@ -239,7 +269,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 aria-selected={tab === item.id}
                 data-testid={`menu-tab-${item.id}`}
                 className={`dr-menu-tab ${tab === item.id ? 'active' : ''}`}
-                onClick={() => setTab(item.id)}
+                onClick={() => {
+                  playUiSound('click');
+                  setTab(item.id);
+                }}
               >
                 {item.label}
               </button>
@@ -524,6 +557,36 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           </div>
 
           <footer className="dr-menu-footer">
+            {(onOpenWorldMap || onOpenTutorial) && (
+              <div className="dr-menu-footer-actions">
+                {onOpenWorldMap && (
+                  <button
+                    type="button"
+                    className="dr-btn dr-btn-sm"
+                    data-testid="btn-open-world-map"
+                    onClick={() => {
+                      playUiSound('click');
+                      onOpenWorldMap();
+                    }}
+                  >
+                    {t('menu.worldMap', lang)}
+                  </button>
+                )}
+                {onOpenTutorial && (
+                  <button
+                    type="button"
+                    className="dr-btn dr-btn-sm"
+                    data-testid="btn-open-tutorial"
+                    onClick={() => {
+                      playUiSound('click');
+                      onOpenTutorial();
+                    }}
+                  >
+                    {lang === 'hi' ? t('menu.tutorial', lang) : 'Guide'}
+                  </button>
+                )}
+              </div>
+            )}
             <span className="dr-menu-footer-kbd">
               <span className="dr-kbd">Esc</span> {isPausedInGame ? 'Resume' : 'Drive'}
             </span>

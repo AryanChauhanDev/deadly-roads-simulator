@@ -3,9 +3,15 @@ import type { TouchInputState } from '../engine/InputManager.ts';
 import type { CameraMode, TurnSignalState, VehicleSpec } from '../schemas/index.ts';
 import { APP_VERSION } from '../version.ts';
 import {
+  createTouchLayoutPreset,
   formatSpeedValue,
   loadHudPreferences,
+  loadTouchLayoutConfig,
+  TOUCH_LAYOUT_CUSTOM_CHANGED_EVENT,
+  TOUCH_LAYOUT_CUSTOM_STORAGE_KEY,
   type HudPreferences,
+  type TouchControlGroupId,
+  type TouchLayoutCustomConfig,
 } from './hudPreferences.ts';
 import {
   IconCamera,
@@ -188,6 +194,15 @@ export interface MobileTouchControlsProps {
   onRecenterTilt?: () => void;
 }
 
+function hasSavedCustomTouchLayout(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return Boolean(window.localStorage.getItem(TOUCH_LAYOUT_CUSTOM_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function detectTouchDevice(): boolean {
   if (typeof window === 'undefined') return false;
   return (
@@ -253,6 +268,9 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   const [isTouchDevice, setIsTouchDevice] = useState(detectTouchDevice);
   const [active, setActive] = useState<HeldState>(ZERO_HELD);
   const [layout, setLayout] = useState<TouchLayout>(loadTouchLayout);
+  const [customLayout, setCustomLayout] = useState<TouchLayoutCustomConfig | null>(() =>
+    hasSavedCustomTouchLayout() ? loadTouchLayoutConfig() : null,
+  );
   const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
   const [analogSteer, setAnalogSteer] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -337,6 +355,8 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   useEffect(() => {
     setIsTouchDevice(detectTouchDevice());
     const onLayout = () => setLayout(loadTouchLayout());
+    const onCustomLayout = () =>
+      setCustomLayout(hasSavedCustomTouchLayout() ? loadTouchLayoutConfig() : null);
     const onHudPrefs = () => setHudPrefs(loadHudPreferences());
     const onResize = () => setPortrait(window.innerHeight > window.innerWidth);
     const onBlur = () => clearAllTouchState();
@@ -344,6 +364,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
       if (document.visibilityState !== 'visible') clearAllTouchState();
     };
     window.addEventListener('dr-touch-layout', onLayout);
+    window.addEventListener(TOUCH_LAYOUT_CUSTOM_CHANGED_EVENT, onCustomLayout);
     window.addEventListener('dr-hud-prefs-changed', onHudPrefs);
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
@@ -351,6 +372,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('dr-touch-layout', onLayout);
+      window.removeEventListener(TOUCH_LAYOUT_CUSTOM_CHANGED_EVENT, onCustomLayout);
       window.removeEventListener('dr-hud-prefs-changed', onHudPrefs);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
@@ -586,6 +608,35 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   const speedUnitLabel = hudPrefs.speedUnit === 'mph' ? 'MPH' : 'KM/H';
   const rpmPct = Math.max(0, Math.min(100, (rpm / Math.max(100, redlineRpm)) * 100));
 
+  const effectiveLeftHanded = customLayout
+    ? customLayout.preset === 'left_handed'
+    : layout.leftHanded;
+
+  const orientationKey = portrait ? 'portrait' : 'landscape';
+  const activeCustomOrient = customLayout ? customLayout[orientationKey] : null;
+  const baselineCustomOrient = activeCustomOrient
+    ? createTouchLayoutPreset(effectiveLeftHanded ? 'left_handed' : 'standard')[orientationKey]
+    : null;
+
+  const customGroupStyle = (groupId: TouchControlGroupId): React.CSSProperties | undefined => {
+    if (!activeCustomOrient || !baselineCustomOrient) return undefined;
+    const p = activeCustomOrient[groupId];
+    const base = baselineCustomOrient[groupId];
+    if (!p || !base) return undefined;
+    const dxPct = Math.round((p.xPct - base.xPct) * 100) / 100;
+    const dyPct = Math.round((p.yPct - base.yPct) * 100) / 100;
+    const scaleChanged = Math.abs(p.scale - 1) > 0.005;
+    const offsetChanged = Math.abs(dxPct) > 0.1 || Math.abs(dyPct) > 0.1;
+    const style: React.CSSProperties = { opacity: p.opacity };
+    if (offsetChanged || scaleChanged) {
+      const parts: string[] = [];
+      if (offsetChanged) parts.push(`translate(${dxPct}vw, ${dyPct}vh)`);
+      if (scaleChanged) parts.push(`scale(${p.scale})`);
+      style.transform = parts.join(' ');
+    }
+    return style;
+  };
+
   const touchStyle = {
     '--dr-touch-scale': String(hudPrefs.touchScale),
     '--dr-touch-opacity': String(hudPrefs.touchOpacity),
@@ -668,9 +719,10 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     </div>
   );
 
+  const wheelCustomStyle = customGroupStyle('wheel');
   const steeringCluster = (
     <div className="dr-touch-cluster-left" data-testid="touch-steering-cluster">
-      <div className="dr-touch-side-actions">
+      <div className="dr-touch-side-actions" style={customGroupStyle('vehDrawer')}>
         <button
           type="button"
           className={`dr-touch-mini-btn ${drawerOpen ? 'on' : ''}`}
@@ -693,13 +745,13 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
           <span>HORN</span>
         </button>
       </div>
-      {steerZone}
+      {wheelCustomStyle ? <div style={wheelCustomStyle}>{steerZone}</div> : steerZone}
     </div>
   );
 
   const pedalCluster = (
     <div className="dr-touch-cluster-right" data-testid="touch-pedal-cluster">
-      <div className="dr-touch-gear-col" aria-label="Gear and Parking Controls">
+      <div className="dr-touch-gear-col" aria-label="Gear and Parking Controls" style={customGroupStyle('gears')}>
         <button
           type="button"
           className={`dr-touch-mini-btn ${handbrakeActive ? 'danger-on' : ''}`}
@@ -733,7 +785,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
         </button>
       </div>
 
-      <div className="dr-touch-pedals">
+      <div className="dr-touch-pedals" style={customGroupStyle('pedals')}>
         <button
           type="button"
           className={`dr-touch-pad dr-touch-pedal-brake ${active.brake ? 'active' : ''}`}
@@ -767,7 +819,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
 
   return (
     <div
-      className={`dr-touch-layer ${portrait ? 'is-portrait' : 'is-landscape'}${layout.leftHanded ? ' is-left-handed' : ''}`}
+      className={`dr-touch-layer ${portrait ? 'is-portrait' : 'is-landscape'}${effectiveLeftHanded ? ' is-left-handed' : ''}`}
       style={touchStyle}
       data-testid="mobile-touch-controls"
       aria-label="Touch Driving Controls"
@@ -935,12 +987,13 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
 
       {/* Bottom Driving Deck: Left Steer | Center Compact Readout | Right Gear+Pedals */}
       <div className="dr-touch-bar" data-testid="touch-steering-controller">
-        {layout.leftHanded ? pedalCluster : steeringCluster}
+        {effectiveLeftHanded ? pedalCluster : steeringCluster}
 
         <div
           className="dr-touch-center-cluster"
           data-testid="touch-instrument-cluster"
           aria-label="Compact Speed and Gear Readout"
+          style={customGroupStyle('cluster')}
         >
           <div className="dr-touch-center-top">
             <div className="dr-touch-speed">
@@ -971,7 +1024,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
           </div>
         </div>
 
-        {layout.leftHanded ? steeringCluster : pedalCluster}
+        {effectiveLeftHanded ? steeringCluster : pedalCluster}
       </div>
     </div>
   );

@@ -19,6 +19,8 @@ import {
 } from '../engine/InputActionRegistry.ts';
 import { APP_VERSION } from '../version.ts';
 import { Minimap } from './Minimap.tsx';
+import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
+import { playUiSound } from '../audio/UiAudioSystem.ts';
 import {
   formatDistanceByUnit,
   formatSpeedValue,
@@ -81,10 +83,12 @@ export interface GameplayHudProps {
   onDismissMissionToMenu?: () => void;
   onRestartMission?: () => void;
   minimap?: MinimapData | null;
+  onOpenWorldMap?: () => void;
   onOpenPhotoMode?: () => void;
   graphicsPreset?: GraphicsPreset;
   onCycleGraphicsPreset?: () => void;
   gamepadConnected?: boolean;
+  language?: AppLanguage;
 }
 
 const CAMERA_LABELS: Record<CameraMode, string> = {
@@ -170,11 +174,14 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   onDismissMissionToMenu,
   onRestartMission,
   minimap,
+  onOpenWorldMap,
   onOpenPhotoMode,
   graphicsPreset,
   onCycleGraphicsPreset,
   gamepadConnected = false,
+  language,
 }) => {
+  const [lang] = useAppLanguage(language);
   const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
   const [keyBindings, setKeyBindings] = useState<KeyBindingMap>(loadKeyBindings);
 
@@ -283,7 +290,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
           <div className="dr-hud-divider" />
 
           <div className="dr-hud-metric dr-hud-metric-stop">
-            <span className="dr-hud-metric-label">Next Stop</span>
+            <span className="dr-hud-metric-label">{t('hud.nextStop', lang)}</span>
             <span className="dr-hud-metric-value dr-hud-stop-value" data-testid="hud-next-stop">
               <span className="dr-next-stop-name">{nextStopName ?? 'Corridor'}</span>
               <span className="dr-next-stop-dist dr-mono">
@@ -296,13 +303,15 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             <>
               <div className="dr-hud-divider dr-hud-secondary" />
               <div className="dr-hud-metric dr-hud-secondary">
-                <span className="dr-hud-metric-label">Elevation</span>
+                <span className="dr-hud-metric-label">
+                  {lang === 'hi' ? t('hud.altitude', lang) : 'Elevation'}
+                </span>
                 <span className="dr-hud-metric-value dr-mono" data-testid="hud-altitude">
                   {Math.round(resolvedAltitudeM).toLocaleString()} m
                 </span>
               </div>
               <div className="dr-hud-metric dr-hud-secondary">
-                <span className="dr-hud-metric-label">Grade</span>
+                <span className="dr-hud-metric-label">{t('hud.grade', lang)}</span>
                 <span className="dr-hud-metric-value dr-mono" data-testid="hud-gradient">
                   {gradientPct >= 0 ? `+${gradientPct.toFixed(1)}` : gradientPct.toFixed(1)}%
                 </span>
@@ -326,7 +335,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             aria-label="Cliff Edge Distance"
           >
             <div className="dr-cliff-header">
-              <span className="dr-cliff-label">Cliff Edge</span>
+              <span className="dr-cliff-label">{t('hud.cliffDist', lang)}</span>
               <span className="dr-cliff-value dr-mono">
                 {cliffFall ? 'OVER EDGE' : `${cliffDist.toFixed(2)} m`}
               </span>
@@ -374,21 +383,41 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             type="button"
             className="dr-hud-icon-btn"
             data-testid="hud-garage-btn"
-            onClick={onOpenGarage}
+            onClick={() => {
+              playUiSound('click');
+              onOpenGarage();
+            }}
             title="Fleet Garage"
           >
             <IconGarage size={14} />
-            <span>Garage</span>
+            <span>{t('menu.garage', lang)}</span>
           </button>
+          {onOpenWorldMap && (
+            <button
+              type="button"
+              className="dr-hud-icon-btn"
+              data-testid="hud-map-btn"
+              onClick={() => {
+                playUiSound('click');
+                onOpenWorldMap();
+              }}
+              title="World Map (M)"
+            >
+              <span>{t('hud.openMap', lang)}</span>
+            </button>
+          )}
           <button
             type="button"
             className="dr-hud-icon-btn"
             data-testid="hud-settings-btn"
-            onClick={onOpenSettings}
+            onClick={() => {
+              playUiSound('click');
+              onOpenSettings();
+            }}
             title="Settings"
           >
             <IconSettings size={14} />
-            <span>Settings</span>
+            <span>{t('menu.settings', lang)}</span>
           </button>
           {onOpenPhotoMode && (
             <button
@@ -505,6 +534,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
               minimap={minimap}
               vehicleWorldPos={playerPose.worldPos}
               nextStopName={nextStopName}
+              onClick={onOpenWorldMap}
             />
           )}
           {gamepadConnected && !isMinimal && (
@@ -771,7 +801,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             {!isMinimal && (
               <div className="dr-cluster-gauges">
                 <div className="dr-mini-gauge">
-                  <span className="dr-mini-gauge-label">Fuel</span>
+                  <span className="dr-mini-gauge-label">{t('hud.fuel', lang)}</span>
                   <span
                     className={`dr-mini-gauge-val dr-mono${vehicle.fuelPct < 15 ? ' is-danger' : ''}`}
                   >
@@ -779,7 +809,9 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   </span>
                 </div>
                 <div className="dr-mini-gauge">
-                  <span className="dr-mini-gauge-label">Brake</span>
+                  <span className="dr-mini-gauge-label">
+                    {lang === 'hi' ? t('hud.brakeHeat', lang) : 'Brake'}
+                  </span>
                   <span
                     className={`dr-mini-gauge-val dr-mono${
                       vehicle.brakeHeatPct > 80 ? ' is-danger' : vehicle.brakeHeatPct > 55 ? ' is-warn' : ''
@@ -789,7 +821,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   </span>
                 </div>
                 <div className="dr-mini-gauge">
-                  <span className="dr-mini-gauge-label">Air PSI</span>
+                  <span className="dr-mini-gauge-label">{t('hud.airPressure', lang)}</span>
                   <span
                     className={`dr-mini-gauge-val dr-mono${vehicle.airPressurePsi < 65 ? ' is-danger' : ''}`}
                   >

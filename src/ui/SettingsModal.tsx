@@ -19,6 +19,8 @@ import {
   type SpeedUnit,
 } from './hudPreferences.ts';
 import { useModalFocusTrap } from './useModalFocusTrap.ts';
+import { SUPPORTED_LANGUAGES, saveLanguage, useAppLanguage, type AppLanguage } from './i18n.ts';
+import { playUiSound } from '../audio/UiAudioSystem.ts';
 import { GRAPHICS_PRESETS } from '../schemas/index.ts';
 import type {
   AccessibilitySettings,
@@ -61,6 +63,10 @@ export interface SettingsModalProps {
   onToggleColorblindSafe?: (enabled: boolean) => void;
   reducedMotion?: boolean;
   onToggleReducedMotion?: (enabled: boolean) => void;
+  onOpenTouchEditor?: () => void;
+  onOpenTutorial?: () => void;
+  language?: AppLanguage;
+  onLanguageChange?: (lang: AppLanguage) => void;
 }
 
 type SettingsCategory = 'graphics' | 'controls' | 'world' | 'accessibility';
@@ -117,7 +123,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleColorblindSafe,
   reducedMotion = false,
   onToggleReducedMotion,
+  onOpenTouchEditor,
+  onOpenTutorial,
+  language,
+  onLanguageChange,
 }) => {
+  const [lang, setLang] = useAppLanguage(language);
   const [category, setCategory] = useState<SettingsCategory>('graphics');
   const [confirmReset, setConfirmReset] = useState(false);
   const [touchLayout, setTouchLayout] = useState(loadTouchLayout);
@@ -266,7 +277,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             className="dr-btn dr-btn-sm"
             data-testid="settings-close-btn"
-            onClick={onClose}
+            onClick={() => {
+              playUiSound('back');
+              onClose();
+            }}
           >
             Close
           </button>
@@ -289,7 +303,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 aria-selected={category === item.id}
                 data-testid={`settings-tab-${item.id}`}
                 className={`dr-settings-nav-btn ${category === item.id ? 'active' : ''}`}
-                onClick={() => setCategory(item.id)}
+                onClick={() => {
+                  playUiSound('click');
+                  setCategory(item.id);
+                }}
               >
                 {item.label}
               </button>
@@ -569,6 +586,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {forceTouchControls ? 'FORCED ON' : 'AUTO'}
                     </button>
                   </div>
+
+                  {onOpenTouchEditor && (
+                    <div className="dr-toggle-row">
+                      <div>
+                        <div className="dr-setting-label">Touch Control Layout Editor</div>
+                        <div className="dr-setting-desc">
+                          Drag, resize, and adjust opacity of mobile wheel, pedals, and gears per orientation
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                        data-testid="settings-open-touch-editor"
+                        onClick={() => {
+                          playUiSound('click');
+                          onOpenTouchEditor();
+                        }}
+                      >
+                        Customize Touch Layout
+                      </button>
+                    </div>
+                  )}
 
                   <div className="dr-toggle-row">
                     <div>
@@ -883,6 +922,60 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {category === 'accessibility' && (
               <>
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Language &amp; Guide</div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Display Language · भाषा</div>
+                      <div className="dr-setting-desc">
+                        Switch core menus, HUD labels, map, and survival guide between English and Hindi
+                      </div>
+                    </div>
+                    <div className="dr-settings-btn-row" role="group" aria-label="Language selection">
+                      {SUPPORTED_LANGUAGES.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`dr-btn dr-btn-sm ${lang === opt.id ? 'dr-btn-primary' : ''}`}
+                          data-testid={`settings-lang-${opt.id}`}
+                          aria-pressed={lang === opt.id}
+                          onClick={() => {
+                            playUiSound('click');
+                            saveLanguage(opt.id);
+                            setLang(opt.id);
+                            onLanguageChange?.(opt.id);
+                          }}
+                        >
+                          {opt.nativeLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {onOpenTutorial && (
+                    <div className="dr-toggle-row">
+                      <div>
+                        <div className="dr-setting-label">Quick-Start Survival Guide</div>
+                        <div className="dr-setting-desc">
+                          Cliff passing bays, heavy drivetrain gearing, contracts, and live controls reference
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                        data-testid="settings-open-tutorial"
+                        onClick={() => {
+                          playUiSound('click');
+                          onOpenTutorial();
+                        }}
+                      >
+                        Open Guide
+                      </button>
+                    </div>
+                  )}
+                </section>
+
                 <section className="dr-card">
                   <div className="dr-menu-section-label">Visual &amp; Motion Accessibility</div>
 

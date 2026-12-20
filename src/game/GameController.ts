@@ -8,7 +8,7 @@ import { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
 import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
 import '@babylonjs/core/Physics/v2/physicsEngineComponent';
 import HavokPhysics from '@babylonjs/havok';
-import { LivingWorldEngine, type LivingWorldSnapshots } from '../ai/index.ts';
+import { AiGlbAdapter, LivingWorldEngine, type LivingWorldSnapshots } from '../ai/index.ts';
 import { ProceduralAudioEngine } from '../audio/index.ts';
 import {
   BabylonEngineManager,
@@ -52,6 +52,8 @@ import {
   type MissionSpec,
   type MobileFpsMode,
   type PerformanceTelemetry,
+  type RoadGraphSpec,
+  type RockfallRuntimeState,
   type SaveGameV1,
   type VehicleCustomization,
   type VehicleSpec,
@@ -75,6 +77,7 @@ import {
 } from '../fleet/GlbVehicleBundle.ts';
 import {
   AmbientBirds,
+  BridgesAndTunnelsSystem,
   ChunkStreamer,
   DustAndSpraySystem,
   TyreTrackSystem,
@@ -83,12 +86,15 @@ import {
   ProceduralPBRMaterials,
   RoadGraphSampler,
   SkyAndDayNightSystem,
+  SnowfallSystem,
   TerrainChunkBuilder,
+  WaterfallsAndMudSystem,
   WeatherAndDisasterSystem,
   buildLevelProps,
   consumeLevelChange,
   generateLevelRoadGraph,
   resolveSelectedLevel,
+  shouldEnableSnowfall,
   type LevelPropsResult,
 } from '../world/index.ts';
 
@@ -233,6 +239,10 @@ export class GameController {
   private tyreTracks: TyreTrackSystem | null = null;
   private dustSpray: DustAndSpraySystem | null = null;
   private ambientBirds: AmbientBirds | null = null;
+  private snowfallSystem: SnowfallSystem | null = null;
+  private bridgesAndTunnels: BridgesAndTunnelsSystem | null = null;
+  private waterfallsAndMud: WaterfallsAndMudSystem | null = null;
+  private aiGlbAdapter: AiGlbAdapter | null = null;
   private vehiclePhysics: HeavyVehiclePhysics | null = null;
   private vehicleAnim: VehicleAnimationController | null = null;
   private vehicleDeform: VehicleDeformationSystem | null = null;
@@ -266,6 +276,7 @@ export class GameController {
   private audioVolume = 0.72;
   private lastRiders?: ReturnType<MissionManager['getState']>['riders'];
   private orbitYaw = 0.55;
+  private menuCameraPhase = 0;
   private readonly camPosSmoothed = new Vector3();
   private readonly camLookSmoothed = new Vector3();
   private camSmoothedReady = false;
@@ -298,6 +309,7 @@ export class GameController {
   private actionFeedback: (ActionFeedbackNotice & { expiresAtMs: number }) | null = null;
   private actionFeedbackSeq = 0;
   private modalOpenOverride = false;
+  private modalRenderDirty = false;
   // Fleet spawn / garage showroom / photo mode state.
   private spawnToken = 0;
   private vehicleLoading = false;
@@ -464,11 +476,35 @@ export class GameController {
         quality: profile.particleMultiplier,
       });
       this.ambientBirds = new AmbientBirds(scene, { count: 14 });
+      // M11 environment realism systems: snowfall, bridges/tunnels, waterfalls & mud ruts.
+      this.snowfallSystem = new SnowfallSystem(scene, {
+        initialPreset: this.saveGame.selectedPreset,
+        enabled: shouldEnableSnowfall(this.activeLevel),
+      });
+      this.bridgesAndTunnels = new BridgesAndTunnelsSystem();
+      this.bridgesAndTunnels.buildForLevel(
+        scene,
+        this.roadGraph,
+        this.activeLevel.id,
+        this.originManager,
+        this.heightField,
+      );
+      this.waterfallsAndMud = new WaterfallsAndMudSystem();
+      this.waterfallsAndMud.buildForLevel(
+        scene,
+        this.roadGraph,
+        this.activeLevel.id,
+        this.originManager,
+        this.heightField,
+      );
       this.unsubs.push(
         this.originManager.onShift((shiftDelta) => {
           this.tyreTracks?.shiftBy(shiftDelta);
           this.dustSpray?.shiftBy(shiftDelta);
           this.ambientBirds?.shiftBy(shiftDelta);
+          this.snowfallSystem?.rebase(shiftDelta);
+          this.bridgesAndTunnels?.rebase(shiftDelta);
+          this.waterfallsAndMud?.rebase(shiftDelta);
         }),
       );
 
@@ -530,6 +566,12 @@ export class GameController {
           if (ev.impactSpeedMs > 1.2) this.audio.triggerImpact(Math.min(1, ev.impactSpeedMs / 11));
         },
       });
+      // M10/M12 Living World AI: terrain-aware cliff tumble + GLB fleet visuals.
+      this.livingWorld.trafficAI.setHeightField((x, z) =>
+        this.heightField.sampleGroundHeight(x, z),
+      );
+      this.aiGlbAdapter = new AiGlbAdapter({ scene });
+      this.livingWorld.trafficAI.attachGlbAdapter(this.aiGlbAdapter);
 
       this.response = new RescueDispatch(this.roadGraph, this.originManager, scene, this.saveGame.rescueCall);
       this.missionManager = new MissionManager(this.roadGraph, this.eventBus);
@@ -592,6 +634,15 @@ export class GameController {
         });
       }
       this.updateCamera(0.016, true);
+      if (this.snowfallSystem && shouldEnableSnowfall(this.activeLevel) && this.camera) {
+        this.snowfallSystem.update(
+          0.016,
+          { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z },
+          Math.max(0.55, this.activeLevel.precipitationIntensity),
+          { x: 0.9, y: 0, z: -0.45 },
+          this.saveGame.selectedPreset,
+        );
+      }
       scene.render();
 
       // Shader prewarm: compile materials/post during the boot screen so
@@ -605,6 +656,15 @@ export class GameController {
       } catch { /* prewarm is best-effort; rendering compiles lazily */ }
       if (this.disposed) return;
       this.updateCamera(0.016, true);
+      if (this.snowfallSystem && shouldEnableSnowfall(this.activeLevel) && this.camera) {
+        this.snowfallSystem.update(
+          0.016,
+          { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z },
+          Math.max(0.55, this.activeLevel.precipitationIntensity),
+          { x: 0.9, y: 0, z: -0.45 },
+          this.saveGame.selectedPreset,
+        );
+      }
       scene.render();
 
       this.fixedLoop.setMobileFpsMode(this.saveGame.mobileFpsMode);
@@ -855,6 +915,32 @@ export class GameController {
         presetProfile: this.presetManager.getProfile(),
         dtS: visualDt,
       });
+
+      this.waterfallsAndMud?.update(visualDt);
+      if (this.snowfallSystem && this.camera) {
+        const snowEnabled = shouldEnableSnowfall(this.activeLevel);
+        if (this.snowfallSystem.isEnabled() !== snowEnabled) {
+          this.snowfallSystem.setEnabled(snowEnabled);
+        }
+        if (snowEnabled) {
+          const snowIntensity =
+            weatherState.weather === 'storm'
+              ? 1.0
+              : weatherState.weather === 'rain'
+                ? 0.85
+                : weatherState.weather === 'fog'
+                  ? 0.65
+                  : Math.max(0.4, this.activeLevel.precipitationIntensity);
+          const windScale = weatherState.weather === 'storm' ? 2.4 : 1.0;
+          this.snowfallSystem.update(
+            visualDt,
+            { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z },
+            snowIntensity,
+            { x: 0.9 * windScale, y: 0, z: -0.45 * windScale },
+            this.saveGame.selectedPreset,
+          );
+        }
+      }
     }
 
     if (this.paused || this.inMenu) {
@@ -1091,6 +1177,23 @@ export class GameController {
     const nowMs = performance.now();
     this.msSinceRealRender += frameMs;
 
+    // When a blocking modal (Settings, World Map, Tutorial, Touch Editor) is
+    // open over a paused scene (excluding live Showroom turntable / Photo Mode),
+    // avoid re-rendering an identical frozen frame every rAF so UI interactions
+    // stay instant and GPU/battery stay idle; redraw only when visual settings
+    // (weather/time) change, and resume 60 Hz immediately when the modal closes.
+    if (
+      this.modalOpenOverride &&
+      this.paused &&
+      !this.showroomActive &&
+      !this.photoMode
+    ) {
+      if (!this.modalRenderDirty) {
+        return;
+      }
+      this.modalRenderDirty = false;
+    }
+
     // Frame generation only while actually driving at the 60 FPS lock:
     // never in menus, pause, photo mode or the garage showroom, and never
     // overriding a user's 30 FPS lock. Physics (120 Hz) and DOM HUD are
@@ -1250,15 +1353,67 @@ export class GameController {
       posRate = 14;
       lookRate = 14;
       shakeModeAmp = 0;
-    } else if (this.showroomActive || this.cameraMode === 'orbit') {
-      // Garage showroom turntable (slower) / orbit camera.
-      this.orbitYaw += safeDt * (this.showroomActive ? 0.16 : 0.24);
-      const r = this.showroomActive
-        ? Math.max(9, Math.min(20, specLengthM * 1.55))
-        : Math.max(10.5, Math.min(14, specLengthM * 1.45));
+    } else if (this.showroomActive) {
+      // Garage showroom turntable.
+      this.orbitYaw += safeDt * 0.16;
+      const r = Math.max(9, Math.min(20, specLengthM * 1.55));
       desiredPos.set(
         rootPos.x + Math.sin(this.orbitYaw) * r,
-        rootPos.y + (this.showroomActive ? 2.4 : 3.1),
+        rootPos.y + 2.4,
+        rootPos.z + Math.cos(this.orbitYaw) * r,
+      );
+      desiredLook.set(rootPos.x, rootPos.y + 1.2, rootPos.z);
+      targetFov = 0.86;
+      posRate = 8;
+      lookRate = 10;
+      shakeModeAmp = 0;
+    } else if (this.inMenu) {
+      // Dedicated 3/4 Hero Main Menu Camera (§25.5): front-right 3/4 angle
+      // framing the entire vehicle right-of-center clear of the left menu rail
+      // with full bumper margin inside 16:9 desktop viewports.
+      if (!snap) this.menuCameraPhase += safeDt * 0.28;
+      const sway = Math.sin(this.menuCameraPhase) * 0.14;
+      const frontDist = Math.max(7.8, Math.min(11.2, specLengthM * 1.03));
+      const sideDist = Math.max(5.8, Math.min(8.6, specLengthM * 0.77)) + sway;
+      const heroHeight = bundle.category === 'bus' ? 2.8 : 2.45;
+      desiredPos.copyFrom(rootPos)
+        .addInPlace(hForward.scaleToRef(frontDist, this.camTmpD))
+        .addInPlace(hRight.scaleToRef(sideDist, this.camTmpD));
+      desiredPos.y = rootPos.y + heroHeight;
+
+      const originOffset = this.originManager.getOriginOffset();
+      const heroGroundY =
+        this.heightField.sampleGroundHeight(
+          desiredPos.x + originOffset.x,
+          desiredPos.z + originOffset.z,
+        ) - originOffset.y;
+      desiredPos.y = Math.max(desiredPos.y, heroGroundY + 1.35);
+
+      const toVehX = rootPos.x - desiredPos.x;
+      const toVehZ = rootPos.z - desiredPos.z;
+      const toVehLen = Math.max(1e-4, Math.hypot(toVehX, toVehZ));
+      const screenLeftX = -toVehZ / toVehLen;
+      const screenLeftZ = toVehX / toVehLen;
+      const viewAspect =
+        this.canvas.clientHeight > 0 ? this.canvas.clientWidth / this.canvas.clientHeight : 1.6;
+      const rightFrameOffsetM = viewAspect >= 1.2 ? toVehLen * 0.18 : toVehLen * 0.04;
+
+      desiredLook.set(
+        rootPos.x + screenLeftX * rightFrameOffsetM,
+        rootPos.y + (bundle.category === 'bus' ? 1.55 : 1.35),
+        rootPos.z + screenLeftZ * rightFrameOffsetM,
+      );
+      targetFov = 0.78;
+      posRate = 7;
+      lookRate = 9;
+      shakeModeAmp = 0;
+    } else if (this.cameraMode === 'orbit') {
+      // Orbit driving camera.
+      this.orbitYaw += safeDt * 0.24;
+      const r = Math.max(10.5, Math.min(14, specLengthM * 1.45));
+      desiredPos.set(
+        rootPos.x + Math.sin(this.orbitYaw) * r,
+        rootPos.y + 3.1,
         rootPos.z + Math.cos(this.orbitYaw) * r,
       );
       desiredLook.set(rootPos.x, rootPos.y + 1.2, rootPos.z);
@@ -1757,6 +1912,15 @@ export class GameController {
         this.recoverySystem.resetStatus();
         this.camSmoothedReady = false;
         this.updateCamera(0.016, true);
+        if (this.snowfallSystem && shouldEnableSnowfall(this.activeLevel) && this.camera) {
+          this.snowfallSystem.update(
+            0.016,
+            { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z },
+            Math.max(0.55, this.activeLevel.precipitationIntensity),
+            { x: 0.9, y: 0, z: -0.45 },
+            this.saveGame.selectedPreset,
+          );
+        }
         this.emitUiState();
       },
       getRenderStats: () => {
@@ -1785,6 +1949,14 @@ export class GameController {
   }
 
   // ==================== Public UI Actions ====================
+
+  public getRoadGraph(): RoadGraphSpec | null {
+    return this.roadGraph ? this.roadGraph.getGraph() : null;
+  }
+
+  public getRockfalls(): readonly RockfallRuntimeState[] {
+    return this.weatherSystem ? this.weatherSystem.getRockfallStates() : [];
+  }
 
   public async unlockAudio(): Promise<void> {
     await this.audio.unlock();
@@ -1908,6 +2080,9 @@ export class GameController {
 
     this.inMenu = false;
     this.paused = false;
+    this.camSmoothedReady = false;
+    this.frameGen.resetHistory();
+    this.updateCamera(0.016, true);
     this.syncInputContext();
     this.emitUiState();
   }
@@ -1917,6 +2092,9 @@ export class GameController {
     this.applyLevelHeadlights();
     this.inMenu = false;
     this.paused = false;
+    this.camSmoothedReady = false;
+    this.frameGen.resetHistory();
+    this.updateCamera(0.016, true);
     this.syncInputContext();
     this.emitUiState();
   }
@@ -1924,6 +2102,9 @@ export class GameController {
   public openMenu(): void {
     this.inMenu = true;
     this.paused = true;
+    this.camSmoothedReady = false;
+    this.frameGen.resetHistory();
+    this.updateCamera(0.016, true);
     this.syncInputContext();
     this.emitUiState();
   }
@@ -2231,6 +2412,7 @@ export class GameController {
   public setWeather(weather: WeatherId): void {
     this.saveGame.weather = weather;
     this.weatherSystem?.setWeather(weather);
+    this.modalRenderDirty = true;
     void this.persistSaveNow();
     this.emitUiState();
   }
@@ -2238,6 +2420,7 @@ export class GameController {
   public setTimeOfDay(hours: number): void {
     this.saveGame.worldTimeHours = hours;
     this.weatherSystem?.setTimeOfDay(hours);
+    this.modalRenderDirty = true;
     this.emitUiState();
   }
 
@@ -2336,6 +2519,14 @@ export class GameController {
     this.tyreTracks?.dispose();
     this.dustSpray?.dispose();
     this.ambientBirds?.dispose();
+    this.snowfallSystem?.dispose();
+    this.snowfallSystem = null;
+    this.bridgesAndTunnels?.dispose();
+    this.bridgesAndTunnels = null;
+    this.waterfallsAndMud?.dispose();
+    this.waterfallsAndMud = null;
+    this.aiGlbAdapter?.dispose();
+    this.aiGlbAdapter = null;
     this.livingWorld?.dispose();
     this.levelProps?.dispose();
     this.levelProps = null;

@@ -21,6 +21,12 @@ import {
   type UIStateSnapshot,
 } from './game/GameController.ts';
 import {
+  playUiSound,
+  setUiAudioMuted,
+  setUiAudioVolume,
+  unlockUiAudio,
+} from './audio/index.ts';
+import {
   DevInspectorDrawer,
   GameplayHud,
   GarageModal,
@@ -29,6 +35,11 @@ import {
   PhotoMode,
   RecoveryModal,
   SettingsModal,
+  TouchLayoutEditorModal,
+  TutorialModal,
+  WorldMapModal,
+  useAppLanguage,
+  type WorldMapWaypoint,
 } from './ui/index.ts';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -46,6 +57,11 @@ export const App: React.FC = () => {
 
   const [garageOpen, setGarageOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [worldMapOpen, setWorldMapOpen] = useState(false);
+  const [touchEditorOpen, setTouchEditorOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [customWaypoint, setCustomWaypoint] = useState<WorldMapWaypoint | null>(null);
+  const [language, setLanguage] = useAppLanguage();
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
@@ -79,9 +95,24 @@ export const App: React.FC = () => {
   useEffect(() => {
     setIsTouchDevice(detectTouchDevice());
     const syncKeys = () => setKeyBindings(loadKeyBindings());
+    const onUserGesture = () => {
+      unlockUiAudio();
+    };
     window.addEventListener('dr-keybindings-changed', syncKeys);
-    return () => window.removeEventListener('dr-keybindings-changed', syncKeys);
+    window.addEventListener('pointerdown', onUserGesture, { once: true, passive: true });
+    window.addEventListener('keydown', onUserGesture, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('dr-keybindings-changed', syncKeys);
+      window.removeEventListener('pointerdown', onUserGesture);
+      window.removeEventListener('keydown', onUserGesture);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!uiState) return;
+    setUiAudioMuted(uiState.audioMuted);
+    setUiAudioVolume(Math.max(0, Math.min(1, uiState.audioVolume * 0.85)));
+  }, [uiState?.audioMuted, uiState?.audioVolume]);
 
   // Flush deferred service-worker update cleanly when entering menu/pause after saving.
   useEffect(() => {
@@ -136,8 +167,10 @@ export const App: React.FC = () => {
 
   // Enforce strict modal input isolation (§24.6 / §24.8): modals never leak inputs to vehicle.
   useEffect(() => {
-    controllerRef.current?.setModalInputLock(garageOpen || settingsOpen || recoveryOpen);
-  }, [garageOpen, settingsOpen, recoveryOpen]);
+    controllerRef.current?.setModalInputLock(
+      garageOpen || settingsOpen || worldMapOpen || touchEditorOpen || tutorialOpen || recoveryOpen,
+    );
+  }, [garageOpen, settingsOpen, worldMapOpen, touchEditorOpen, tutorialOpen, recoveryOpen]);
 
   const inMenuRef = useRef(true);
   inMenuRef.current = uiState?.inMenu ?? true;
@@ -167,6 +200,42 @@ export const App: React.FC = () => {
     if (!inMenuRef.current) controllerRef.current?.setPaused(false);
   }, []);
 
+  const openWorldMap = useCallback(() => {
+    if (!inMenuRef.current) controllerRef.current?.setPaused(true);
+    setWorldMapOpen(true);
+  }, []);
+
+  const closeWorldMap = useCallback(() => {
+    setWorldMapOpen(false);
+    if (!inMenuRef.current && !settingsOpen && !garageOpen) {
+      controllerRef.current?.setPaused(false);
+    }
+  }, [settingsOpen, garageOpen]);
+
+  const openTouchEditor = useCallback(() => {
+    if (!inMenuRef.current) controllerRef.current?.setPaused(true);
+    setTouchEditorOpen(true);
+  }, []);
+
+  const closeTouchEditor = useCallback(() => {
+    setTouchEditorOpen(false);
+    if (!inMenuRef.current && !settingsOpen && !garageOpen) {
+      controllerRef.current?.setPaused(false);
+    }
+  }, [settingsOpen, garageOpen]);
+
+  const openTutorial = useCallback(() => {
+    if (!inMenuRef.current) controllerRef.current?.setPaused(true);
+    setTutorialOpen(true);
+  }, []);
+
+  const closeTutorial = useCallback(() => {
+    setTutorialOpen(false);
+    if (!inMenuRef.current && !settingsOpen && !garageOpen) {
+      controllerRef.current?.setPaused(false);
+    }
+  }, [settingsOpen, garageOpen]);
+
   const driveVehicle = useCallback((vehicleId: string) => {
     const ctrl = controllerRef.current;
     ctrl?.selectVehicle(vehicleId);
@@ -192,17 +261,42 @@ export const App: React.FC = () => {
       const hasSystemMod = ev.ctrlKey || ev.metaKey || ev.altKey;
       const photoCodes = keyBindings.photo_mode ?? ['KeyP'];
       const hudCodes = keyBindings.toggle_hud ?? ['KeyH'];
+      const keyMBoundElsewhere = Object.values(keyBindings).some((codes) =>
+        codes.includes('KeyM'),
+      );
 
       if (ev.code === 'F9') {
         ev.preventDefault();
         setInspectorOpen((v) => !v);
       } else if (
         !hasSystemMod &&
+        ev.code === 'KeyM' &&
+        !keyMBoundElsewhere &&
+        !typing &&
+        uiState?.initialized &&
+        !garageOpen &&
+        !settingsOpen &&
+        !touchEditorOpen &&
+        !tutorialOpen
+      ) {
+        ev.preventDefault();
+        if (worldMapOpen) {
+          playUiSound('back');
+          closeWorldMap();
+        } else {
+          playUiSound('click');
+          openWorldMap();
+        }
+      } else if (
+        !hasSystemMod &&
         photoCodes.includes(ev.code) &&
         !typing &&
         uiState?.initialized &&
         !garageOpen &&
-        !settingsOpen
+        !settingsOpen &&
+        !worldMapOpen &&
+        !touchEditorOpen &&
+        !tutorialOpen
       ) {
         ev.preventDefault();
         controllerRef.current?.setPhotoMode(!uiState.photoMode);
@@ -212,7 +306,10 @@ export const App: React.FC = () => {
         hudCodes.includes(ev.code) &&
         !typing &&
         !garageOpen &&
-        !settingsOpen
+        !settingsOpen &&
+        !worldMapOpen &&
+        !touchEditorOpen &&
+        !tutorialOpen
       ) {
         ev.preventDefault();
         setHudHidden((v) => !v);
@@ -228,6 +325,12 @@ export const App: React.FC = () => {
       } else if (ev.code === 'Escape') {
         if (uiState?.photoMode) {
           controllerRef.current?.setPhotoMode(false);
+        } else if (touchEditorOpen) {
+          closeTouchEditor();
+        } else if (tutorialOpen) {
+          closeTutorial();
+        } else if (worldMapOpen) {
+          closeWorldMap();
         } else if (garageOpen) {
           closeGarage();
         } else if (settingsOpen) {
@@ -243,7 +346,22 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [garageOpen, settingsOpen, recoveryOpen, uiState, keyBindings, closeGarage, closeSettings]);
+  }, [
+    garageOpen,
+    settingsOpen,
+    worldMapOpen,
+    touchEditorOpen,
+    tutorialOpen,
+    recoveryOpen,
+    uiState,
+    keyBindings,
+    closeGarage,
+    closeSettings,
+    openWorldMap,
+    closeWorldMap,
+    closeTouchEditor,
+    closeTutorial,
+  ]);
 
   // Gamepad menu/modal navigation & unpause handler (§24.7): prevents Start button pause trap.
   useEffect(() => {
@@ -252,6 +370,12 @@ export const App: React.FC = () => {
       if (action === 'resume' || action === 'back') {
         if (uiState?.photoMode) {
           controllerRef.current?.setPhotoMode(false);
+        } else if (touchEditorOpen) {
+          closeTouchEditor();
+        } else if (tutorialOpen) {
+          closeTutorial();
+        } else if (worldMapOpen) {
+          closeWorldMap();
         } else if (garageOpen) {
           closeGarage();
         } else if (settingsOpen) {
@@ -288,7 +412,20 @@ export const App: React.FC = () => {
     };
     window.addEventListener('dr-gamepad-menu-action', onGamepadMenu);
     return () => window.removeEventListener('dr-gamepad-menu-action', onGamepadMenu);
-  }, [garageOpen, settingsOpen, recoveryOpen, uiState, closeGarage, closeSettings]);
+  }, [
+    garageOpen,
+    settingsOpen,
+    worldMapOpen,
+    touchEditorOpen,
+    tutorialOpen,
+    recoveryOpen,
+    uiState,
+    closeGarage,
+    closeSettings,
+    closeWorldMap,
+    closeTouchEditor,
+    closeTutorial,
+  ]);
 
   // Stable callbacks prevent GameplayHud / MobileTouchControls prop churn on 8 Hz telemetry updates.
   const handleTouchInput = useCallback((t: TouchInputState) => {
@@ -388,10 +525,12 @@ export const App: React.FC = () => {
                 onToggleDevInspector={handleToggleDevInspector}
                 onOpenGarage={openGarage}
                 minimap={uiState.minimap}
+                onOpenWorldMap={openWorldMap}
                 onOpenPhotoMode={handleOpenPhotoMode}
                 graphicsPreset={uiState.saveGame.selectedPreset}
                 onCycleGraphicsPreset={handleCycleGraphicsPreset}
                 gamepadConnected={uiState.gamepadConnected}
+                language={language}
                 onOpenSettings={openSettings}
                 onOpenMenu={handleOpenMenu}
                 onOpenRecovery={RECOVERY_DIALOG_ENABLED ? handleOpenRecovery : undefined}
@@ -456,19 +595,28 @@ export const App: React.FC = () => {
             </>
           )}
 
-          {uiState.inMenu && !garageOpen && !settingsOpen && !uiState.photoMode && (
-            <MainMenu
-              saveGame={uiState.saveGame}
-              vehicles={VEHICLES_CATALOG}
-              missions={MISSIONS_CATALOG}
-              activeLevelId={uiState.activeLevel.id}
-              isPausedInGame={uiState.debugSnapshot.missionState.elapsedS > 1}
-              onContinue={() => ctrl?.continueJourney()}
-              onStartMission={(id) => ctrl?.startMission(id)}
-              onOpenGarage={openGarage}
-              onOpenSettings={openSettings}
-            />
-          )}
+          {uiState.inMenu &&
+            !garageOpen &&
+            !settingsOpen &&
+            !worldMapOpen &&
+            !touchEditorOpen &&
+            !tutorialOpen &&
+            !uiState.photoMode && (
+              <MainMenu
+                saveGame={uiState.saveGame}
+                vehicles={VEHICLES_CATALOG}
+                missions={MISSIONS_CATALOG}
+                activeLevelId={uiState.activeLevel.id}
+                isPausedInGame={uiState.debugSnapshot.missionState.elapsedS > 1}
+                onContinue={() => ctrl?.continueJourney()}
+                onStartMission={(id) => ctrl?.startMission(id)}
+                onOpenGarage={openGarage}
+                onOpenSettings={openSettings}
+                onOpenWorldMap={openWorldMap}
+                onOpenTutorial={openTutorial}
+                language={language}
+              />
+            )}
 
           <GarageModal
             isOpen={garageOpen}
@@ -536,7 +684,47 @@ export const App: React.FC = () => {
               setReducedMotion(en);
               window.localStorage.setItem('dr-reduced-motion', en ? '1' : '0');
             }}
+            onOpenTouchEditor={openTouchEditor}
+            onOpenTutorial={openTutorial}
+            language={language}
+            onLanguageChange={(nextLang) => setLanguage(nextLang)}
             onClose={closeSettings}
+          />
+
+          <WorldMapModal
+            isOpen={worldMapOpen}
+            minimap={uiState.minimap}
+            roadGraph={ctrl?.getRoadGraph() ?? null}
+            activeLevel={uiState.activeLevel}
+            vehicleWorldPos={uiState.debugSnapshot.playerPose.worldPos}
+            nextStopName={uiState.nextStopName}
+            rockfalls={ctrl?.getRockfalls() ?? uiState.debugSnapshot.rockfalls}
+            customWaypoint={customWaypoint}
+            onSetWaypoint={setCustomWaypoint}
+            speedUnit={loadHudPreferences().speedUnit}
+            language={language}
+            onClose={closeWorldMap}
+          />
+
+          <TouchLayoutEditorModal
+            isOpen={touchEditorOpen}
+            initialOrientation={
+              typeof window !== 'undefined' && window.innerHeight > window.innerWidth
+                ? 'portrait'
+                : 'landscape'
+            }
+            language={language}
+            onApply={() => {
+              setTouchEditorOpen(false);
+            }}
+            onClose={closeTouchEditor}
+          />
+
+          <TutorialModal
+            isOpen={tutorialOpen}
+            language={language}
+            onLanguageChange={(nextLang) => setLanguage(nextLang)}
+            onClose={closeTutorial}
           />
 
           {RECOVERY_DIALOG_ENABLED && (
