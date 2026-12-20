@@ -1,23 +1,24 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="DEADLY ROADS logo" width="160" />
+<img src="assets/banner.png" alt="DEADLY ROADS banner" width="100%" />
 
-# DEADLY ROADS
+### Himalayan off-road truck & bus simulator — in your browser
 
-**Himalayan off-road truck & bus simulator — in your browser.**
+<p>
+<a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
+<a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
+<img src="https://img.shields.io/badge/live%20build-v0.9.6-D5B278?style=for-the-badge" alt="Live build v0.9.6" />
+<img src="https://img.shields.io/badge/tests-1%2C149%20passing-brightgreen?style=for-the-badge" alt="1,149 tests passing" />
+<img src="https://img.shields.io/badge/E2E-4%2F4%20passing-brightgreen?style=for-the-badge" alt="4/4 E2E passing" />
+<img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+</p>
 
-[▶ Play live](https://aryanchauhandev.github.io/deadly-roads-simulator/) · [Releases](https://github.com/AryanChauhanDev/deadly-roads-simulator/releases) · [Roadmap](docs/ROADMAP.md) · [Known issues](docs/KNOWN_ISSUES.md)
-
-[![Play live](https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge)](https://aryanchauhandev.github.io/deadly-roads-simulator/)
-[![Release](https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange)](https://github.com/AryanChauhanDev/deadly-roads-simulator/releases)
-![Babylon.js 9](https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+<img src="https://skillicons.dev/icons?i=ts,react,vite,git,githubactions&theme=dark" alt="TypeScript, React, Vite, Git and GitHub Actions" />
 
 </div>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-menu-hero-1280.png" alt="DEADLY ROADS hero — Garuda K-650 Expedition 6x4 in the Himalayas" width="100%" />
-</p>
+<img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-menu-hero-1280.png" alt="DEADLY ROADS v0.9.6 3/4 Hero Main Menu — Garuda K-650 Expedition 6x4" width="100%" />
 
 ## Current status (v0.9.6)
 
@@ -35,6 +36,18 @@ DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narro
 - **Performance systems** — 60 FPS frame-rate lock, browser frame generation (camera reprojection), adaptive quality governor, draw-call budgets, 60 Hz visual-tick offload, dirty-only modal redraw gating, safe service-worker checkpoint updates, and session persistence.
 - **Damage model** — exterior visual damage only; engine and internal damage are disabled, so impacts never reduce speed or immobilize the vehicle.
 - **1,149 automated tests** across 31 suites + **4/4 Playwright E2E** (`expedition-boot` 2/2 + `deadly-roads` 2/2) + `150/150` GLB fleet validation covering levels, world realism, fleet, steering, traffic cliff-tumble, dashboard telemetry, input remapping, mobile multi-touch ergonomics, World Map/Touch Editor/Hindi i18n, and graphics presets.
+
+### Screenshots (`v0.9.6` Genuine Gameplay)
+
+| **Interactive Expedition World Map** | **Zoji Rock-Cut Half-Tunnel (Himalayan Pass)** |
+|---|---|
+| ![Interactive World Map](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-world-map-1280.png) | ![Zoji Rock-Cut Half-Tunnel](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-bridge-tunnel-1280.png) |
+| **Monsoon Valley Rain & Waterfall** | **Snow Summit (Active Snowfall & Fog)** |
+| ![Monsoon Valley Waterfall](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png) | ![Snow Summit](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-level-snow-summit.png) |
+| **Desert Canyon** | **Driver-seat cab view (Truck)** |
+| ![Desert Canyon](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png) | ![Driver-seat cab view](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-cab-truck-1280.png) |
+| **Mobile driving (`v0.9.6` touch wheel & pedals)** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
+| ![Mobile driving](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-mobile-drive-landscape.png) | ![Fleet Garage & 3D Showroom](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
 
 ### Play and run
 
@@ -272,24 +285,3 @@ Milestone 1 establishes the browser-native simulation core and portable JSON sch
 - **Phases 3–4:** Trailer articulation & jackknifing, tire blowouts, deep mud/snow deformation, company management, and **20,000+ km** across Indian Himalayas (Zoji La, Sach Pass, Kinnaur, Spiti, Ladakh, Sikkim, Arunachal) and global mountain corridors (Karakoram, Yungas, Alps, Rockies, Alaska, Andes).
 - **Phase 5:** Server-authoritative WebSocket convoy multiplayer, cooperative rescue, and cloud saves.
 - **Phases 6–7:** Native Unreal Engine 5 (C++ / Chaos Vehicles / Nanite / Lumen) ports for Windows, macOS (Apple Silicon Metal), PlayStation 5, Xbox Series X|S, iOS, and Android once native hardware builds are compiled and certified.
-
-
-## Contributing
-
-Issues and focused pull requests are welcome. Gameplay and graphics changes
-should include before/after screenshots and measured frame times; performance
-claims must come from real hardware, never headless rendering. Only original
-or properly licensed assets may be added — no proprietary game assets.
-
-## Acknowledgements
-
-Built with [Babylon.js](https://www.babylonjs.com/), Havok physics, React,
-TypeScript, and Vite. CC0 textures from Poly Haven are credited in
-`docs/OPEN_SOURCE_REFERENCES.md`, which also records every open-source
-reference studied for this project.
-
-## License
-
-No open-source license is granted for this repository yet; all rights are
-reserved by the author. Third-party libraries and CC0 assets remain under
-their own licenses.
