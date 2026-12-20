@@ -47,11 +47,11 @@ DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narro
 | **Interactive Expedition World Map** | **Zoji Rock-Cut Half-Tunnel (Himalayan Pass)** |
 | ![Interactive World Map](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-world-map-1280.png) | ![Zoji Rock-Cut Half-Tunnel](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-bridge-tunnel-1280.png) |
 | **Monsoon Valley Rain & Waterfall** | **Snow Summit (Active Snowfall & Fog)** |
-| ![Monsoon Valley Waterfall](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png) | ![Snow Summit](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-level-snow-summit.png) |
+| ![Monsoon Valley Waterfall](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png) | ![Snow Summit](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-level-snow-summit.png) |
 | **Desert Canyon** | **Sach Pass Glacial Cornice (`v0.9.7`)** |
 | ![Desert Canyon](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png) | ![Sach Pass Glacial Cornice](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v097-sach-pass-1280.png) |
 | **Mobile driving (`v0.9.7` touch wheel & pedals)** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
-| ![Mobile driving](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v097-mobile-land-844x390.png) | ![Fleet Garage & 3D Showroom](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
+| ![Mobile driving](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v097-mobile-land-844x390.png) | ![Fleet Garage & 3D Showroom](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
 
 ### Play and run
 
