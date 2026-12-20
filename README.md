@@ -20,6 +20,10 @@
 
 <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-menu-hero-1280.png" alt="DEADLY ROADS v0.9.6 3/4 Hero Main Menu — Garuda K-650 Expedition 6x4" width="100%" />
 
+<p align="center">
+  <img src="assets/architecture.png" alt="DEADLY ROADS architecture: React UI, 120 Hz game core, Babylon.js rendering, Havok WASM physics and IndexedDB saves" width="100%" />
+</p>
+
 ## Current status (v0.9.6)
 
 DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narrow Himalayan cliff roads with **zero guardrails**. The current playable build (`v0.9.6`) is live on GitHub Pages and developed on the `muse/graphics-ui-overhaul` branch; the detailed engineering documentation below describes the foundation systems.
@@ -39,15 +43,27 @@ DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narro
 
 ### Screenshots (`v0.9.6` Genuine Gameplay)
 
+| | |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-world-map-1280.png" alt="Interactive World Map" width="100%" /> | <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-bridge-tunnel-1280.png" alt="Zoji Rock-Cut Half-Tunnel" width="100%" /> |
+| <sub><b>Interactive World Map</b></sub> | <sub><b>Zoji Rock-Cut Half-Tunnel</b></sub> |
+| <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png" alt="Monsoon Valley Waterfall" width="100%" /> | <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-level-snow-summit.png" alt="Snow Summit" width="100%" /> |
+| <sub><b>Monsoon Valley Waterfall</b></sub> | <sub><b>Snow Summit</b></sub> |
+| <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png" alt="Desert Canyon" width="100%" /> | <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-cab-truck-1280.png" alt="Driver-seat cab view" width="100%" /> |
+| <sub><b>Desert Canyon</b></sub> | <sub><b>Driver-seat cab view</b></sub> |
+| <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-mobile-drive-landscape.png" alt="Mobile driving" width="100%" /> | <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png" alt="Fleet Garage & 3D Showroom" width="100%" /> |
+| <sub><b>Mobile driving</b></sub> | <sub><b>Fleet Garage & 3D Showroom</b></sub> |
+
+
 | **Interactive Expedition World Map** | **Zoji Rock-Cut Half-Tunnel (Himalayan Pass)** |
 |---|---|
-| ![Interactive World Map](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-world-map-1280.png) | ![Zoji Rock-Cut Half-Tunnel](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-bridge-tunnel-1280.png) |
+|  |  |
 | **Monsoon Valley Rain & Waterfall** | **Snow Summit (Active Snowfall & Fog)** |
-| ![Monsoon Valley Waterfall](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png) | ![Snow Summit](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-level-snow-summit.png) |
+|  |  |
 | **Desert Canyon** | **Driver-seat cab view (Truck)** |
-| ![Desert Canyon](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png) | ![Driver-seat cab view](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-cab-truck-1280.png) |
+|  |  |
 | **Mobile driving (`v0.9.6` touch wheel & pedals)** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
-| ![Mobile driving](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v22-mobile-drive-landscape.png) | ![Fleet Garage & 3D Showroom](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-overhaul/docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
+|  |  |
 
 ### Play and run
 
