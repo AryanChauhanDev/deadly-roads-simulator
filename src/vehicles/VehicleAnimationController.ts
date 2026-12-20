@@ -13,8 +13,15 @@ import type {
   VehicleTelemetry,
   WeatherId,
 } from '../schemas/index.ts';
-import { dialNeedleAngle } from './dashboardInstruments.ts';
-import { mutedPaintColor } from './VehicleBuilderShared.ts';
+import {
+  computeBoostBar,
+  computeCoolantTempC,
+  dialNeedleAngle,
+  gearShifterAngles,
+  getExtendedCockpit,
+  getExtendedDashboard,
+} from './dashboardInstruments.ts';
+import { mutedPaintColor, setHeadlightBeamVisibility } from './VehicleBuilderShared.ts';
 import type { MirrorUnit, VehicleMeshBundle } from './VehicleMeshTypes.ts';
 
 function clamp(v: number, min: number, max: number): number {
@@ -181,10 +188,33 @@ export class VehicleAnimationController {
     // Animate needles per simulation step; update the LCD only while in cab,
     // at up to 12 uploads/s rather than at the 120 Hz simulation frequency.
     const gauges = this.bundle.gauges;
+    const extDash = getExtendedDashboard(gauges);
     gauges.speedNeedle.rotation.z = dialNeedleAngle(telemetry.speedKmh, gauges.speedMax);
     gauges.rpmNeedle.rotation.z = dialNeedleAngle(telemetry.rpm, gauges.rpmMax);
     gauges.airPsiNeedle.rotation.z = dialNeedleAngle(telemetry.airPressurePsi, this.spec.airTankCapacityPsi);
     gauges.fuelNeedle.rotation.z = dialNeedleAngle(telemetry.fuelPct, 100);
+    if (extDash) {
+      const coolantC = computeCoolantTempC(
+        telemetry.rpm,
+        gauges.rpmMax,
+        telemetry.brakeHeatPct,
+        telemetry.damage.components.engine,
+      );
+      const coolantNorm = clamp(coolantC - extDash.coolantMinC, 0, extDash.coolantMaxC - extDash.coolantMinC);
+      extDash.coolantNeedle.rotation.z = dialNeedleAngle(coolantNorm, extDash.coolantMaxC - extDash.coolantMinC);
+      const boostBar = computeBoostBar(telemetry.throttle, telemetry.rpm, gauges.rpmMax);
+      extDash.boostNeedle.rotation.z = dialNeedleAngle(boostBar, extDash.boostMaxBar);
+      extDash.setBacklightIntensity(telemetry.headlights ? 1.18 : 0.68);
+    }
+
+    const extCockpit = getExtendedCockpit(this.bundle.driverRig);
+    if (extCockpit?.shifterPivot) {
+      const shiftAngles = gearShifterAngles(telemetry.gear);
+      const shiftAlpha = 1 - Math.exp(-14 * safeDt);
+      extCockpit.shifterPivot.rotation.x += (shiftAngles.pitchX - extCockpit.shifterPivot.rotation.x) * shiftAlpha;
+      extCockpit.shifterPivot.rotation.z += (shiftAngles.rollZ - extCockpit.shifterPivot.rotation.z) * shiftAlpha;
+    }
+
     if (cameraMode === 'cab') {
       this.cabReadoutCooldownS -= safeDt;
       if (this.cabReadoutCooldownS <= 0) {
@@ -217,10 +247,11 @@ export class VehicleAnimationController {
     }
     this.bundle.lights.headlightMat.emissiveColor =
       headlightIntensity > 0
-        ? new Color3(1.0 * headlightIntensity, 0.96 * headlightIntensity, 0.85 * headlightIntensity)
+        ? new Color3(1.6 * headlightIntensity, 1.52 * headlightIntensity, 1.32 * headlightIntensity)
         : new Color3(0.12, 0.12, 0.1);
     for (const spot of this.bundle.lights.headlightSpots) {
-      spot.intensity = headlightIntensity * 4.5;
+      spot.intensity = headlightIntensity * 14.0;
+      setHeadlightBeamVisibility(spot, headlightIntensity);
     }
 
     const braking = telemetry.brake > 0.08 || telemetry.handbrake;
@@ -247,6 +278,19 @@ export class VehicleAnimationController {
     this.bundle.lights.rightSignalMat.emissiveColor = rightSignalActive
       ? new Color3(1.0, 0.58, 0.04)
       : new Color3(0.06, 0.03, 0.0);
+
+    if (extDash) {
+      extDash.updateTelltales({
+        lowRange: telemetry.lowRange,
+        diffLock: telemetry.diffLock,
+        awdEngaged: telemetry.awdEngaged,
+        handbrake: telemetry.handbrake,
+        headlights: telemetry.headlights,
+        leftSignal: leftSignalActive,
+        rightSignal: rightSignalActive,
+        airWarn: faultWarning,
+      });
+    }
 
     // 7. Mirror RTT Management (ONLY in 'cab' camera AND preset >= Medium)
     if (this.scene.getFrameId() !== this.lastMirrorFrame) {
@@ -357,5 +401,6 @@ export class VehicleAnimationController {
       }
       mr.camera.dispose();
     }
+    getExtendedDashboard(this.bundle.gauges)?.dispose();
   }
 }

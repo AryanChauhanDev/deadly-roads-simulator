@@ -1,3 +1,4 @@
+import { Light } from '@babylonjs/core/Lights/light';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -161,7 +162,12 @@ export async function buildGlbVehicleBundle(
         clamp(spec.heightM * 0.34, 0.55, 1.5),
         spec.lengthM / 2 + 0.05,
       );
-      spot.direction = new Vector3(0, -0.09, 1).normalize();
+      spot.falloffType = Light.FALLOFF_STANDARD;
+      spot.angle = Math.PI * 0.48;
+      spot.innerAngle = Math.PI * 0.26;
+      spot.exponent = 0.85;
+      spot.range = 140;
+      spot.direction = new Vector3(0, -0.14, 1).normalize();
     });
 
     // Camera anchors scaled to the fleet vehicle.
@@ -364,7 +370,7 @@ export async function buildGlbVehicleBundle(
       ) => {
         if (headlightMaterial) {
           headlightMaterial.emissiveColor = headlights
-            ? new Color3(1.0, 0.9, 0.65)
+            ? new Color3(1.6, 1.48, 1.22)
             : new Color3(0.08, 0.07, 0.05);
         }
         if (tailMaterial) {

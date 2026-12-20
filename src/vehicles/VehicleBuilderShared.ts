@@ -1,4 +1,6 @@
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { Light } from '@babylonjs/core/Lights/light';
 import { SpotLight } from '@babylonjs/core/Lights/spotLight';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -20,7 +22,16 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AxleSpec, DamageComponentId, VehicleSpec } from '../schemas/index.ts';
-import { dialMarkAngle, dialNeedleAngle, formatCabReadout } from './dashboardInstruments.ts';
+import {
+  type BinnacleDialSpec,
+  type TelltaleState,
+  dialNeedleAngle,
+  drawSixDialBinnacle,
+  drawTelltaleStrip,
+  formatCabReadout,
+  registerExtendedDashboard,
+  telltaleStateKey,
+} from './dashboardInstruments.ts';
 import type {
   DashboardGauges,
   DeformablePart,
@@ -41,6 +52,12 @@ export interface SharedVehicleMaterials {
   alloyRimMat: PBRMaterial;
   glassMat: PBRMaterial;
   interiorTrimMat: PBRMaterial;
+  /** Grained matte charcoal vinyl/leather for dash cowl, steering rim, door cards. */
+  dashVinylMat: PBRMaterial;
+  /** Brushed weathered gunmetal/aluminum for switch fascia, bezels, spokes, shifter plate. */
+  brushedMetalMat: PBRMaterial;
+  /** Dark ribbed rubber for floor mats, pedals, and shifter bellows/boot. */
+  ribbedRubberMat: PBRMaterial;
   seatFabricMat: PBRMaterial;
   crateWoodMat: PBRMaterial;
   /** Warm off-white two-tone paint (roof cap / coach stripe), dust-washed. */
@@ -572,18 +589,25 @@ function createPerforatedMaps(
   return { albedo, normal };
 }
 
-/** Coach seat fabric: woven diamond pattern in muted teal/rust. */
-function createSeatFabricTexture(scene: Scene, prefix: string): DynamicTexture {
+/** Coach/truck seat fabric: woven heavy-duty diamond pattern + weave normal bump. */
+function createSeatFabricMaps(
+  scene: Scene,
+  prefix: string,
+): { albedo: DynamicTexture; normal: DynamicTexture } {
   const size = 256;
-  return makeCanvasTexture(scene, `${prefix}-seat-fabric`, size, (ctx) => {
-    ctx.fillStyle = '#33404f';
+  const draw = (ctx: CanvasRenderingContext2D, heightOnly: boolean) => {
+    ctx.fillStyle = heightOnly ? 'rgb(122,122,122)' : '#33404f';
     ctx.fillRect(0, 0, size, size);
     const step = 32;
     for (let y = 0; y < size / step; y++) {
       for (let x = 0; x < size / step; x++) {
         const cx = x * step + step / 2;
         const cy = y * step + step / 2;
-        ctx.strokeStyle = (x + y) % 2 === 0 ? 'rgba(176,116,72,0.55)' : 'rgba(120,150,168,0.5)';
+        ctx.strokeStyle = heightOnly
+          ? 'rgb(168,168,168)'
+          : (x + y) % 2 === 0
+            ? 'rgba(176,116,72,0.55)'
+            : 'rgba(120,150,168,0.5)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(cx, cy - step * 0.38);
@@ -592,18 +616,142 @@ function createSeatFabricTexture(scene: Scene, prefix: string): DynamicTexture {
         ctx.lineTo(cx - step * 0.38, cy);
         ctx.closePath();
         ctx.stroke();
-        ctx.fillStyle = 'rgba(210,190,160,0.35)';
+        ctx.fillStyle = heightOnly ? 'rgb(190,190,190)' : 'rgba(210,190,160,0.35)';
         ctx.beginPath();
         ctx.arc(cx, cy, 2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
     const rng = seededRng(0x5ea7);
-    for (let i = 0; i < 2600; i++) {
-      ctx.fillStyle = `rgba(0,0,0,${0.04 + rng() * 0.1})`;
-      ctx.fillRect(rng() * size, rng() * size, 1.6, 1);
+    for (let i = 0; i < 2400; i++) {
+      ctx.fillStyle = heightOnly
+        ? `rgba(85,85,85,${0.15 + rng() * 0.25})`
+        : `rgba(0,0,0,${0.04 + rng() * 0.1})`;
+      ctx.fillRect(rng() * size, rng() * size, 1.8, 1.2);
     }
-  }, 2);
+  };
+  const albedo = makeCanvasTexture(scene, `${prefix}-seat-fabric`, size, (ctx) => draw(ctx, false), 2);
+  const normal = makeCanvasTexture(scene, `${prefix}-seat-fabric-normal`, size, (ctx) => draw(ctx, true), 2);
+  heightTextureToNormal(normal, size, 150);
+  normal.level = 0.45;
+  return { albedo, normal };
+}
+
+/** Grained matte charcoal vinyl/leather for upper dash cowl, steering rim, door cards. */
+function createDashVinylMaps(
+  scene: Scene,
+  prefix: string,
+): { albedo: DynamicTexture; normal: DynamicTexture } {
+  const size = 256;
+  const draw = (ctx: CanvasRenderingContext2D, heightOnly: boolean) => {
+    const rng = seededRng(0xda54);
+    ctx.fillStyle = heightOnly ? 'rgb(120,120,120)' : '#252930';
+    ctx.fillRect(0, 0, size, size);
+    // Fine pebble grain (leather/vinyl emboss)
+    for (let i = 0; i < 3200; i++) {
+      const x = rng() * size;
+      const y = rng() * size;
+      const r = 1.0 + rng() * 2.2;
+      if (heightOnly) {
+        const h = 105 + Math.floor(rng() * 75);
+        ctx.fillStyle = `rgb(${h},${h},${h})`;
+      } else {
+        const v = 30 + Math.floor(rng() * 18);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (!heightOnly) {
+      // Subtle sun-fade & dust micro-variation so dash never looks like flat plastic
+      for (let i = 0; i < 45; i++) {
+        ctx.fillStyle = `rgba(110,104,95,${0.03 + rng() * 0.06})`;
+        ctx.beginPath();
+        ctx.arc(rng() * size, rng() * size, 12 + rng() * 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  const albedo = makeCanvasTexture(scene, `${prefix}-dash-vinyl`, size, (ctx) => draw(ctx, false), 4);
+  const normal = makeCanvasTexture(scene, `${prefix}-dash-vinyl-normal`, size, (ctx) => draw(ctx, true), 4);
+  heightTextureToNormal(normal, size, 145);
+  normal.level = 0.55;
+  return { albedo, normal };
+}
+
+/** Brushed weathered gunmetal/aluminum for switch fascia, bezels, spokes, shifter plate. */
+function createBrushedMetalMaps(
+  scene: Scene,
+  prefix: string,
+): { albedo: DynamicTexture; normal: DynamicTexture } {
+  const size = 256;
+  const draw = (ctx: CanvasRenderingContext2D, heightOnly: boolean) => {
+    const rng = seededRng(0xb405);
+    ctx.fillStyle = heightOnly ? 'rgb(128,128,128)' : '#525963';
+    ctx.fillRect(0, 0, size, size);
+    // Horizontal brushed metal grain streaks
+    for (let i = 0; i < 650; i++) {
+      const y = rng() * size;
+      const bright = rng() > 0.45;
+      ctx.strokeStyle = heightOnly
+        ? bright ? 'rgba(170,170,170,0.35)' : 'rgba(90,90,90,0.35)'
+        : bright ? 'rgba(165,175,188,0.18)' : 'rgba(28,32,38,0.22)';
+      ctx.lineWidth = 0.7 + rng() * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(size, y + (rng() - 0.5) * 1.5);
+      ctx.stroke();
+    }
+    if (!heightOnly) {
+      // Subtle oil/finger wear smudges around controls
+      for (let i = 0; i < 30; i++) {
+        ctx.fillStyle = `rgba(30,34,40,${0.05 + rng() * 0.08})`;
+        ctx.beginPath();
+        ctx.arc(rng() * size, rng() * size, 10 + rng() * 28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  const albedo = makeCanvasTexture(scene, `${prefix}-brushed-metal`, size, (ctx) => draw(ctx, false), 2);
+  const normal = makeCanvasTexture(scene, `${prefix}-brushed-metal-normal`, size, (ctx) => draw(ctx, true), 2);
+  heightTextureToNormal(normal, size, 190);
+  normal.level = 0.35;
+  return { albedo, normal };
+}
+
+/** Dark ribbed rubber for floor mats, pedals, and shifter boot. */
+function createRibbedRubberMaps(
+  scene: Scene,
+  prefix: string,
+): { albedo: DynamicTexture; normal: DynamicTexture } {
+  const size = 256;
+  const draw = (ctx: CanvasRenderingContext2D, heightOnly: boolean) => {
+    const rng = seededRng(0x41bb);
+    ctx.fillStyle = heightOnly ? 'rgb(75,75,75)' : '#1a1d21';
+    ctx.fillRect(0, 0, size, size);
+    const pitch = 16;
+    for (let y = 0; y < size; y += pitch) {
+      ctx.fillStyle = heightOnly ? 'rgb(195,195,195)' : '#282c31';
+      ctx.fillRect(0, y + 3, size, pitch * 0.5);
+      ctx.fillStyle = heightOnly ? 'rgb(45,45,45)' : '#101215';
+      ctx.fillRect(0, y, size, 3);
+    }
+    if (!heightOnly) {
+      // Light boot dust in rubber grooves
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = `rgba(128,112,88,${0.04 + rng() * 0.12})`;
+        ctx.beginPath();
+        ctx.arc(rng() * size, rng() * size, 0.8 + rng() * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  const albedo = makeCanvasTexture(scene, `${prefix}-ribbed-rubber`, size, (ctx) => draw(ctx, false), 3);
+  const normal = makeCanvasTexture(scene, `${prefix}-ribbed-rubber-normal`, size, (ctx) => draw(ctx, true), 3);
+  heightTextureToNormal(normal, size, 100);
+  normal.level = 0.72;
+  return { albedo, normal };
 }
 
 /** Olive tarpaulin canvas with seams, patches and dust. */
@@ -751,14 +899,37 @@ export function createSharedVehicleMaterials(
   interiorTrimMat.specularIntensity = 0.35;
   applyGrime(interiorTrimMat, grime);
 
+  const dashVinylMaps = createDashVinylMaps(scene, prefix);
+  const dashVinylMat = createPbrMaterial(scene, `${prefix}-dash-vinyl-mat`, '#ffffff', 0.03, 0.78);
+  dashVinylMat.albedoTexture = dashVinylMaps.albedo;
+  dashVinylMat.bumpTexture = dashVinylMaps.normal;
+  dashVinylMat.specularIntensity = 0.42;
+  dashVinylMat.sheen.isEnabled = true;
+  dashVinylMat.sheen.intensity = 0.22;
+  dashVinylMat.sheen.color = new Color3(0.32, 0.34, 0.38);
+  dashVinylMat.sheen.roughness = 0.62;
+
+  const brushedMaps = createBrushedMetalMaps(scene, prefix);
+  const brushedMetalMat = createPbrMaterial(scene, `${prefix}-brushed-metal-mat`, '#ffffff', 0.76, 0.36);
+  brushedMetalMat.albedoTexture = brushedMaps.albedo;
+  brushedMetalMat.bumpTexture = brushedMaps.normal;
+  brushedMetalMat.specularIntensity = 0.95;
+
+  const ribbedMaps = createRibbedRubberMaps(scene, prefix);
+  const ribbedRubberMat = createPbrMaterial(scene, `${prefix}-ribbed-rubber-mat`, '#ffffff', 0.0, 0.94);
+  ribbedRubberMat.albedoTexture = ribbedMaps.albedo;
+  ribbedRubberMat.bumpTexture = ribbedMaps.normal;
+  ribbedRubberMat.specularIntensity = 0.25;
+
+  const seatMaps = createSeatFabricMaps(scene, prefix);
   const seatFabricMat = createPbrMaterial(scene, `${prefix}-seat`, '#ffffff', 0.0, 0.94);
-  seatFabricMat.albedoTexture = createSeatFabricTexture(scene, prefix);
+  seatFabricMat.albedoTexture = seatMaps.albedo;
+  seatFabricMat.bumpTexture = seatMaps.normal;
   seatFabricMat.specularIntensity = 0.25;
   seatFabricMat.sheen.isEnabled = true;
   seatFabricMat.sheen.intensity = 0.4;
   seatFabricMat.sheen.color = new Color3(0.36, 0.42, 0.51);
   seatFabricMat.sheen.roughness = 0.55;
-  applyGrime(seatFabricMat, grime);
 
   const crateWoodMat = createPbrMaterial(scene, `${prefix}-crate`, '#ffffff', 0.0, 0.86);
   crateWoodMat.albedoTexture = crate.albedo;
@@ -826,6 +997,9 @@ export function createSharedVehicleMaterials(
     alloyRimMat,
     glassMat,
     interiorTrimMat,
+    dashVinylMat,
+    brushedMetalMat,
+    ribbedRubberMat,
     seatFabricMat,
     crateWoodMat,
     creamMat,
@@ -1827,11 +2001,11 @@ export function createDetailedWheelAssembly(
       // Raised sidewall rings catch a highlight separating tyre from rim
       spinBatch.torus(mats.rubberMat, R * 1.58, 0.02, {
         pos: [xOff + sideSign * (w * 0.5 - 0.014), 0, 0],
-        rot: [0, Math.PI / 2, 0],
+        rot: [0, 0, Math.PI / 2],
       });
       spinBatch.torus(mats.rubberMat, R * 1.3, 0.014, {
         pos: [xOff + sideSign * (w * 0.5 - 0.02), 0, 0],
-        rot: [0, Math.PI / 2, 0],
+        rot: [0, 0, Math.PI / 2],
       });
       // Rim barrel + dished face (vent-hole texture on the cap) + lip ring
       spinBatch.cyl(mats.darkSteelMat, w * 0.82, rimRadius * 2, {
@@ -1844,7 +2018,7 @@ export function createDetailedWheelAssembly(
       }, 28);
       spinBatch.torus(mats.alloyRimMat, rimRadius * 1.96, 0.028, {
         pos: [faceX + sideSign * 0.008, 0, 0],
-        rot: [0, Math.PI / 2, 0],
+        rot: [0, 0, Math.PI / 2],
       });
       // Hub barrel, center cap, axle flange bolts
       spinBatch.cyl(mats.darkSteelMat, 0.11, R * 0.44, {
@@ -1909,140 +2083,181 @@ export function createDashboardWithNeedles(
   mats: SharedVehicleMaterials,
   allMeshes: Mesh[],
 ): DashboardGauges {
+  const vinylMat = mats.dashVinylMat ?? mats.interiorTrimMat;
+  const brushedMat = mats.brushedMetalMat ?? mats.darkSteelMat;
+  const chromeMat = mats.chromeMat ?? mats.darkSteelMat;
   const dashBatch = new MeshBatch(scene, `${prefix}-dash-detail`);
-  // The driver sees the physical lips of the cowl and the metal dial bezels.
-  // Instruments are behind the bezel fronts, not floating ahead of the trim.
-  dashBatch.box(mats.interiorTrimMat, 0.82, 0.246, 0.22, {
-    pos: [0, 0.047, 0.057],
-  }, 0.032);
-  dashBatch.box(mats.panelGapMat, 0.803, 0.201, 0.035, {
-    pos: [0, 0.043, -0.066],
-  }, 0.014);
-  dashBatch.box(mats.interiorTrimMat, 0.834, 0.038, 0.24, {
-    pos: [0, 0.152, 0.029],
-    rot: [0.08, 0, 0],
-  }, 0.016);
-  // Lower shoulder blends into the existing dash rail below the cluster.
-  dashBatch.box(mats.interiorTrimMat, 0.84, 0.1, 0.21, {
-    pos: [0, -0.081, 0.05],
-  }, 0.028);
-  const faceWidth = 0.792;
-  const faceHeight = faceWidth / 4;
-  const faceY = 0.043;
-  const faceZ = -0.085;
-  const rpmMax = Math.ceil(spec.redlineRpm / 500) * 500;
-  const speedMax = spec.category === 'bus' ? 100 : 110;
-  const majorSpeed = Array.from({ length: 6 }, (_, i) => i * 20);
-  if (speedMax > 100) majorSpeed.push(speedMax);
-  const dials = [
-    { id: 'speed', x: -0.2, y: 0.041, r: 0.084, max: speedMax, unit: 'km/h',
-      ticks: majorSpeed, step: 10, scaleLabel: 1 },
-    { id: 'rpm', x: 0.2, y: 0.041, r: 0.084, max: rpmMax, unit: 'rpm × 1000',
-      ticks: Array.from({ length: rpmMax / 500 + 1 }, (_, i) => i * 500), step: 250,
-      scaleLabel: 1000, redline: spec.redlineRpm },
-    { id: 'air', x: -0.347, y: 0.046, r: 0.034, max: spec.airTankCapacityPsi, unit: 'psi',
-      ticks: [0, spec.airTankCapacityPsi], step: spec.airTankCapacityPsi / 4, scaleLabel: 1 },
-    { id: 'fuel', x: 0.347, y: 0.046, r: 0.034, max: 100, unit: 'fuel',
-      ticks: [0, 100], step: 25, scaleLabel: 1 },
-  ] as const;
+
+  // Sculpted recessed binnacle cowl & hood visor (SnowRunner heavy-truck geometry)
+  dashBatch.box(vinylMat, 0.88, 0.30, 0.24, { pos: [0, 0.032, 0.058] }, 0.036);
+  dashBatch.box(mats.panelGapMat, 0.85, 0.25, 0.035, { pos: [0, 0.034, -0.068] }, 0.014);
+  // Deep glare-shield hood visor overhanging the 6-dial cluster
+  dashBatch.box(vinylMat, 0.90, 0.044, 0.27, {
+    pos: [0, 0.175, 0.008],
+    rot: [0.09, 0, 0],
+  }, 0.018);
+  // Left & right side cheeks of the recessed binnacle hood
+  for (const side of [-1, 1]) {
+    dashBatch.box(vinylMat, 0.038, 0.27, 0.18, {
+      pos: [side * 0.435, 0.04, -0.025],
+      rot: [0, side * -0.08, 0],
+    }, 0.014);
+  }
+  // Brushed gunmetal instrument fascia plate surrounding the 6 dial bezels
+  dashBatch.box(brushedMat, 0.84, 0.245, 0.018, { pos: [0, 0.034, -0.075] }, 0.008);
+  // Lower shoulder blends cleanly into the wrap-around dash rail
+  dashBatch.box(vinylMat, 0.88, 0.10, 0.22, { pos: [0, -0.115, 0.048] }, 0.028);
+
+  const faceWidth = 0.82;
+  const faceHeight = faceWidth * 0.5; // 2:1 matches 1024x512 DynamicTexture cleanly
+  const faceY = 0.034;
+  const faceZ = -0.086;
+
+  const rpmMax = Math.max(3000, Math.ceil(spec.redlineRpm / 500) * 500);
+  const speedMax = spec.category === 'bus' ? 100 : 120;
+  const airMax = Math.max(140, Math.ceil(spec.airTankCapacityPsi / 20) * 20);
+  const coolantMinC = 40;
+  const coolantMaxC = 120;
+  const boostMaxBar = 2.4;
+
+  const dials: readonly BinnacleDialSpec[] = [
+    {
+      id: 'speed',
+      x: -0.192,
+      y: 0.042,
+      r: 0.084,
+      max: speedMax,
+      unit: 'KM/H',
+      ticks: Array.from({ length: Math.floor(speedMax / 20) + 1 }, (_, i) => i * 20),
+      step: 10,
+      scaleLabel: 1,
+    },
+    {
+      id: 'rpm',
+      x: 0.192,
+      y: 0.042,
+      r: 0.084,
+      max: rpmMax,
+      unit: 'RPM×1000',
+      ticks: Array.from({ length: Math.floor(rpmMax / 500) + 1 }, (_, i) => i * 500),
+      step: 250,
+      scaleLabel: 1000,
+      amberStart: Math.min(2200, Math.round(spec.redlineRpm * 0.85)),
+      redStart: spec.redlineRpm,
+    },
+    {
+      id: 'air',
+      x: -0.344,
+      y: 0.082,
+      r: 0.043,
+      max: airMax,
+      unit: 'AIR PSI',
+      ticks: [0, Math.round(airMax * 0.5), airMax],
+      step: airMax / 7,
+      scaleLabel: 1,
+      redLowEnd: 60,
+    },
+    {
+      id: 'coolant',
+      x: -0.344,
+      y: -0.022,
+      r: 0.043,
+      min: coolantMinC,
+      max: coolantMaxC,
+      unit: 'TEMP °C',
+      ticks: [40, 80, 120],
+      step: 20,
+      scaleLabel: 1,
+      redStart: 100,
+    },
+    {
+      id: 'fuel',
+      x: 0.344,
+      y: 0.082,
+      r: 0.043,
+      max: 100,
+      unit: 'FUEL',
+      ticks: [0, 50, 100],
+      step: 25,
+      scaleLabel: 1,
+      redLowEnd: 15,
+      customLabels: { 0: 'E', 50: '½', 100: 'F' },
+    },
+    {
+      id: 'boost',
+      x: 0.344,
+      y: -0.022,
+      r: 0.043,
+      max: boostMaxBar,
+      unit: 'BAR/24V',
+      ticks: [0, 1.2, 2.4],
+      step: 0.4,
+      scaleLabel: 1,
+      amberStart: 1.8,
+      redStart: 2.2,
+    },
+  ];
+
+  // Physical 3D brushed/chrome dial bezel rings & center needle caps
   for (const dial of dials) {
-    dashBatch.torus(mats.darkSteelMat, dial.r * 2 + 0.008, 0.011, {
-      pos: [dial.x, dial.y, faceZ - 0.015],
+    dashBatch.torus(chromeMat, dial.r * 2 + 0.008, 0.011, {
+      pos: [dial.x, dial.y, faceZ - 0.013],
       rot: [Math.PI / 2, 0, 0],
     });
-    dashBatch.cyl(mats.darkSteelMat, 0.006, dial.r > 0.04 ? 0.016 : 0.01, {
-      pos: [dial.x, dial.y, faceZ - 0.012],
+    dashBatch.torus(mats.panelGapMat, dial.r * 1.96, 0.005, {
+      pos: [dial.x, dial.y, faceZ - 0.007],
+      rot: [Math.PI / 2, 0, 0],
+    });
+    dashBatch.cyl(brushedMat, 0.008, dial.r > 0.05 ? 0.018 : 0.011, {
+      pos: [dial.x, dial.y, faceZ - 0.013],
       rot: [Math.PI / 2, 0, 0],
     }, 12);
   }
 
-  const readoutY = 0.037;
-  const readoutWidth = 0.176;
-  const readoutHeight = 0.092;
+  // Center digital LCD bezel + upper telltale strip bezel
+  const readoutY = 0.022;
+  const readoutWidth = 0.168;
+  const readoutHeight = 0.086;
   for (const side of [-1, 1]) {
-    dashBatch.box(mats.darkSteelMat, readoutWidth + 0.017, 0.008, 0.019, {
-      pos: [0, readoutY + side * (readoutHeight / 2 + 0.004), faceZ - 0.014],
+    dashBatch.box(brushedMat, readoutWidth + 0.018, 0.008, 0.018, {
+      pos: [0, readoutY + side * (readoutHeight / 2 + 0.004), faceZ - 0.013],
     }, 0.0025);
-    dashBatch.box(mats.darkSteelMat, 0.008, readoutHeight, 0.019, {
-      pos: [side * (readoutWidth / 2 + 0.004), readoutY, faceZ - 0.014],
+    dashBatch.box(brushedMat, 0.008, readoutHeight, 0.018, {
+      pos: [side * (readoutWidth / 2 + 0.004), readoutY, faceZ - 0.013],
     }, 0.0025);
   }
+  const telltaleY = 0.104;
+  const telltaleW = 0.22;
+  const telltaleH = 0.030;
+  dashBatch.box(mats.panelGapMat, telltaleW + 0.012, telltaleH + 0.010, 0.014, {
+    pos: [0, telltaleY, faceZ - 0.006],
+  }, 0.003);
+
   dashBatch.build(parent, allMeshes);
 
+  // High-resolution 1024x512 6-dial illuminated binnacle texture
   const dashFaceTexture = new DynamicTexture(
     `${prefix}-dash-tex`,
-    { width: 1024, height: 256 },
+    { width: 1024, height: 512 },
     scene,
     true,
   );
   const ctx = dashFaceTexture.getContext() as unknown as CanvasRenderingContext2D;
   dashFaceTexture.hasAlpha = true;
-  ctx.clearRect(0, 0, 1024, 256);
-  const pixelsPerM = 1024 / faceWidth;
-
-  for (const dial of dials) {
-    const cx = 512 + dial.x * pixelsPerM;
-    const cy = 128 - (dial.y - faceY) * pixelsPerM;
-    const r = dial.r * pixelsPerM;
-    const inner = ctx.createRadialGradient(cx, cy - r * 0.35, r * 0.12, cx, cy, r);
-    inner.addColorStop(0, '#272b2a');
-    inner.addColorStop(1, '#121616');
-    ctx.fillStyle = inner;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#687271';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.94, dialMarkAngle(0, dial.max), dialMarkAngle(dial.max, dial.max));
-    ctx.stroke();
-
-    if ('redline' in dial) {
-      ctx.strokeStyle = '#ec795d';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.94, dialMarkAngle(dial.redline, dial.max), dialMarkAngle(dial.max, dial.max));
-      ctx.stroke();
-    }
-
-    const major = new Set<number>(dial.ticks);
-    const ticks = new Set(major);
-    for (let value = 0; value < dial.max; value += dial.step) ticks.add(value);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 ${r > 60 ? 19 : 12}px monospace`;
-    for (const tick of ticks) {
-      const a = dialMarkAngle(tick, dial.max);
-      const long = major.has(tick);
-      const c = Math.cos(a), s = Math.sin(a);
-      ctx.strokeStyle = long ? '#ecebe0' : '#8b9895';
-      ctx.lineWidth = long ? 2.6 : 1.3;
-      ctx.beginPath();
-      ctx.moveTo(cx + c * r * (long ? 0.81 : 0.875), cy + s * r * (long ? 0.81 : 0.875));
-      ctx.lineTo(cx + c * r * 0.93, cy + s * r * 0.93);
-      ctx.stroke();
-      if (long) {
-        ctx.fillStyle = '#f6f1df';
-        ctx.fillText(String(tick / dial.scaleLabel), cx + c * r * 0.67, cy + s * r * 0.66);
-      }
-    }
-    ctx.fillStyle = '#b9c6bc';
-    ctx.font = `700 ${r > 60 ? 16 : 12}px monospace`;
-    ctx.fillText(dial.unit, cx, cy + r * 0.43);
-  }
+  drawSixDialBinnacle(ctx, 1024, 512, faceWidth, faceY, dials);
   dashFaceTexture.update();
 
   const instrumentMaterial = (id: string, texture: DynamicTexture): StandardMaterial => {
     const mat = new StandardMaterial(`${prefix}-dash-${id}-mat`, scene);
     mat.emissiveTexture = texture;
+    mat.emissiveColor = new Color3(0.88, 0.80, 0.66); // subtle warm-amber instrument backlight
     mat.diffuseColor = Color3.Black();
     mat.specularColor = Color3.Black();
     mat.disableLighting = true;
     return mat;
   };
+
   const dashFaceMat = instrumentMaterial('face', dashFaceTexture);
-  // Cut out the apertures from one atlas; the surrounding fascia can now
-  // respond to the scene's lighting instead of being painted on the texture.
   dashFaceMat.diffuseTexture = dashFaceTexture;
   dashFaceMat.transparencyMode = StandardMaterial.MATERIAL_ALPHATEST;
   dashFaceMat.alphaCutOff = 0.5;
@@ -2051,38 +2266,40 @@ export function createDashboardWithNeedles(
     { width: faceWidth, height: faceHeight },
     scene,
   );
-  // Babylon's plane front is -Z, already toward the driver looking +Z.
+  // Babylon's plane front is -Z, facing the driver looking +Z.
   facePlane.parent = parent;
   facePlane.position.set(0, faceY, faceZ);
   facePlane.material = dashFaceMat;
   allMeshes.push(facePlane);
 
+  // Warm-amber backlit digital Gear + Speed + RPM LCD centered between Speedo & Tach
   const readoutTexture = new DynamicTexture(`${prefix}-dash-readout-tex`, {
     width: 256,
     height: 128,
   }, scene, false, Texture.BILINEAR_SAMPLINGMODE);
+  const readoutMat = instrumentMaterial('readout', readoutTexture);
   const readout = CreatePlane(`${prefix}-dash-readout`, {
     width: readoutWidth,
     height: readoutHeight,
   }, scene);
   readout.parent = parent;
   readout.position.set(0, readoutY, faceZ - 0.006);
-  readout.material = instrumentMaterial('readout', readoutTexture);
+  readout.material = readoutMat;
   allMeshes.push(readout);
 
   const screen = readoutTexture.getContext() as unknown as CanvasRenderingContext2D;
-  const lit = spec.category === 'bus' ? '#bde0d2' : '#f4d9a1';
-  const dim = spec.category === 'bus' ? '#82af9d' : '#b9a275';
+  const lit = spec.category === 'bus' ? '#bde0d2' : '#f7ca72';
+  const dim = spec.category === 'bus' ? '#82af9d' : '#b88e46';
   let lastReadoutKey = '';
   const updateReadout: DashboardGauges['updateReadout'] = (speedKmh, rpm, gear) => {
     const values = formatCabReadout(speedKmh, rpm, gear);
     const key = `${values.speed}|${values.rpm}|${values.gear}`;
     if (lastReadoutKey === key) return;
     lastReadoutKey = key;
-    screen.fillStyle = spec.category === 'bus' ? '#101e19' : '#211b12';
+    screen.fillStyle = spec.category === 'bus' ? '#0e1b16' : '#1e1509';
     screen.fillRect(0, 0, 256, 128);
     screen.fillStyle = dim;
-    screen.fillRect(12, 11, 232, 1);
+    screen.fillRect(10, 10, 236, 2);
     screen.textAlign = 'right';
     screen.textBaseline = 'alphabetic';
     screen.fillStyle = lit;
@@ -2096,43 +2313,82 @@ export function createDashboardWithNeedles(
     screen.font = 'bold 33px monospace';
     screen.fillText(values.gear, 198, 75, 53);
     screen.fillStyle = dim;
-    screen.fillRect(16, 87, 224, 1);
+    screen.fillRect(14, 87, 228, 2);
     screen.fillStyle = lit;
     screen.font = 'bold 19px monospace';
     screen.fillText(`${values.rpm} RPM`, 128, 114);
     readoutTexture.update();
   };
-  // No made-up boot readings. First simulation tick supplies the source data.
   updateReadout(NaN, NaN, NaN);
 
+  // Live 8-lamp illuminated telltale warning strip (4L, DIFF, AWD, PARK, BEAM, AIR, L/R)
+  const telltaleTexture = new DynamicTexture(`${prefix}-dash-telltale-tex`, {
+    width: 512,
+    height: 64,
+  }, scene, false, Texture.BILINEAR_SAMPLINGMODE);
+  const telltaleMat = instrumentMaterial('telltale', telltaleTexture);
+  telltaleMat.emissiveColor = new Color3(1, 1, 1);
+  const telltalePlane = CreatePlane(`${prefix}-dash-telltales`, {
+    width: telltaleW,
+    height: telltaleH,
+  }, scene);
+  telltalePlane.parent = parent;
+  telltalePlane.position.set(0, telltaleY, faceZ - 0.008);
+  telltalePlane.material = telltaleMat;
+  allMeshes.push(telltalePlane);
+
+  const telltaleCtx = telltaleTexture.getContext() as unknown as CanvasRenderingContext2D;
+  let lastTelltaleKey = -1;
+  const updateTelltales = (state: TelltaleState): void => {
+    const key = telltaleStateKey(state);
+    if (key === lastTelltaleKey) return;
+    lastTelltaleKey = key;
+    drawTelltaleStrip(telltaleCtx, 512, 64, state);
+    telltaleTexture.update();
+  };
+  updateTelltales({
+    lowRange: false,
+    diffLock: false,
+    awdEngaged: false,
+    handbrake: false,
+    headlights: false,
+    leftSignal: false,
+    rightSignal: false,
+    airWarn: false,
+  });
+
+  // High-contrast orange-red illuminated needles for all 6 analog dials
   const needleMat = createEmissiveMaterial(
     scene,
     `${prefix}-needle-mat`,
-    new Color3(0.88, 0.18, 0.075),
-    new Color3(0.65, 0.17, 0.055),
+    new Color3(0.95, 0.24, 0.06),
+    new Color3(0.85, 0.26, 0.05),
   );
 
-  const makeNeedle = (dial: typeof dials[number]): TransformNode => {
+  const makeNeedle = (dial: BinnacleDialSpec): TransformNode => {
     const pivot = new TransformNode(`${prefix}-needle-${dial.id}`, scene);
     pivot.parent = parent;
-    pivot.position.set(dial.x, dial.y, faceZ - 0.007);
-    pivot.rotation.z = dialNeedleAngle(0, dial.max);
-    const len = dial.r * 0.88;
+    pivot.position.set(dial.x, dial.y, faceZ - 0.009);
+    pivot.rotation.z = dialNeedleAngle(0, dial.max - (dial.min ?? 0));
+    const len = dial.r * 0.84;
     const bar = CreateBox(`${prefix}-needle-bar-${dial.id}`, {
-      width: dial.r > 0.04 ? 0.0046 : 0.0028,
+      width: dial.r > 0.05 ? 0.0044 : 0.0028,
       height: len,
-      depth: 0.0028,
+      depth: 0.0026,
     }, scene);
     bar.parent = pivot;
-    bar.position.set(0, len * 0.42, 0);
+    bar.position.set(0, len * 0.40, 0);
     bar.material = needleMat;
     allMeshes.push(bar);
     return pivot;
   };
+
   const speedNeedle = makeNeedle(dials[0]);
   const rpmNeedle = makeNeedle(dials[1]);
   const airPsiNeedle = makeNeedle(dials[2]);
-  const fuelNeedle = makeNeedle(dials[3]);
+  const coolantNeedle = makeNeedle(dials[3]);
+  const fuelNeedle = makeNeedle(dials[4]);
+  const boostNeedle = makeNeedle(dials[5]);
 
   const warningLampMat = createEmissiveMaterial(
     scene,
@@ -2142,15 +2398,33 @@ export function createDashboardWithNeedles(
   );
   const warningLampMesh = CreateBox(
     `${prefix}-warn-lamp-mesh`,
-    { width: 0.021, height: 0.008, depth: 0.004 },
+    { width: 0.024, height: 0.008, depth: 0.004 },
     scene,
   );
   warningLampMesh.parent = parent;
-  warningLampMesh.position.set(0, 0.109, faceZ - 0.006);
+  warningLampMesh.position.set(0, -0.044, faceZ - 0.008);
   warningLampMesh.material = warningLampMat;
   allMeshes.push(warningLampMesh);
 
-  return {
+  let lastBacklight = -1;
+  const setBacklightIntensity = (level: number): void => {
+    const clamped = Math.max(0.35, Math.min(1.25, Number.isFinite(level) ? level : 0.75));
+    if (Math.abs(clamped - lastBacklight) < 0.02) return;
+    lastBacklight = clamped;
+    // Warm amber instrument glow that intensifies when headlights are switched on at night
+    dashFaceMat.emissiveColor = new Color3(
+      0.88 * clamped,
+      0.76 * clamped,
+      0.56 * clamped,
+    );
+    readoutMat.emissiveColor = new Color3(
+      0.96 * clamped,
+      0.86 * clamped,
+      0.68 * clamped,
+    );
+  };
+
+  const gauges: DashboardGauges = {
     speedNeedle,
     rpmNeedle,
     airPsiNeedle,
@@ -2163,6 +2437,26 @@ export function createDashboardWithNeedles(
     dashFaceTexture,
     readoutTexture,
   };
+
+  registerExtendedDashboard(gauges, {
+    coolantNeedle,
+    boostNeedle,
+    coolantMinC,
+    coolantMaxC,
+    boostMaxBar,
+    telltaleTexture,
+    telltaleMat,
+    dashFaceMat,
+    readoutMat,
+    dialCount: dials.length,
+    updateTelltales,
+    setBacklightIntensity,
+    dispose: () => {
+      telltaleTexture.dispose();
+    },
+  });
+
+  return gauges;
 }
 
 export function createSteeringWheelAssembly(
@@ -2173,32 +2467,60 @@ export function createSteeringWheelAssembly(
   mats: SharedVehicleMaterials,
   allMeshes: Mesh[],
 ): void {
+  const vinylMat = mats.dashVinylMat ?? mats.interiorTrimMat;
+  const brushedMat = mats.brushedMetalMat ?? mats.darkSteelMat;
+  const ribbedMat = mats.ribbedRubberMat ?? mats.rubberMat;
+  const chromeMat = mats.chromeMat ?? mats.darkSteelMat;
+
+  // Steering column shaft, ribbed dust bellows, sculpted shroud, ignition & dual stalks
   const columnBatch = new MeshBatch(scene, `${prefix}-steer-column`);
-  columnBatch.cyl(mats.darkSteelMat, 0.46, 0.065, { pos: [0, -0.18, 0] }, 10);
-  // Column shroud + indicator/wiper stalks
-  columnBatch.box(mats.interiorTrimMat, 0.13, 0.2, 0.13, { pos: [0, -0.06, 0] }, 0.035);
-  columnBatch.strut(mats.panelGapMat, new Vector3(-0.05, -0.02, 0), new Vector3(-0.19, 0.03, 0.02), 0.022, 8);
-  columnBatch.strut(mats.panelGapMat, new Vector3(0.05, -0.02, 0), new Vector3(0.19, 0.01, 0.02), 0.022, 8);
+  columnBatch.cyl(mats.darkSteelMat, 0.50, 0.072, { pos: [0, -0.22, 0] }, 12);
+  // Ribbed rubber column dust bellows where shaft enters the firewall
+  for (let r = 0; r < 3; r++) {
+    columnBatch.torus(ribbedMat, 0.105 - r * 0.008, 0.018, { pos: [0, -0.34 - r * 0.032, 0] });
+  }
+  // Sculpted upper column shroud + key ignition cylinder
+  columnBatch.box(vinylMat, 0.135, 0.21, 0.14, { pos: [0, -0.07, 0] }, 0.035);
+  columnBatch.cyl(chromeMat, 0.04, 0.028, { pos: [0.075, -0.06, -0.01], rot: [0, 0, Math.PI / 2] }, 10);
+  // Left stalk: turn signal + high-beam switch paddle
+  columnBatch.strut(mats.panelGapMat, new Vector3(-0.055, -0.02, 0), new Vector3(-0.21, 0.025, 0.02), 0.018, 8);
+  columnBatch.cyl(vinylMat, 0.045, 0.026, { pos: [-0.215, 0.028, 0.02], rot: [0, 0, Math.PI / 2 - 0.18] }, 10);
+  // Right stalk: exhaust retarder + windshield wiper paddle
+  columnBatch.strut(mats.panelGapMat, new Vector3(0.055, -0.02, 0), new Vector3(0.21, 0.015, 0.02), 0.018, 8);
+  columnBatch.cyl(vinylMat, 0.045, 0.026, { pos: [0.215, 0.016, 0.02], rot: [0, 0, Math.PI / 2 + 0.12] }, 10);
   columnBatch.build(columnPivot, allMeshes);
 
+  // Heavy-duty 4-spoke SnowRunner truck steering wheel
   const wheelBatch = new MeshBatch(scene, `${prefix}-steer-wheel`);
-  wheelBatch.torus(mats.rubberMat, 0.44, 0.04);
-  // Grip wraps at 10-and-2
-  for (const gripA of [0.7, Math.PI - 0.7]) {
-    wheelBatch.sphere(mats.panelGapMat, 0.085, {
-      pos: [Math.cos(gripA) * 0.22, 0, Math.sin(gripA) * 0.22],
-      scale: [1.5, 0.75, 0.75],
+  // Thick stitched matte-leather rim (diameter 0.42 m, grip thickness 0.042 m)
+  wheelBatch.torus(vinylMat, 0.42, 0.042);
+  // Ergonomic 9-and-3 & 10-and-2 sculpted thumb grip wraps
+  for (const gripA of [0.15, Math.PI - 0.15, 0.72, Math.PI - 0.72]) {
+    wheelBatch.sphere(ribbedMat, 0.078, {
+      pos: [Math.cos(gripA) * 0.21, 0, Math.sin(gripA) * 0.21],
+      scale: [1.45, 0.72, 0.72],
       rot: [0, -gripA, 0],
     }, 10);
   }
-  wheelBatch.capsule(mats.interiorTrimMat, 0.062, 0.05, { scale: [1.5, 0.7, 1] });
-  wheelBatch.cyl(mats.accentMat, 0.02, 0.055, { pos: [0, 0.045, 0] }, 14);
-  const spokeAngles = [Math.PI * 0.5, Math.PI * 1.18, Math.PI * 1.82];
+  // Padded center horn boss + brushed collar + embossed Himalaya/Kailash emblem
+  wheelBatch.cyl(vinylMat, 0.052, 0.145, { pos: [0, 0.008, 0] }, 18, 0.128);
+  wheelBatch.torus(brushedMat, 0.126, 0.010, { pos: [0, 0.032, 0] });
+  wheelBatch.cyl(brushedMat, 0.014, 0.068, { pos: [0, 0.036, 0] }, 16);
+  wheelBatch.box(chromeMat, 0.042, 0.008, 0.012, { pos: [0, 0.044, 0.006] }, 0.002);
+  wheelBatch.box(chromeMat, 0.028, 0.008, 0.012, { pos: [0, 0.044, -0.010] }, 0.002);
+
+  // 4 sculpted brushed-metal heavy-duty spokes (left, right, lower-left, lower-right)
+  // Upper-center stays wide open so the 6-dial instrument binnacle is 100% unobstructed!
+  const spokeAngles = [0.06, Math.PI - 0.06, -Math.PI * 0.34, -Math.PI * 0.66];
   for (const a of spokeAngles) {
-    wheelBatch.box(mats.darkSteelMat, 0.04, 0.024, 0.2, {
-      pos: [Math.cos(a) * 0.11, -0.01, Math.sin(a) * 0.11],
+    wheelBatch.box(brushedMat, 0.038, 0.022, 0.175, {
+      pos: [Math.cos(a) * 0.118, -0.006, Math.sin(a) * 0.118],
       rot: [0, -a + Math.PI / 2, 0],
-    }, 0.01);
+    }, 0.008);
+    // Decorative recessed bolt near rim junction
+    wheelBatch.cyl(chromeMat, 0.024, 0.010, {
+      pos: [Math.cos(a) * 0.165, 0.003, Math.sin(a) * 0.165],
+    }, 8);
   }
   wheelBatch.build(wheelPivot, allMeshes);
 }
@@ -2310,59 +2632,161 @@ export function createSeatedDriverCharacter(
     const arm = new MeshBatch(scene, `${prefix}-driver-arm-mesh-${side}`);
     arm.capsule(shirt, 0.05, 0.24, { pos: [side*0.01, -0.09, 0.09], rot: [0.75,0,side*0.18] }, 8);
     arm.capsule(skin, 0.04, 0.22, { pos: [-side*0.025, -0.13, 0.3], rot: [1.2,0,side*0.1] }, 8);
-    arm.sphere(skin, 0.052, { pos: [-side*0.035, -0.09, 0.44], scale: [0.85,1.15,0.7] }, 8);
+    // Gloves/hands at the 9-and-3 rim (dark worn leather driving gloves)
+    arm.capsule(mats.dashVinylMat ?? mats.rubberMat, 0.046, 0.06, { pos: [-side*0.032, -0.10, 0.41], rot: [1.18,0,side*0.1] }, 8);
+    arm.sphere(mats.dashVinylMat ?? mats.rubberMat, 0.056, { pos: [-side*0.035, -0.09, 0.44], scale: [0.88,1.18,0.74] }, 8);
     arm.build(pivot, allMeshes);
     armPivots.push(pivot);
   }
   return { occluderMeshes, armPivots };
 }
 
-/** Dash surround that frames the driver view: full-width dash top, centre
- * stack (radio/vents/switches), glovebox, grab handle, sun visors and an
- * overhead console. Parent root sits at dash-cluster height, vehicle
- * centre; geometry is relative to it. Emissive bits read at night. */
+/** SnowRunner-grade heavy cab interior: sculpted leather dash cowl & binnacle
+ * hood, brushed metal centre switch console with backlit rockers, yellow/red
+ * air-brake push-pull valves, floor-mounted animated gearstick & handbrake,
+ * passenger grab bar, A-pillar grab handles, twin sun visors, and overhead
+ * console with CB radio + hanging coiled mic cord. */
+export interface CabInteriorRig {
+  gearShifterPivot: TransformNode;
+  handbrakePivot: TransformNode;
+  shifterHandleMesh: Mesh | null;
+}
+
 export function createCabInteriorDetail(
   scene: Scene, prefix: string, parent: TransformNode,
   mats: SharedVehicleMaterials, allMeshes: Mesh[],
-): void {
+): CabInteriorRig {
+  const vinylMat = mats.dashVinylMat ?? mats.interiorTrimMat;
+  const brushedMat = mats.brushedMetalMat ?? mats.darkSteelMat;
+  const ribbedMat = mats.ribbedRubberMat ?? mats.rubberMat;
+  const chromeMat = mats.chromeMat ?? mats.darkSteelMat;
+  const yellowAirMat = createPbrMaterial(scene, `${prefix}-air-valve-yellow`, '#d9a422', 0.05, 0.42);
+  const redAirMat = createPbrMaterial(scene, `${prefix}-air-valve-red`, '#b82a22', 0.05, 0.42);
+
   const b = new MeshBatch(scene, `${prefix}-cab-interior`);
-  // Full-width dash top + face, sloping toward the windshield
-  b.box(mats.interiorTrimMat, 2.05, 0.09, 0.52, { pos: [0, 0.13, 0.1], rot: [0.1,0,0] }, 0.03);
-  b.box(mats.interiorTrimMat, 2.05, 0.34, 0.1, { pos: [0, -0.06, -0.08] }, 0.03);
-  b.box(mats.panelGapMat, 2.05, 0.025, 0.03, { pos: [0, 0.1, -0.12] }, 0.008);
-  // Centre stack: radio, vents, switch row, climate knobs
-  b.box(mats.panelGapMat, 0.42, 0.4, 0.06, { pos: [0, -0.02, -0.13] }, 0.02);
-  b.box(mats.headlightMat, 0.3, 0.1, 0.02, { pos: [0, 0.08, -0.17] }, 0.008);
-  for (const vx of [-0.13, 0.13]) {
+  // Full-width sculpted grained-leather dash top positioned cleanly BEHIND the 6-dial binnacle
+  b.box(vinylMat, 2.08, 0.075, 0.34, { pos: [0, 0.165, 0.20], rot: [0.06, 0, 0] }, 0.03);
+  // Lower dash knee-bolster panel sitting cleanly BELOW the 6-dial binnacle
+  b.box(vinylMat, 2.08, 0.26, 0.12, { pos: [0, -0.14, 0.02] }, 0.028);
+  // Padded upper eyebrow hood arching over each binnacle without slicing the dials
+  b.box(vinylMat, 0.68, 0.048, 0.19, { pos: [-0.56, 0.22, 0.02], rot: [0.14, 0, 0] }, 0.024);
+  b.box(vinylMat, 0.68, 0.048, 0.19, { pos: [0.56, 0.22, 0.02], rot: [0.14, 0, 0] }, 0.024);
+  // Defroster slit strip running along the windshield base
+  for (let d = -0.82; d <= 0.82; d += 0.27) {
+    b.box(mats.panelGapMat, 0.2, 0.012, 0.04, { pos: [d, 0.205, 0.24], rot: [0.06, 0, 0] }, 0.004);
+  }
+  // Ribbed rubber floor mat ridge at base of center tunnel
+  b.box(ribbedMat, 0.52, 0.035, 0.62, { pos: [0, -0.52, -0.26] }, 0.012);
+
+  // Angled brushed-metal centre switch console: GPS/radio screen, louvered vents,
+  // backlit rocker switch bank (AWD/Diff/Low/Hazard/Beacons/Work), climate knobs
+  b.box(brushedMat, 0.46, 0.44, 0.07, { pos: [0, -0.02, -0.135], rot: [0.12, 0, 0] }, 0.02);
+  b.box(mats.panelGapMat, 0.40, 0.38, 0.024, { pos: [0, -0.02, -0.165], rot: [0.12, 0, 0] }, 0.01);
+  // Auxiliary rugged telemetry / CB radio display
+  b.box(mats.headlightMat, 0.28, 0.088, 0.016, { pos: [0, 0.105, -0.182], rot: [0.12, 0, 0] }, 0.006);
+  // Twin louvered center air vents
+  for (const vx of [-0.125, 0.125]) {
+    b.box(mats.darkSteelMat, 0.16, 0.09, 0.018, { pos: [vx, 0.0, -0.176], rot: [0.12, 0, 0] }, 0.006);
     for (let s = 0; s < 3; s++) {
-      b.box(mats.darkSteelMat, 0.16, 0.016, 0.02, { pos: [vx, -0.03 - s*0.035, -0.165] }, 0.005);
+      b.box(mats.panelGapMat, 0.145, 0.014, 0.018, { pos: [vx, 0.028 - s * 0.028, -0.184], rot: [0.12, 0, 0] }, 0.004);
     }
   }
-  const switchMats = [mats.markerMat, mats.brakeMat, mats.leftSignalMat, mats.rightSignalMat, mats.markerMat];
+  // Heavy-duty backlit rocker switches (6 switches in two logical groups)
+  const switchMats = [
+    mats.markerMat, mats.brakeMat, mats.leftSignalMat,
+    mats.rightSignalMat, mats.markerMat, mats.brakeMat,
+  ];
   switchMats.forEach((m, i) => {
-    b.box(m, 0.045, 0.03, 0.02, { pos: [-0.14 + i*0.07, -0.17, -0.165] }, 0.006);
+    const sx = -0.145 + i * 0.058;
+    b.box(mats.panelGapMat, 0.044, 0.056, 0.016, { pos: [sx, -0.115, -0.174], rot: [0.12, 0, 0] }, 0.004);
+    b.box(m, 0.030, 0.026, 0.018, { pos: [sx, -0.112, -0.184], rot: [-0.08, 0, 0] }, 0.005);
   });
-  for (const kx of [-0.11, 0, 0.11]) {
-    b.cyl(mats.chromeMat, 0.03, 0.055, { pos: [kx, -0.26, -0.16], rot: [Math.PI/2,0,0] }, 12);
+  // Iconic yellow diamond Parking Brake valve + red octagonal Trailer Air Supply knob
+  b.cyl(chromeMat, 0.042, 0.022, { pos: [-0.09, -0.205, -0.172], rot: [Math.PI / 2, 0, 0] }, 10);
+  b.box(yellowAirMat, 0.054, 0.054, 0.024, { pos: [-0.09, -0.205, -0.202], rot: [0, 0, Math.PI / 4] }, 0.008);
+  b.cyl(chromeMat, 0.042, 0.022, { pos: [0.09, -0.205, -0.172], rot: [Math.PI / 2, 0, 0] }, 10);
+  b.cyl(redAirMat, 0.026, 0.058, { pos: [0.09, -0.205, -0.202], rot: [Math.PI / 2, 0, 0] }, 8);
+  // Rotary HVAC dials across lower edge
+  for (const kx of [-0.14, 0, 0.14]) {
+    b.cyl(chromeMat, 0.030, 0.048, { pos: [kx, -0.29, -0.16], rot: [Math.PI / 2, 0, 0] }, 12);
+    b.box(mats.panelGapMat, 0.01, 0.024, 0.012, { pos: [kx, -0.29, -0.178], rot: [0, 0, 0.4] }, 0.002);
   }
-  // Side vents + glovebox + passenger grab handle
-  for (const side of [-1,1]) {
+
+  // Side vents, glovebox, chrome latch & passenger steel grab bar
+  for (const side of [-1, 1]) {
     for (let s = 0; s < 3; s++) {
-      b.box(mats.darkSteelMat, 0.18, 0.016, 0.02, { pos: [side*0.88, 0.02 - s*0.035, -0.14] }, 0.005);
+      b.box(mats.darkSteelMat, 0.18, 0.016, 0.02, { pos: [side * 0.88, 0.02 - s * 0.035, -0.14] }, 0.005);
     }
   }
-  b.box(mats.interiorTrimMat, 0.52, 0.26, 0.04, { pos: [-0.62, -0.14, -0.13] }, 0.02);
-  b.box(mats.chromeMat, 0.16, 0.025, 0.025, { pos: [-0.62, -0.04, -0.16] }, 0.008);
+  b.box(vinylMat, 0.54, 0.27, 0.04, { pos: [-0.62, -0.14, -0.13] }, 0.02);
+  b.box(chromeMat, 0.16, 0.024, 0.024, { pos: [-0.62, -0.04, -0.16] }, 0.008);
   b.tube(mats.darkSteelMat, [
-    new Vector3(0.42, 0.02, -0.14), new Vector3(0.62, 0.06, -0.18), new Vector3(0.82, 0.02, -0.14),
-  ], 0.018, undefined, 8);
-  // Sun visors + overhead console with dome light (above windshield)
-  for (const side of [-1,1]) {
-    b.box(mats.headlinerMat, 0.68, 0.025, 0.24, { pos: [side*0.52, 0.78, 0.18], rot: [0.45,0,0] }, 0.01);
+    new Vector3(0.42, 0.02, -0.14), new Vector3(0.62, 0.065, -0.19), new Vector3(0.82, 0.02, -0.14),
+  ], 0.019, undefined, 8);
+
+  // Twin bolted A-pillar vertical entry grab handles (classic SnowRunner cue)
+  for (const side of [-1, 1]) {
+    b.tube(mats.darkSteelMat, [
+      new Vector3(side * 0.94, 0.24, 0.06),
+      new Vector3(side * 0.90, 0.44, 0.01),
+      new Vector3(side * 0.93, 0.64, 0.02),
+    ], 0.018, undefined, 8);
+    b.cyl(brushedMat, 0.025, 0.044, { pos: [side * 0.95, 0.24, 0.06], rot: [0, 0, Math.PI / 2] }, 8);
+    b.cyl(brushedMat, 0.025, 0.044, { pos: [side * 0.94, 0.64, 0.02], rot: [0, 0, Math.PI / 2] }, 8);
   }
-  b.box(mats.interiorTrimMat, 0.5, 0.07, 0.3, { pos: [0, 0.84, -0.02] }, 0.02);
-  b.box(mats.headlightMat, 0.2, 0.02, 0.12, { pos: [0, 0.8, -0.02] }, 0.008);
+
+  // Twin tinted sun visors + overhead console with CB radio box, channel LED, coiled mic cord & dome light
+  for (const side of [-1, 1]) {
+    b.box(mats.headlinerMat, 0.68, 0.026, 0.25, { pos: [side * 0.52, 0.78, 0.18], rot: [0.46, 0, 0] }, 0.01);
+  }
+  b.box(vinylMat, 0.64, 0.085, 0.32, { pos: [0, 0.84, -0.02] }, 0.022);
+  // CB radio unit mounted flush inside overhead console
+  b.box(mats.panelGapMat, 0.28, 0.056, 0.12, { pos: [-0.08, 0.79, -0.06] }, 0.01);
+  b.box(mats.markerMat, 0.068, 0.024, 0.012, { pos: [-0.14, 0.79, -0.122] }, 0.004);
+  // Hanging coiled CB microphone cord dropping subtly at top-center
+  b.tube(ribbedMat, [
+    new Vector3(-0.02, 0.76, -0.10),
+    new Vector3(0.02, 0.68, -0.12),
+    new Vector3(-0.01, 0.60, -0.11),
+    new Vector3(0.05, 0.63, -0.11),
+    new Vector3(0.08, 0.74, -0.08),
+  ], 0.007, undefined, 6);
+  // CB mic handset clip
+  b.box(vinylMat, 0.044, 0.072, 0.032, { pos: [0.085, 0.74, -0.09] }, 0.01);
+  // Overhead dome light
+  b.box(mats.headlightMat, 0.18, 0.02, 0.10, { pos: [0.16, 0.795, -0.02] }, 0.008);
   b.build(parent, allMeshes);
+
+  // Animated floor-mounted heavy truck gearstick (moves with telemetry.gear)
+  const gearShifterPivot = new TransformNode(`${prefix}-gear-shifter-piv`, scene);
+  gearShifterPivot.parent = parent;
+  gearShifterPivot.position.set(0.04, -0.50, -0.26);
+  const shifterBatch = new MeshBatch(scene, `${prefix}-gear-shifter`);
+  // Pleated rubber shift boot bellows
+  for (let r = 0; r < 3; r++) {
+    shifterBatch.torus(ribbedMat, 0.12 - r * 0.026, 0.022, { pos: [0, 0.02 + r * 0.03, 0] });
+  }
+  // Angled heavy steel shift lever + chrome collar + range splitter toggle + ergonomic knob
+  shifterBatch.strut(chromeMat, new Vector3(0, 0.06, 0), new Vector3(0, 0.44, -0.06), 0.024, 10);
+  shifterBatch.sphere(vinylMat, 0.068, { pos: [0, 0.47, -0.065], scale: [0.95, 1.25, 1.05] }, 12);
+  shifterBatch.box(mats.brakeMat, 0.024, 0.026, 0.024, { pos: [0, 0.485, -0.085] }, 0.005);
+  const shifterMeshes = shifterBatch.build(gearShifterPivot, allMeshes);
+
+  // Secondary mechanical park/trailer handbrake lever beside the shifter
+  const handbrakePivot = new TransformNode(`${prefix}-handbrake-piv`, scene);
+  handbrakePivot.parent = parent;
+  handbrakePivot.position.set(0.18, -0.48, -0.28);
+  const hbBatch = new MeshBatch(scene, `${prefix}-handbrake`);
+  hbBatch.box(ribbedMat, 0.055, 0.06, 0.14, { pos: [0, 0.02, 0] }, 0.015);
+  hbBatch.strut(mats.darkSteelMat, new Vector3(0, 0.04, 0), new Vector3(0, 0.26, -0.16), 0.022, 8);
+  hbBatch.cyl(mats.brakeMat, 0.075, 0.034, { pos: [0, 0.275, -0.17], rot: [Math.PI / 2 - 0.5, 0, 0] }, 10);
+  hbBatch.build(handbrakePivot, allMeshes);
+
+  return {
+    gearShifterPivot,
+    handbrakePivot,
+    shifterHandleMesh: shifterMeshes[0] ?? null,
+  };
 }
 
 export function createMirrorUnit(
@@ -2492,7 +2916,7 @@ export function createWindshieldCrackOverlay(
   );
   tex.hasAlpha = true;
   const ctx = tex.getContext();
-  ctx.clearRect(0, 0, 512, 256);
+  if (ctx) ctx.clearRect(0, 0, 512, 256);
   tex.update();
 
   const mat = new StandardMaterial(`${prefix}-crack-mat`, scene);
@@ -2553,6 +2977,45 @@ export function createTextPlate(
   return plate;
 }
 
+const headlightBeamCones = new WeakMap<SpotLight, { mesh: Mesh; mat: StandardMaterial }>();
+
+function createSoftHeadlightBeamTexture(scene: Scene, name: string): DynamicTexture | null {
+  try {
+    const tex = new DynamicTexture(`${name}-beam-grad`, { width: 64, height: 256 }, scene, false);
+    const ctx = tex.getContext() as unknown as CanvasRenderingContext2D | null;
+    if (!ctx) {
+      tex.dispose();
+      return null;
+    }
+    ctx.clearRect(0, 0, 64, 256);
+    const grad = ctx.createLinearGradient(0, 256, 0, 0);
+    grad.addColorStop(0.0, 'rgba(255, 244, 210, 0.0)');
+    grad.addColorStop(0.08, 'rgba(255, 242, 200, 0.55)');
+    grad.addColorStop(0.35, 'rgba(255, 236, 185, 0.22)');
+    grad.addColorStop(0.75, 'rgba(255, 228, 170, 0.06)');
+    grad.addColorStop(1.0, 'rgba(255, 224, 160, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 256);
+    tex.hasAlpha = true;
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    tex.update(false);
+    return tex;
+  } catch {
+    return null;
+  }
+}
+
+export function setHeadlightBeamVisibility(spot: SpotLight, intensityNorm: number): void {
+  const beam = headlightBeamCones.get(spot);
+  if (!beam) return;
+  const active = intensityNorm > 0.02;
+  beam.mesh.isVisible = active;
+  if (active) {
+    beam.mat.alpha = Math.min(0.16, 0.14 * intensityNorm);
+  }
+}
+
 export function createHeadlightSpotlight(
   scene: Scene,
   name: string,
@@ -2562,14 +3025,48 @@ export function createHeadlightSpotlight(
   const spot = new SpotLight(
     name,
     localPos,
-    new Vector3(0, -0.09, 1).normalize(),
-    Math.PI * 0.3,
-    1.6,
+    new Vector3(0, -0.14, 1).normalize(),
+    Math.PI * 0.48,
+    0.85,
     scene,
   );
   spot.parent = parent;
-  spot.range = 85;
+  spot.falloffType = Light.FALLOFF_STANDARD;
+  spot.innerAngle = Math.PI * 0.26;
+  spot.range = 140;
   spot.intensity = 0;
   spot.diffuse = new Color3(1.0, 0.95, 0.84);
+  spot.specular = new Color3(1.0, 0.95, 0.86);
+
+  // Feathered additive light-scatter cone using a smooth axial fade texture
+  // (zero hard cap edges, subtle glow near lens fading smoothly into distance).
+  const beamLen = 18;
+  const cone = CreateCylinder(
+    `${name}-beam-cone`,
+    { height: beamLen, diameterTop: 5.2, diameterBottom: 0.28, tessellation: 14, cap: Mesh.NO_CAP },
+    scene,
+  );
+  const coneMat = new StandardMaterial(`${name}-beam-mat`, scene);
+  const gradTex = createSoftHeadlightBeamTexture(scene, name);
+  coneMat.emissiveColor = new Color3(1.0, 0.92, 0.72);
+  coneMat.diffuseColor = new Color3(0, 0, 0);
+  coneMat.specularColor = new Color3(0, 0, 0);
+  if (gradTex) {
+    coneMat.emissiveTexture = gradTex;
+    coneMat.opacityTexture = gradTex;
+  }
+  coneMat.disableLighting = true;
+  coneMat.disableDepthWrite = true;
+  coneMat.backFaceCulling = false;
+  coneMat.alpha = gradTex ? 0.14 : 0.05;
+  coneMat.alphaMode = Engine.ALPHA_ADD;
+  cone.material = coneMat;
+  cone.parent = spot;
+  cone.position.set(0, -0.14 * (beamLen * 0.5), beamLen * 0.5 + 0.16);
+  cone.rotation.x = Math.PI / 2 + 0.14;
+  cone.isPickable = false;
+  cone.isVisible = false;
+  headlightBeamCones.set(spot, { mesh: cone, mat: coneMat });
+
   return spot;
 }

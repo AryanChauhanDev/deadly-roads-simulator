@@ -7,6 +7,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { CameraMode, DriveHand, VehicleSpec } from '../schemas/index.ts';
+import { registerExtendedCockpit } from './dashboardInstruments.ts';
 import {
   MeshBatch,
   addHeadlightUnit,
@@ -666,7 +667,7 @@ export function buildGarudaTruckBundle(
 
   const interiorRoot = new TransformNode(`${prefix}-cab-interior-root`, scene);
   interiorRoot.parent = bodyRoot;
-  createCabInteriorDetail(scene, prefix, interiorRoot, mats, allMeshes);
+  const cabInteriorRig = createCabInteriorDetail(scene, prefix, interiorRoot, mats, allMeshes);
   const cabCameraAnchor = new TransformNode(`${prefix}-cam-cab`, scene);
   cabCameraAnchor.parent = bodyRoot;
   const cabLookTarget = new TransformNode(`${prefix}-cam-cab-look`, scene);
@@ -676,8 +677,8 @@ export function buildGarudaTruckBundle(
     rhdXOffset,
     baseY: driverBaseY,
     baseZ: driverBaseZ,
-    cabCameraOffset: new Vector3(0, 1.12, -0.10),
-    cabLookOffset: new Vector3(0, -0.55, 12.0),
+    cabCameraOffset: new Vector3(0, 1.07, -0.06),
+    cabLookOffset: new Vector3(0, -0.68, 12.0),
     seatGroup,
     steeringColumnPivot,
     steeringWheelPivot,
@@ -689,6 +690,13 @@ export function buildGarudaTruckBundle(
     driverArmPivots: driverCharacter.armPivots,
     interiorRoot,
   };
+  registerExtendedCockpit(driverRig, {
+    shifterPivot: cabInteriorRig.gearShifterPivot,
+    backlightMats: [],
+    hasCbRadio: true,
+    hasGrabHandles: true,
+    hasAirBrakeKnobs: true,
+  });
 
   const mirrors: MirrorUnit[] = [
     createMirrorUnit(scene, prefix, 'left', bodyRoot, new Vector3(-1.24, 2.3, 2.32), -0.24, 0.2, 0.4, true, mats, allMeshes),
@@ -784,7 +792,7 @@ export function buildGarudaTruckBundle(
     coSeatGroup.position.set(-x, driverRig.baseY, driverRig.baseZ);
     driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.54, driverRig.baseZ + 0.52);
     driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.64, driverRig.baseZ + 0.70);
-    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.70, driverRig.baseZ + 0.70);
+    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.74, driverRig.baseZ + 0.62);
     driverRig.pedalsPivot.position.set(x, driverRig.baseY + 0.04, driverRig.baseZ + 0.56);
     driverRig.cabCameraAnchor.position.set(
       x + driverRig.cabCameraOffset.x,
