@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-12-20T17:45:22.966Z",
+  "version": "v0.9.9",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "captures": {
+    "menuVersion": "v0.9.9",
+    "boulderChicane": {
+      "hzText": "Zoji Scree Chicane · LANDSLIDE BOULDER CHICANE — Weave clean channel · CLEAN LINE",
+      "winchText": "WINCH 22m"
+    },
+    "cabCorduroy": {
+      "cabHzText": "Monsoon Corduroy Mire · CORDUROY MUD TRAP — Ride inner logs or use 4L + LOCK"
+    },
+    "sachBlackIce": {
+      "iceHzText": "Satrundi Black-Ice Switchback · BLACK ICE SHEET — Ease throttle & engage AWD + LOCK"
+    }
+  }
+}

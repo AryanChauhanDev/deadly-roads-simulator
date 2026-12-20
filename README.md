@@ -7,8 +7,8 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.8-D5B278?style=for-the-badge" alt="Build v0.9.8" />
-<img src="https://img.shields.io/badge/tests-1%2C300%20passing-brightgreen?style=for-the-badge" alt="1,300 tests passing" />
+<img src="https://img.shields.io/badge/build-v0.9.9-D5B278?style=for-the-badge" alt="Build v0.9.9" />
+<img src="https://img.shields.io/badge/tests-1%2C305%20passing-brightgreen?style=for-the-badge" alt="1,305 tests passing" />
 <img src="https://img.shields.io/badge/E2E-4%2F4%20passing-brightgreen?style=for-the-badge" alt="4/4 E2E passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
@@ -19,13 +19,19 @@
 
 </div>
 
-<img src="docs/graphics-overhaul/screenshots/v097-menu-1280.png" alt="DEADLY ROADS v0.9.7 3/4 Hero Main Menu — 12 Hardcore Maps & Garuda K-650 Expedition 6x4" width="100%" />
+<img src="docs/graphics-overhaul/screenshots/v099-menu-hardcore-1280.png" alt="DEADLY ROADS v0.9.9 Hardcore Menu — Sach Pass Glacial Cornice (5 hazards, Extreme)" width="100%" />
 
 ---
 
-## Screenshots (`v0.9.7` Genuine Gameplay Captures)
+## Screenshots (`v0.9.9` Genuine Gameplay Captures)
 
-Every screenshot below is captured directly from the live `v0.9.7` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
+Every screenshot below is captured directly from the live `v0.9.9` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
+
+| **Sach Pass — Black-Ice Switchback (`v0.9.9`, `WINCH 3m`)** | **Zoji Scree Boulder Chicane (`v0.9.9`, `CLEAN LINE` + `WINCH 22m`)** |
+| --- | --- |
+| ![Sach Pass Black-Ice Switchback](docs/graphics-overhaul/screenshots/v099-black-ice-sach-pass-1280.png) | ![Zoji Scree Chicane](docs/graphics-overhaul/screenshots/v099-boulder-chicane-winch-1280.png) |
+| **Monsoon Corduroy Mire — Cab View (`v0.9.9`, `+16.8%`)** | **Hardcore Route Grid (`v0.9.9`, Severe/Extreme + Hazards)** |
+| ![Monsoon Corduroy Mire Cab View](docs/graphics-overhaul/screenshots/v099-cab-hazard-drive-1280.png) | ![Hardcore Menu v0.9.9](docs/graphics-overhaul/screenshots/v099-menu-hardcore-1280.png) |
 
 | **SnowRunner 6-Dial Truck Cockpit (`v0.9.8` Sleek Wheel)** | **SnowRunner 6-Dial Bus Cockpit (`v0.9.8` Sleek Wheel)** |
 | --- | --- |
@@ -69,7 +75,11 @@ Every screenshot below is captured directly from the live `v0.9.7` WebGL2 build 
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.8` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.9` marker).*
+- **What's New in `v0.9.9`:**
+  - **50+ Reference-Game Tactical Set-Pieces (`TacticalHazardsSystem`):** 5 punishing-yet-fair archetypes across all 12 maps — `black_ice_sheet` (*SnowRunner Imandra*), `boulder_chicane` (*BeamNG / Expeditions*), `cliff_washout_pinch` (*ETS2 Kirkenes / Yungas*), `corduroy_mud_trap` (*SnowRunner Taymyr*), and `ridge_gale_saddle` — all with zero cliff guardrails and thin-instanced visuals.
+  - **All 12 Maps Hardened (`Difficulty 4–5`, 9 Extreme):** Tighter single-lane widths (`4.3–5.8 m`), sharper hairpin apex pinches, deeper gorges (`210–510 m`), higher switchback cycles (`3.2–7.0`), expanded mud/snow-rut zones (`>= 3` per map), and hazard counts shown right on Main Menu cards.
+  - **Live Mud/Ice/Gust Coupling + Quick-Winch & Skill Chain (`DrivingFunDirector`):** Physically couples `WaterfallsAndMudSystem.getMudDragAt` and `TacticalHazardsSystem.queryAt` into driving physics without modifying `src/physics/*`; adds **Quick-Winch (`Shift+W` / HUD / Mobile button)** with 3D taut amber-steel cable to inner-wall anchor bollards, **Live Off-Road Skill Chain & CR Banking** (`RAZOR EDGE`, `BOG CONQUEROR`, `CLEAN LINE`, `BLACK ICE SAVE`, `RETARDER DESCENT`, `NARROW PASS`), and **turbo wastegate flutter / chassis clatter / winch chirp** audio.
 - **Strict Authenticity Policy:** Zero guardrails, concrete safety barriers, or invisible cliff-edge walls on extreme routes; zero fabricated FPS claims; zero stolen/unlicensed brand assets.
 - **What's New in `v0.9.7`:**
   - **12 Distinct Hardcore Maps:** Added 5 new extreme passes (*Sach Pass Glacial Cornice*, *Yungas Mist Abyss*, *Spiti Shale Gorge*, *Karakoram Glacier Track*, *Siberian Taiga Mudway*) with full bridge/tunnel, waterfall, and mud/snow-rut coverage.

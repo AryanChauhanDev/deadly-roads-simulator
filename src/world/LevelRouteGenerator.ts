@@ -263,9 +263,9 @@ export function generateLevelRoadGraph(level: LevelSpec): RoadGraphSpec {
     const lengthM = Math.round(polyline * 1.03);
     const widthProfile: number[] = [];
     for (let i = 0; i < 10; i++) {
-      const pinch = Math.sin((i / 9) * Math.PI); // narrower mid-segment
-      const w = lerp(r.widthMaxM, r.widthMinM, 0.35 + 0.55 * pinch) + (rng() - 0.5) * 0.18;
-      widthProfile.push(Math.round(Math.min(6.0, Math.max(4.2, w)) * 10) / 10);
+      const pinch = Math.sin((i / 9) * Math.PI); // sharper hairpin pinch at mid-segment apexes
+      const w = lerp(r.widthMaxM, r.widthMinM, 0.48 + 0.50 * pinch) + (rng() - 0.5) * 0.16;
+      widthProfile.push(Math.round(Math.min(r.widthMaxM, Math.max(r.widthMinM, w)) * 10) / 10);
     }
     const baySNorms = isAlternateRoute || index === 4 ? [0.42 + rng() * 0.1] : [0.3 + rng() * 0.08, 0.7 + rng() * 0.08];
     return {

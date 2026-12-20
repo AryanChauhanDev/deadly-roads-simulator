@@ -2239,3 +2239,97 @@ body {
   }
   .dr-cliff-fill, .dr-progress-fill, .dr-rpm-fill { background: Highlight; }
 }
+
+/* ─── v0.9.9 Tactical Hazard Callouts, Quick-Winch & Live Skill Chain ─── */
+.dr-tactical-hazard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f4d38c;
+  background: rgba(24, 19, 13, 0.88);
+  border: 1px solid rgba(232, 163, 61, 0.72);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+}
+.dr-tactical-hazard-pill.is-clean {
+  color: #9be4b2;
+  border-color: rgba(74, 196, 118, 0.65);
+  background: rgba(12, 24, 18, 0.86);
+}
+.dr-skill-combo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff2cc;
+  background: rgba(34, 24, 10, 0.9);
+  border: 1px solid rgba(245, 179, 66, 0.82);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
+}
+.dr-skill-combo-pill.is-banked {
+  color: #a6f4c5;
+  border-color: rgba(72, 199, 116, 0.85);
+  background: rgba(13, 30, 20, 0.9);
+}
+.dr-skill-combo-pill.is-lost {
+  color: #ffb3a8;
+  border-color: rgba(235, 87, 87, 0.85);
+  background: rgba(36, 14, 14, 0.9);
+}
+.dr-skill-score {
+  color: #f5b342;
+}
+.dr-skill-timer {
+  position: relative;
+  width: 52px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.dr-skill-timer > span {
+  display: block;
+  height: 100%;
+  background: #f5b342;
+}
+.dr-touch-winch-btn {
+  order: 3;
+  flex-basis: auto;
+}
+.dr-touch-top-right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 176px;
+}
+.dr-winch-btn.is-ready,
+.dr-touch-winch-btn.is-ready {
+  color: #ffd47a;
+  border-color: rgba(245, 179, 66, 0.85);
+  background: rgba(62, 42, 12, 0.88);
+  animation: drWinchPulse 1.4s ease-in-out infinite;
+}
+.dr-winch-btn.is-active,
+.dr-touch-winch-btn.is-active {
+  color: #141008;
+  border-color: #f5b342;
+  background: #f5b342;
+}
+.dr-winch-btn:disabled,
+.dr-touch-winch-btn:disabled {
+  opacity: 0.46;
+}
+@keyframes drWinchPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 179, 66, 0.35); }
+  50% { box-shadow: 0 0 0 5px rgba(245, 179, 66, 0); }
+}

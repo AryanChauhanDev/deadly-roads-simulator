@@ -177,6 +177,9 @@ export interface MobileTouchControlsProps {
   cameraMode: CameraMode;
   onTouchInput: (input: TouchInputState) => void;
   onToggleHandbrake: () => void;
+  onToggleQuickWinch?: () => void;
+  winchAvailable?: boolean;
+  winchActive?: boolean;
   onToggleHeadlights: () => void;
   onToggleWipers?: () => void;
   onSignalLeft?: () => void;
@@ -249,6 +252,9 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   cameraMode,
   onTouchInput,
   onToggleHandbrake,
+  onToggleQuickWinch,
+  winchAvailable = false,
+  winchActive = false,
   onToggleHeadlights,
   onToggleWipers,
   onSignalLeft,
@@ -826,6 +832,17 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     >
       {/* Top-Right: Safe Pause & Camera Controls (never adjacent to throttle) */}
       <div className="dr-touch-top-right" data-testid="touch-top-actions">
+        {onToggleQuickWinch && (winchActive || winchAvailable) && (
+          <button
+            type="button"
+            className={`dr-touch-top-btn dr-touch-winch-btn${winchActive ? ' is-active' : ' is-ready'}`}
+            data-testid="touch-quick-winch"
+            aria-label={winchActive ? 'Release quick winch' : 'Engage quick winch'}
+            {...tapAction('winch', onToggleQuickWinch)}
+          >
+            <span>{winchActive ? 'PULL' : 'WINCH'}</span>
+          </button>
+        )}
         <button
           type="button"
           className="dr-touch-top-btn"

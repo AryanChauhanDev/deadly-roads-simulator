@@ -9,6 +9,7 @@ import type {
   WeatherId,
 } from '../schemas/index.ts';
 import { LEVELS, resolveSelectedLevel, selectLevelAndReload } from '../world/LevelCatalog.ts';
+import { LEVEL_TACTICAL_HAZARDS } from '../world/TacticalHazards.ts';
 import { generateLevelRoadGraph } from '../world/LevelRouteGenerator.ts';
 import {
   formatActionPrimaryKey,
@@ -45,7 +46,8 @@ function levelMeta(level: LevelSpec): string {
         : WEATHER_LABELS[level.weather];
   const season = level.season[0].toUpperCase() + level.season.slice(1);
   const length = LEVEL_LENGTH_KM.get(level.id)?.toFixed(1) ?? '—';
-  return `${precip} · ${season} · ${length} km · ${DIFFICULTY_LABELS[level.difficulty]}`;
+  const hazardCount = (LEVEL_TACTICAL_HAZARDS[level.id] ?? []).length;
+  return `${precip} · ${season} · ${length} km · ${hazardCount} hazards · ${DIFFICULTY_LABELS[level.difficulty]}`;
 }
 
 export interface MainMenuProps {

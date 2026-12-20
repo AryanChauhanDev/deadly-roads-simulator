@@ -65,6 +65,8 @@ export class ProceduralAudioEngine {
   private lastHissAtMs = 0;
   private lastImpactAtMs = 0;
   private lastRockfallAtMs = 0;
+  private lastFlutterAtMs = 0;
+  private lastClatterAtMs = 0;
   private sputterPhase = 0;
   private chimePhase = 0;
 
@@ -496,6 +498,79 @@ export class ProceduralAudioEngine {
 
     src.start(now);
     src.stop(now + dur + 0.05);
+  }
+
+  /** Turbo wastegate flutter ("chuff-chuff-pssh") on high-RPM throttle lift. */
+  public triggerTurboFlutter(intensity = 0.7): void {
+    if (!this.ctx || !this.initialized || !this.noiseBuffer || !this.masterGain) return;
+    const perfNow = performance.now();
+    if (perfNow - this.lastFlutterAtMs < 1400) return;
+    this.lastFlutterAtMs = perfNow;
+
+    const now = this.ctx.currentTime;
+    const amp = Math.max(0.08, Math.min(0.42, intensity * 0.28));
+    for (let i = 0; i < 3; i++) {
+      const start = now + i * 0.085;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1650 - i * 240, start);
+      bp.Q.setValueAtTime(3.2, start);
+      const gain = this.ctx.createGain();
+      const peak = amp * (1 - i * 0.26);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(peak, start + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.078);
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.masterGain);
+      src.start(start);
+      src.stop(start + 0.09);
+    }
+  }
+
+  /** Short metallic/stone chassis clatter over boulder scree & corduroy logs. */
+  public triggerChassisClatter(intensity = 0.55): void {
+    if (!this.ctx || !this.initialized || !this.noiseBuffer || !this.masterGain) return;
+    const perfNow = performance.now();
+    if (perfNow - this.lastClatterAtMs < 220) return;
+    this.lastClatterAtMs = perfNow;
+
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(220 + Math.random() * 140, now);
+    bp.Q.setValueAtTime(2.4, now);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(Math.max(0.06, Math.min(0.32, intensity * 0.26)), now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 0.11);
+  }
+
+  /** Mechanical ratchet chirp when tactical quick-winch attaches or releases. */
+  public triggerWinchChirp(engaged: boolean): void {
+    if (!this.ctx || !this.initialized || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(engaged ? 240 : 480, now);
+    osc.frequency.exponentialRampToValueAtTime(engaged ? 520 : 180, now + 0.16);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.2);
   }
 
   public setHorn(active: boolean): void {

@@ -29,6 +29,7 @@ import {
   type TouchInputState,
 } from '../engine/index.ts';
 import { CameraSpringSmoother, PoseSmoother } from '../engine/PoseSmoother.ts';
+import { DrivingFunDirector, type TacticalStatusSnapshot } from './DrivingFunDirector.ts';
 import { MISSIONS_CATALOG, MissionManager } from '../missions/MissionManager.ts';
 import {
   HeavyVehiclePhysics,
@@ -88,8 +89,10 @@ import {
   RoadGraphSampler,
   SkyAndDayNightSystem,
   SnowfallSystem,
+  TacticalHazardsSystem,
   TerrainChunkBuilder,
   WaterfallsAndMudSystem,
+  type TacticalHazardQueryResult,
   WeatherAndDisasterSystem,
   buildLevelProps,
   consumeLevelChange,
@@ -183,6 +186,8 @@ export interface UIStateSnapshot {
   activeLevel: LevelSpec;
   /** Latest non-blocking simulation-backed action/rejection feedback (§24.2). */
   actionFeedback: ActionFeedbackNotice | null;
+  /** v0.9.9 tactical hazard advisory, Quick-Winch & live Skill Chain state. */
+  tacticalStatus?: TacticalStatusSnapshot;
 }
 
 /** Mesh-name fragments that never earn a shadow-map draw (see GameController.isShadowCasterCandidate). */
@@ -243,6 +248,13 @@ export class GameController {
   private snowfallSystem: SnowfallSystem | null = null;
   private bridgesAndTunnels: BridgesAndTunnelsSystem | null = null;
   private waterfallsAndMud: WaterfallsAndMudSystem | null = null;
+  private tacticalHazards: TacticalHazardsSystem | null = null;
+  private drivingFun: DrivingFunDirector | null = null;
+  private lastTacticalStatus: TacticalStatusSnapshot | undefined = undefined;
+  private lastHazardRumble = 0;
+  private prevThrottleVal = 0;
+  private prevPlayerLateralM = 0;
+  private lastOncomingAiDistM = 999;
   private aiGlbAdapter: AiGlbAdapter | null = null;
   private vehiclePhysics: HeavyVehiclePhysics | null = null;
   private vehicleAnim: VehicleAnimationController | null = null;
@@ -504,6 +516,18 @@ export class GameController {
         this.originManager,
         this.heightField,
       );
+      this.tacticalHazards = new TacticalHazardsSystem();
+      this.tacticalHazards.buildForLevel(
+        scene,
+        this.roadGraph,
+        this.activeLevel.id,
+        this.originManager,
+        this.heightField,
+      );
+      this.drivingFun = new DrivingFunDirector(scene, (credits) => {
+        this.saveGame.credits += credits;
+        this.pushActionFeedback(`Skill bonus banked: +${credits} CR`, 'info', 2400);
+      });
       this.unsubs.push(
         this.originManager.onShift((shiftDelta) => {
           this.tyreTracks?.shiftBy(shiftDelta);
@@ -512,6 +536,7 @@ export class GameController {
           this.snowfallSystem?.rebase(shiftDelta);
           this.bridgesAndTunnels?.rebase(shiftDelta);
           this.waterfallsAndMud?.rebase(shiftDelta);
+          this.tacticalHazards?.rebase(shiftDelta);
         }),
       );
 
@@ -933,6 +958,7 @@ export class GameController {
       });
 
       this.waterfallsAndMud?.update(visualDt);
+      this.tacticalHazards?.update(visualDt);
       if (this.snowfallSystem && this.camera) {
         const snowEnabled = shouldEnableSnowfall(this.activeLevel);
         if (this.snowfallSystem.isEnabled() !== snowEnabled) {
@@ -987,11 +1013,68 @@ export class GameController {
       autoShiftAssist: this.saveGame.accessibility.autoShiftAssist,
     };
 
-    // 2. Step vehicle physics & Havok in lockstep
+    // 2. Step vehicle physics & Havok in lockstep with live mud/snow/tactical hazard coupling (v0.9.9)
+    const preTel = this.vehiclePhysics.getTelemetry();
+    const preDrivetrain = {
+      awd: preTel.awdEngaged,
+      diffLock: preTel.diffLock,
+      lowRange: preTel.lowRange,
+    };
+    const winchOn = this.drivingFun?.isWinchActive() ?? false;
+    const preHazard: TacticalHazardQueryResult = this.tacticalHazards
+      ? this.tacticalHazards.queryAt(worldPos, this.prevPlayerLateralM, preDrivetrain)
+      : {
+          active: false,
+          hazardId: null,
+          kind: null,
+          name: null,
+          advisory: null,
+          inCleanLine: true,
+          frictionMultiplier: 1,
+          equivalentFluidDepthM: 0,
+          lateralGustMps: 0,
+          rumbleAmp: 0,
+          surfaceOverride: null,
+        };
+    const preMud = this.waterfallsAndMud?.getMudDragAt(worldPos);
+    const mudDragScale = winchOn
+      ? 0.25
+      : preDrivetrain.lowRange && preDrivetrain.diffLock
+        ? 0.52
+        : preDrivetrain.awd || preDrivetrain.diffLock
+          ? 0.72
+          : 1.0;
+
     const telemetry = this.vehiclePhysics.step(dt, effectiveInput, {
-      sampleRoad: (wp, hint) => this.roadGraph.findClosestSample(wp, hint),
-      getWeatherState: () => this.weatherSystem.getWeatherState(),
-      getWaterDepthM: (wp) => this.chunkBuilder.getWaterCrossingDepth(wp).depthM,
+      sampleRoad: (wp, hint) => {
+        const s = this.roadGraph.findClosestSample(wp, hint);
+        if (preHazard.surfaceOverride) {
+          return { ...s, surface: preHazard.surfaceOverride };
+        }
+        if (preMud?.inMud) {
+          return { ...s, surface: 'mud' };
+        }
+        return s;
+      },
+      getWeatherState: () => {
+        const ws = this.weatherSystem.getWeatherState();
+        if (!preHazard.active) return ws;
+        const friBoost = winchOn ? 1.25 : 1.0;
+        return {
+          ...ws,
+          surfaceFrictionMultiplier: Math.max(
+            0.35,
+            Math.min(1.15, ws.surfaceFrictionMultiplier * preHazard.frictionMultiplier * friBoost),
+          ),
+          crosswindMps: ws.crosswindMps + preHazard.lateralGustMps,
+        };
+      },
+      getWaterDepthM: (wp) => {
+        const fordDepth = this.chunkBuilder.getWaterCrossingDepth(wp).depthM;
+        const mudDepth = preMud?.inMud ? preMud.depthM * mudDragScale : 0;
+        const hzDepth = preHazard.equivalentFluidDepthM * mudDragScale;
+        return Math.max(fordDepth, mudDepth, hzDepth);
+      },
       getOriginOffset: () => this.originManager.getOriginOffset(),
       sampleTerrainFallback: (wp) => {
         const y = this.heightField.sampleGroundHeight(wp.x, wp.z);
@@ -1063,6 +1146,7 @@ export class GameController {
         (newWorldPos.x - roadSample.worldPos.x) * roadSample.right.x +
         (newWorldPos.y - roadSample.worldPos.y) * roadSample.right.y +
         (newWorldPos.z - roadSample.worldPos.z) * roadSample.right.z;
+      this.prevPlayerLateralM = playerLateralM;
       this.latestLivingSnapshots = this.livingWorld.update({
         dt: visualDt,
         playerPose: {
@@ -1081,6 +1165,73 @@ export class GameController {
         weather: updatedWeather,
         rockfalls: this.weatherSystem.getRockfallStates(),
       });
+      let closestAi = 999;
+      for (const ai of this.latestLivingSnapshots.aiVehicles) {
+        const d = Math.hypot(ai.worldPos.x - newWorldPos.x, ai.worldPos.z - newWorldPos.z);
+        if (d < closestAi) closestAi = d;
+      }
+      this.lastOncomingAiDistM = closestAi;
+    }
+
+    // 5b. v0.9.9 Tactical Quick-Winch pull & Live Skill Chain Director
+    this.lastHazardRumble = Math.max(preHazard.rumbleAmp, preMud?.inMud ? 0.45 : 0);
+    if (this.drivingFun && this.tacticalHazards) {
+      Vector3.TransformNormalToRef(
+        this.simUnitForward,
+        this.vehicleBundle.chassisRoot.getWorldMatrix(),
+        this.simForwardVec,
+      );
+      const fwdDir = { x: this.simForwardVec.x, y: this.simForwardVec.y, z: this.simForwardVec.z };
+      const anchor = this.tacticalHazards.findBestWinchAnchor(newWorldPos, fwdDir, 28);
+      const funRes = this.drivingFun.update({
+        dt,
+        playerWorldPos: newWorldPos,
+        playerForwardDir: fwdDir,
+        originOffset: this.originManager.getOriginOffset(),
+        speedKmh: telemetry.speedKmh,
+        pitchDeg: telemetry.pitchDeg,
+        cliffEdgeDistM: telemetry.cliffEdgeDistM,
+        brake: effectiveInput.brake,
+        brakeHeatPct: telemetry.brakeHeatPct,
+        lowRange: telemetry.lowRange,
+        diffLock: telemetry.diffLock,
+        awdEngaged: telemetry.awdEngaged,
+        retarderActive: telemetry.retarderActive,
+        inMudBog: Boolean(preMud?.inMud),
+        hazard: preHazard,
+        nearestAnchor: anchor,
+        closestOncomingAiDistM: this.lastOncomingAiDistM,
+        collisionImpulse: this.lastCollisionImpulse,
+      });
+      this.lastTacticalStatus = funRes.status;
+      if (funRes.eventSound === 'winch_attach') this.audio.triggerWinchChirp(true);
+      else if (funRes.eventSound === 'winch_release') this.audio.triggerWinchChirp(false);
+      if (funRes.winchPull.active && this.vehiclePhysics.physicsBody) {
+        const vel = new Vector3();
+        this.vehiclePhysics.physicsBody.getLinearVelocityToRef(vel);
+        const along = vel.x * funRes.winchPull.dirX + vel.y * funRes.winchPull.dirY + vel.z * funRes.winchPull.dirZ;
+        if (along < 3.8) {
+          const boost = Math.min(3.8 - along, 4.2 * dt);
+          vel.x += funRes.winchPull.dirX * boost;
+          vel.y += funRes.winchPull.dirY * boost * 0.45;
+          vel.z += funRes.winchPull.dirZ * boost;
+          this.vehiclePhysics.physicsBody.setLinearVelocity(vel);
+        }
+      }
+    }
+
+    // Turbo wastegate flutter on high-RPM lift + undercarriage clatter on rough set-pieces
+    const redline = this.vehiclePhysics.spec.redlineRpm;
+    if (
+      this.prevThrottleVal > 0.68 &&
+      effectiveInput.throttle < 0.18 &&
+      telemetry.rpm > redline * 0.72
+    ) {
+      this.audio.triggerTurboFlutter(Math.min(1, telemetry.rpm / redline));
+    }
+    this.prevThrottleVal = effectiveInput.throttle;
+    if (this.lastHazardRumble > 0.65 && telemetry.speedKmh > 12) {
+      this.audio.triggerChassisClatter(this.lastHazardRumble * Math.min(1, telemetry.speedKmh / 28));
     }
 
     // 6. Vehicle animations & Audio (60 Hz visual cadence)
@@ -1582,7 +1733,8 @@ export class GameController {
     this.camImpactShake *= Math.exp(-6 * safeDt);
     const surface = this.vehiclePhysics?.lastRoadSample?.surface ?? 'gravel';
     const surfaceAmp =
-      surface === 'tarmac' ? 0.12 : surface === 'mud' ? 0.32 : surface === 'water_crossing' ? 0.55 : surface === 'rock' ? 0.8 : 0.5;
+      (surface === 'tarmac' ? 0.12 : surface === 'mud' ? 0.32 : surface === 'water_crossing' ? 0.55 : surface === 'rock' ? 0.8 : 0.5) +
+      this.lastHazardRumble * 0.48;
     const shakeAmp =
       (surfaceAmp * Math.min(1, speedKmh / 45) * 0.05 + this.camImpactShake * 0.09) * shakeModeAmp;
     const t = this.camShakeTime;
@@ -1902,6 +2054,7 @@ export class GameController {
       minimap: this.buildMinimapData(snap),
       activeLevel: this.activeLevel,
       actionFeedback: activeFeedback,
+      tacticalStatus: this.lastTacticalStatus,
     });
   }
 
@@ -2041,12 +2194,16 @@ export class GameController {
     }
   }
 
-  private pushActionFeedback(message: string, severity: 'info' | 'warn' = 'warn'): void {
+  private pushActionFeedback(
+    message: string,
+    severity: 'info' | 'warn' = 'warn',
+    durationMs = 2800,
+  ): void {
     this.actionFeedback = {
       id: ++this.actionFeedbackSeq,
       message,
       severity,
-      expiresAtMs: Date.now() + 2800,
+      expiresAtMs: Date.now() + durationMs,
     };
     this.emitUiState();
   }
@@ -2193,6 +2350,15 @@ export class GameController {
       return;
     }
     this.inputManager.triggerAction(action);
+  }
+
+  public toggleQuickWinch(): void {
+    if (!this.drivingFun) return;
+    const engaged = this.drivingFun.toggleWinch();
+    if (engaged) {
+      this.pushActionFeedback('Quick-Winch engaged — pulling toward anchor', 'info', 1800);
+    }
+    this.emitUiState();
   }
 
   public setTouchInput(partial: Partial<TouchInputState>): void {
@@ -2596,6 +2762,10 @@ export class GameController {
     this.bridgesAndTunnels = null;
     this.waterfallsAndMud?.dispose();
     this.waterfallsAndMud = null;
+    this.tacticalHazards?.dispose();
+    this.tacticalHazards = null;
+    this.drivingFun?.dispose();
+    this.drivingFun = null;
     this.aiGlbAdapter?.dispose();
     this.aiGlbAdapter = null;
     this.livingWorld?.dispose();

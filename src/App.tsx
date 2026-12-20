@@ -303,6 +303,21 @@ export const App: React.FC = () => {
       } else if (
         !hasSystemMod &&
         ev.shiftKey &&
+        ev.code === 'KeyW' &&
+        !typing &&
+        uiState?.initialized &&
+        !uiState.inMenu &&
+        !garageOpen &&
+        !settingsOpen &&
+        !worldMapOpen &&
+        !touchEditorOpen &&
+        !tutorialOpen
+      ) {
+        ev.preventDefault();
+        controllerRef.current?.toggleQuickWinch();
+      } else if (
+        !hasSystemMod &&
+        ev.shiftKey &&
         hudCodes.includes(ev.code) &&
         !typing &&
         !garageOpen &&
@@ -444,6 +459,7 @@ export const App: React.FC = () => {
   const handleToggleAwd = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_awd'), []);
   const handleToggleRetarder = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_retarder'), []);
   const handleToggleHandbrake = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_handbrake'), []);
+  const handleToggleQuickWinch = useCallback(() => controllerRef.current?.toggleQuickWinch(), []);
   const handleToggleHeadlights = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_headlights'), []);
   const handleToggleWipers = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_wipers'), []);
   const handleToggleDoors = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_doors'), []);
@@ -518,6 +534,8 @@ export const App: React.FC = () => {
                 audioMuted={uiState.audioMuted}
                 accessibility={uiState.saveGame.accessibility}
                 actionFeedback={uiState.actionFeedback}
+                tacticalStatus={uiState.tacticalStatus}
+                onToggleQuickWinch={handleToggleQuickWinch}
                 swUpdatePending={swUpdatePending}
                 touchControlsActive={touchControlsActive}
                 onCycleCamera={handleCycleCamera}
@@ -575,6 +593,9 @@ export const App: React.FC = () => {
                   cameraMode={uiState.debugSnapshot.cameraMode}
                   onTouchInput={handleTouchInput}
                   onToggleHandbrake={handleToggleHandbrake}
+                  onToggleQuickWinch={handleToggleQuickWinch}
+                  winchAvailable={uiState.tacticalStatus?.winchAvailable}
+                  winchActive={uiState.tacticalStatus?.winchActive}
                   onToggleHeadlights={handleToggleHeadlights}
                   onToggleWipers={handleToggleWipers}
                   onSignalLeft={handleSignalLeft}

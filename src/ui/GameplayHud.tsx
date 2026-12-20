@@ -11,6 +11,7 @@ import type {
   WeatherId,
 } from '../schemas/index.ts';
 import type { ActionFeedbackNotice, MinimapData } from '../game/GameController.ts';
+import type { TacticalStatusSnapshot } from '../game/DrivingFunDirector.ts';
 import {
   formatActionPrimaryKey,
   getActionCapability,
@@ -56,6 +57,8 @@ export interface GameplayHudProps {
   audioMuted: boolean;
   accessibility: AccessibilitySettings;
   actionFeedback?: ActionFeedbackNotice | null;
+  tacticalStatus?: TacticalStatusSnapshot;
+  onToggleQuickWinch?: () => void;
   swUpdatePending?: boolean;
   touchControlsActive?: boolean;
   onCycleCamera: () => void;
@@ -147,6 +150,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   audioMuted,
   accessibility,
   actionFeedback = null,
+  tacticalStatus,
+  onToggleQuickWinch,
   swUpdatePending = false,
   touchControlsActive = false,
   onCycleCamera,
@@ -369,6 +374,29 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
         </div>
 
         <div className="dr-hud-quick-actions" aria-label="HUD Quick Actions">
+          {onToggleQuickWinch && (
+            <button
+              type="button"
+              className={`dr-hud-icon-btn dr-winch-btn${tacticalStatus?.winchActive ? ' is-active' : tacticalStatus?.winchAvailable ? ' is-ready' : ''}`}
+              data-testid="btn-quick-winch"
+              disabled={!tacticalStatus?.winchActive && !tacticalStatus?.winchAvailable}
+              onClick={() => {
+                playUiSound('click');
+                onToggleQuickWinch();
+              }}
+              title="Quick Winch (Shift+W)"
+            >
+              <span>
+                {tacticalStatus?.winchActive
+                  ? `WINCH ${tacticalStatus.winchRemainingS.toFixed(1)}s`
+                  : tacticalStatus?.winchCooldownS && tacticalStatus.winchCooldownS > 0
+                    ? `WINCH ${tacticalStatus.winchCooldownS.toFixed(0)}s`
+                    : tacticalStatus?.winchAvailable
+                      ? `WINCH ${Math.round(tacticalStatus.winchAnchorDistM)}m`
+                      : 'WINCH'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className="dr-hud-icon-btn"
@@ -497,6 +525,41 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
 
       {/* Reserved Upper-Center Warning Band (never overlaps central vanishing point) */}
       <div className="dr-hud-warning-band" aria-live="polite">
+        {tacticalStatus?.activeHazard && !cliffFall && (
+          <div
+            className={`dr-tactical-hazard-pill${tacticalStatus.activeHazard.inCleanLine ? ' is-clean' : ''}`}
+            role="status"
+            data-testid="hud-tactical-hazard"
+          >
+            <IconHazard size={14} />
+            <span>
+              <strong>{tacticalStatus.activeHazard.name}</strong> · {tacticalStatus.activeHazard.advisory}
+              {tacticalStatus.activeHazard.inCleanLine ? ' · CLEAN LINE' : ''}
+            </span>
+          </div>
+        )}
+        {tacticalStatus && (tacticalStatus.skillCombo.comboPoints > 0 || tacticalStatus.skillCombo.justBankedCr > 0 || tacticalStatus.skillCombo.comboLostFlash) && (
+          <div
+            className={`dr-skill-combo-pill${tacticalStatus.skillCombo.comboLostFlash ? ' is-lost' : tacticalStatus.skillCombo.justBankedCr > 0 ? ' is-banked' : ''}`}
+            data-testid="hud-skill-combo"
+          >
+            {tacticalStatus.skillCombo.comboLostFlash ? (
+              <span>COMBO LOST</span>
+            ) : tacticalStatus.skillCombo.justBankedCr > 0 && tacticalStatus.skillCombo.comboPoints === 0 ? (
+              <span>BANKED +{tacticalStatus.skillCombo.justBankedCr} CR</span>
+            ) : (
+              <>
+                <span className="dr-skill-label">{tacticalStatus.skillCombo.activeSkillLabel ?? 'SKILL CHAIN'}</span>
+                <span className="dr-mono dr-skill-score">
+                  {tacticalStatus.skillCombo.comboPoints} × {tacticalStatus.skillCombo.comboMultiplier.toFixed(1)}
+                </span>
+                <span className="dr-skill-timer">
+                  <span style={{ width: `${tacticalStatus.skillCombo.bankTimerPct}%` }} />
+                </span>
+              </>
+            )}
+          </div>
+        )}
         {cliffFall && (
           <div className="dr-cliff-fall-banner" role="alert" data-testid="hud-cliff-fall-warning">
             <IconHazard size={16} />

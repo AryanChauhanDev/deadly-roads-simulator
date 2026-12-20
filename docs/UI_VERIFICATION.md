@@ -119,3 +119,15 @@ Per §25.12, unknown/unverified criteria are explicitly withheld and never award
   - Canvas-textured rugged `CH 19 · 27.185 MHz · GPS LOCK` CB/GPS display replacing flat glowing white box.
   - Warm cab interior `PointLight` fill + balanced night LCD glow (`no washout`).
 - **Verification:** `npm run typecheck` (0 errors), `npm run test:unit` (35/35 suites, 1,300/1,300 PASS), `npm run build` (`967 ms`), `src/physics/*` untouched.
+
+## `v0.9.9` — Extreme Reference-Game Set-Pieces, Live Mud/Ice/Gust Coupling & Tactical Driving Fun Loop
+
+- **Unit & Integration Gate:** `36/36` suites, **`1,305/1,305` tests PASS** (including `tests/unit/hardcoreFunV099.test.ts`).
+- **Physics Guard:** `git diff --name-only HEAD -- src/physics` is **EMPTY** (`PHYSICS CLEAN`).
+- **Typecheck & Build:** `tsc --noEmit` (0 errors) and `vite build` (`972 ms`, PWA 183 entries).
+- **Playwright E2E (`tests/e2e/`):** `4/4` desktop specs PASS (`deadly-roads` 2/2 + `expedition-boot` 2/2); `2/2` mobile `expedition-boot` PASS. Pre-existing mobile `deadly-roads` test timed out looking for desktop `hud-camera-btn` (hidden by `.dr-hud-touch-active` CSS). Inspection of its screenshot caught a `WINCH` button wrap overlap on `390×844` portrait — fixed by rendering `touch-quick-winch` only when an anchor is active/in-range and wrapping it onto row 2 (`order: 3`).
+- **Visual QA (`scripts/v099-hardcore-fun-qa.mjs`, 1280×720, `0` console / page errors):**
+  - `v099-menu-hardcore-1280.png` — `v0.9.9` badge, `Sach Pass Glacial Cornice · 5 hazards · Extreme`, snowfall over Garuda K-650.
+  - `v099-boulder-chicane-winch-1280.png` — `Zoji Scree Chicane · CLEAN LINE`, pulsing `WINCH 22m`, inner-wall anchor bollards & scree boulders.
+  - `v099-cab-hazard-drive-1280.png` — `Monsoon Corduroy Mire`, brushed 6-dial cockpit, sleek wheel, `WINCH 6m`, corduroy logs ahead on `+16.8%` grade.
+  - `v099-black-ice-sach-pass-1280.png` — `Satrundi Black-Ice Switchback`, `WINCH 3m`, storm snowfall, blue-white black-ice slabs curving along sheer drop.

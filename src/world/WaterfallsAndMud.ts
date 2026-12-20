@@ -249,16 +249,24 @@ const LEVEL_MUD_ZONES: Readonly<Record<LevelId, readonly MudPlacementSpec[]>> = 
     { id: 'rut-snw-03', kind: 'snow_rut', name: 'Whiteout Deep Tracks', segmentId: 'seg-main-04', sNorm: 0.42, lengthM: 34, maxDepthM: 0.3, maxDragMultiplier: 2.0 },
   ],
   'border-checkpoint': [
-    { id: 'mud-brd-01', kind: 'mud_patch', name: 'Checkpoint Convoy Ruts', segmentId: 'seg-main-03', sNorm: 0.58, lengthM: 28, maxDepthM: 0.23, maxDragMultiplier: 1.78 },
+    { id: 'mud-brd-01', kind: 'mud_patch', name: 'Checkpoint Convoy Ruts', segmentId: 'seg-main-03', sNorm: 0.58, lengthM: 32, maxDepthM: 0.28, maxDragMultiplier: 1.92 },
+    { id: 'mud-brd-02', kind: 'mud_patch', name: 'Kargil Thaw Slurry', segmentId: 'seg-main-01', sNorm: 0.44, lengthM: 30, maxDepthM: 0.26, maxDragMultiplier: 1.88 },
+    { id: 'mud-brd-03', kind: 'mud_patch', name: 'Picket Clay Trench', segmentId: 'seg-main-04', sNorm: 0.38, lengthM: 34, maxDepthM: 0.29, maxDragMultiplier: 1.96 },
   ],
   'autumn-forest': [
-    { id: 'mud-aut-01', kind: 'mud_patch', name: 'Glade Leaf-Mud Ruts', segmentId: 'seg-main-03', sNorm: 0.56, lengthM: 26, maxDepthM: 0.21, maxDragMultiplier: 1.68 },
+    { id: 'mud-aut-01', kind: 'mud_patch', name: 'Glade Leaf-Mud Ruts', segmentId: 'seg-main-03', sNorm: 0.56, lengthM: 32, maxDepthM: 0.26, maxDragMultiplier: 1.86 },
+    { id: 'mud-aut-02', kind: 'mud_patch', name: 'Pine Creek Seepage', segmentId: 'seg-main-01', sNorm: 0.48, lengthM: 28, maxDepthM: 0.24, maxDragMultiplier: 1.8 },
+    { id: 'mud-aut-03', kind: 'mud_patch', name: 'Timber Haul Bog', segmentId: 'seg-main-04', sNorm: 0.42, lengthM: 34, maxDepthM: 0.28, maxDragMultiplier: 1.94 },
   ],
   'night-ridge': [
-    { id: 'mud-ngt-01', kind: 'mud_patch', name: 'Ford Runout Ruts', segmentId: 'seg-main-01', sNorm: 0.66, lengthM: 24, maxDepthM: 0.2, maxDragMultiplier: 1.65 },
+    { id: 'mud-ngt-01', kind: 'mud_patch', name: 'Ford Runout Ruts', segmentId: 'seg-main-01', sNorm: 0.66, lengthM: 30, maxDepthM: 0.26, maxDragMultiplier: 1.86 },
+    { id: 'mud-ngt-02', kind: 'mud_patch', name: 'Moonlit Mire Shelf', segmentId: 'seg-main-02', sNorm: 0.36, lengthM: 32, maxDepthM: 0.27, maxDragMultiplier: 1.9 },
+    { id: 'mud-ngt-03', kind: 'mud_patch', name: 'Shadow Creek Slush', segmentId: 'seg-main-04', sNorm: 0.58, lengthM: 30, maxDepthM: 0.25, maxDragMultiplier: 1.84 },
   ],
   'desert-canyon': [
-    { id: 'mud-des-01', kind: 'mud_patch', name: 'Dry Wash Soft Silt', segmentId: 'seg-main-02', sNorm: 0.52, lengthM: 24, maxDepthM: 0.16, maxDragMultiplier: 1.48 },
+    { id: 'mud-des-01', kind: 'mud_patch', name: 'Dry Wash Soft Silt', segmentId: 'seg-main-02', sNorm: 0.52, lengthM: 30, maxDepthM: 0.22, maxDragMultiplier: 1.72 },
+    { id: 'mud-des-02', kind: 'mud_patch', name: 'Arroyo Sand Trap', segmentId: 'seg-main-01', sNorm: 0.46, lengthM: 28, maxDepthM: 0.2, maxDragMultiplier: 1.66 },
+    { id: 'mud-des-03', kind: 'mud_patch', name: 'Red Mesa Silt Dip', segmentId: 'seg-main-04', sNorm: 0.54, lengthM: 30, maxDepthM: 0.22, maxDragMultiplier: 1.74 },
   ],
   'sach-pass': [
     { id: 'rut-sac-01', kind: 'snow_rut', name: 'Satrundi Melt Slush Trench', segmentId: 'seg-main-01', sNorm: 0.46, lengthM: 34, maxDepthM: 0.3, maxDragMultiplier: 2.02 },
@@ -271,8 +279,9 @@ const LEVEL_MUD_ZONES: Readonly<Record<LevelId, readonly MudPlacementSpec[]>> = 
     { id: 'mud-yun-03', kind: 'mud_patch', name: 'Cloud-Mist Mud Trench', segmentId: 'seg-main-03', sNorm: 0.4, lengthM: 34, maxDepthM: 0.3, maxDragMultiplier: 2.0 },
   ],
   'spiti-gorge': [
-    { id: 'mud-spi-01', kind: 'mud_patch', name: 'Kaza Flash-Silt Crossing', segmentId: 'seg-main-02', sNorm: 0.44, lengthM: 28, maxDepthM: 0.22, maxDragMultiplier: 1.72 },
-    { id: 'mud-spi-02', kind: 'mud_patch', name: 'Losar Loose Shale Trench', segmentId: 'seg-main-04', sNorm: 0.52, lengthM: 30, maxDepthM: 0.24, maxDragMultiplier: 1.78 },
+    { id: 'mud-spi-01', kind: 'mud_patch', name: 'Kaza Flash-Silt Crossing', segmentId: 'seg-main-02', sNorm: 0.44, lengthM: 32, maxDepthM: 0.26, maxDragMultiplier: 1.88 },
+    { id: 'mud-spi-02', kind: 'mud_patch', name: 'Losar Loose Shale Trench', segmentId: 'seg-main-04', sNorm: 0.52, lengthM: 34, maxDepthM: 0.28, maxDragMultiplier: 1.94 },
+    { id: 'mud-spi-03', kind: 'mud_patch', name: 'Chicham Glacial Seepage', segmentId: 'seg-main-01', sNorm: 0.46, lengthM: 30, maxDepthM: 0.25, maxDragMultiplier: 1.85 },
   ],
   'karakoram-glacier': [
     { id: 'rut-kar-01', kind: 'snow_rut', name: 'Hunza Glacier Moraine Ruts', segmentId: 'seg-main-01', sNorm: 0.42, lengthM: 34, maxDepthM: 0.3, maxDragMultiplier: 2.04 },
