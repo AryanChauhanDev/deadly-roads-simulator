@@ -20,7 +20,7 @@ Action key: **Have** = already in game · **Now** = implemented Milestone 3 ·
 | Distant atmosphere / haze / ridges | MSFS, RDR2 | Fog + haze; M3 snow-ridge haze rings, golden hour, cloud-shadow fake | Now |
 | Settlements / roadside life | RDR2, GTA V, ETS2 | M3 stone houses, tea stall, chorten, prayer wheels, debris/closure signs | Now |
 | Vehicle fleet breadth | SnowRunner 40+, FH5/GT7 hundreds, ETS2 licensed | M3: 150 original GLB (50 truck/50 bus/50 tractor), all distinct | Now |
-| Garage / showroom + spec sheets | FH5 Forzavista, GT7, SnowRunner garage | M3/M9 split-rail 3D Showroom (`46.3%` open center live turntable), tabs/search/sort/specs/paint/upgrades | Have / M9 |
+| Garage / showroom + spec sheets | FH5 Forzavista, GT7, SnowRunner garage | M3/M9 split-rail 3D Showroom (`44.5%` / `570px` open center live turntable at `1280×720`), tabs/search/sort/specs/paint/upgrades | Have / M9 |
 | Customization with real visual change | SnowRunner addons, ETS2 tuning, FH5 | Paint/accent/upgrades pre-existing; fleet paint via catalog | Have / Now |
 | Contracts / tasks / contests | SnowRunner, ETS2 jobs | Missions pre-existing; M3 contracts board polish | Now |
 | Progression XP / levels / unlocks | SnowRunner rank, ETS2 skills, FH5 accolades | Economy/save pre-existing; M3 XP/level from real stats | Now |
