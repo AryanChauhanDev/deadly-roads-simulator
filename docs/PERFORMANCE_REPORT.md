@@ -59,3 +59,10 @@ M6 (2026-12-18): graphics/environment only — lighting/sky/fog, terrain splat s
 
 ## M7 defect fixes (2026-12-18)
 See docs/graphics-overhaul/MILESTONE7_REPORT.md. Typecheck clean, 97/97 tests, build pass, browser QA zero errors, FPS badge real changing number. SwiftShader ≠ Mac GPU.
+
+## 2026-12-20 — Milestone 9 (`v0.9.5`) Hot-Loop CPU/React Reduction & Headless SwiftShader Capture (NOT GPU FPS)
+- Hot-loop CPU reductions shipped in `src/game/GameController.ts`, `src/ui/GameplayHud.tsx`, `src/ui/Minimap.tsx`, and `src/App.tsx`:
+  - Moved `chunkStreamer.requestAround`, `materials.updateWaterAnimation`, `skySystem.update`, and `wheelContacts` out of the 120 Hz fixed physics substep loop into 60 Hz `visualTick` (physics solver stays 120 Hz).
+  - Removed hot-loop `new Vector3()` allocations via scratch vectors; cached `playerInteriorMeshes` on vehicle spawn; single `pollGamepad()` call per UI snapshot; `React.memo` on `GameplayHud` & `Minimap` (with route-bounds memoization & pose dirty-skip); stabilized `App.tsx` callbacks with `useCallback`; zero `backdrop-filter: blur(...)` in driving HUD/touch controls.
+- Headless Chromium + SwiftShader CPU WebGL2 capture (`v22-qa-metrics.json`, `desktop1280ChaseTruck`, Medium preset, full scene): `0.8 FPS` SwiftShader CPU raster, `913` draw calls, `0` console/page errors; mobile landscape `844×390` Low tier: `1.5–4.8 FPS` SwiftShader CPU raster.
+- **Physical Mac and iPhone 17 GPU FPS remain UNVERIFIED** until tested directly on owner hardware.

@@ -25,6 +25,7 @@ import {
   InputManager,
   PerformanceGovernor,
   type DiscreteInputAction,
+  type InputContext,
   type TouchInputState,
 } from '../engine/index.ts';
 import { MISSIONS_CATALOG, MissionManager } from '../missions/MissionManager.ts';
@@ -137,6 +138,12 @@ export interface PhotoCameraState {
   fovRad: number;
 }
 
+export interface ActionFeedbackNotice {
+  id: number;
+  message: string;
+  severity: 'info' | 'warn';
+}
+
 export interface UIStateSnapshot {
   initialized: boolean;
   paused: boolean;
@@ -167,6 +174,8 @@ export interface UIStateSnapshot {
   minimap: MinimapData;
   /** Level/environment the world was built for (M8). */
   activeLevel: LevelSpec;
+  /** Latest non-blocking simulation-backed action/rejection feedback (§24.2). */
+  actionFeedback: ActionFeedbackNotice | null;
 }
 
 /** Mesh-name fragments that never earn a shadow-map draw (see GameController.isShadowCasterCandidate). */
@@ -274,14 +283,21 @@ export class GameController {
   private readonly camTmpF = new Vector3();
   private readonly camDesiredPos = new Vector3();
   private readonly camDesiredLook = new Vector3();
+  private readonly simSkyFollowPos = new Vector3();
+  private readonly simForwardVec = new Vector3();
+  private readonly simUnitForward = new Vector3(0, 0, 1);
   // Shadow-caster registry + static-mesh freezing (see
   // updateShadowAndStaticRegistry). Player casters are registered at spawn;
   // world/AI/prop casters are distance-gated and budget-capped per preset.
   private readonly playerMeshSet = new Set<AbstractMesh>();
+  private readonly playerInteriorMeshes = new Set<AbstractMesh>();
   private readonly worldShadowCasters = new Set<AbstractMesh>();
   private readonly frozenStaticMeshes = new Set<AbstractMesh>();
   private shadowRegistryTimerS = 0;
   private readonly unsubs: Array<() => void> = [];
+  private actionFeedback: (ActionFeedbackNotice & { expiresAtMs: number }) | null = null;
+  private actionFeedbackSeq = 0;
+  private modalOpenOverride = false;
   // Fleet spawn / garage showroom / photo mode state.
   private spawnToken = 0;
   private vehicleLoading = false;
@@ -579,6 +595,7 @@ export class GameController {
       this.installDebugApi();
       this.onInitProgress?.('Ready', 1);
       this.initialized = true;
+      this.syncInputContext();
       this.emitUiState();
     } catch (error) {
       // A failure can occur before a save/mission exists. Don't build a
@@ -687,6 +704,10 @@ export class GameController {
     this.spawnedVehicleId = spec.id;
 
     this.playerMeshSet.clear();
+    this.playerInteriorMeshes.clear();
+    for (const m of this.vehicleBundle.driverRig.interiorRoot.getChildMeshes(false)) {
+      this.playerInteriorMeshes.add(m);
+    }
     for (const m of this.vehicleBundle.allMeshes) {
       this.playerMeshSet.add(m);
       // Filtered registration: tread lugs/interior/glass/lamps casting into
@@ -798,18 +819,22 @@ export class GameController {
     const worldPos = this.vehiclePhysics.getWorldPosition(this.originManager.getOriginOffset());
     const localPos = this.vehiclePhysics.getLocalPosition();
 
-    // Always keep chunks & sky updated even while menu/paused
-    this.chunkStreamer.requestAround(worldPos);
-    this.materials.updateWaterAnimation(dt);
+    // Always keep chunks & sky updated even while menu/paused, at 60 Hz visual
+    // cadence (avoiding redundant 120 Hz CPU work & Vector3 allocations).
+    if (visualTick) {
+      this.chunkStreamer.requestAround(worldPos);
+      this.materials.updateWaterAnimation(visualDt);
 
-    const weatherState = this.weatherSystem.getWeatherState();
-    this.skySystem.update({
-      timeOfDayHours: weatherState.timeOfDayHours,
-      weather: weatherState.weather,
-      followLocalPos: new Vector3(localPos.x, localPos.y, localPos.z),
-      presetProfile: this.presetManager.getProfile(),
-      dtS: dt,
-    });
+      const weatherState = this.weatherSystem.getWeatherState();
+      this.simSkyFollowPos.set(localPos.x, localPos.y, localPos.z);
+      this.skySystem.update({
+        timeOfDayHours: weatherState.timeOfDayHours,
+        weather: weatherState.weather,
+        followLocalPos: this.simSkyFollowPos,
+        presetProfile: this.presetManager.getProfile(),
+        dtS: visualDt,
+      });
+    }
 
     if (this.paused || this.inMenu) {
       this.updateCamera(dt, false);
@@ -823,17 +848,13 @@ export class GameController {
 
     // 1. Poll user / override input
     const polled = this.inputManager.poll(this.saveGame.accessibility);
-    for (const action of polled.actions) {
-      if (action === 'cycle_camera') {
-        this.cycleCameraMode();
-      }
-    }
+    const validatedActions = this.filterAndHandleActions(polled.actions);
     const effectiveInput = {
       throttle: this.inputOverride?.throttle ?? polled.throttle,
       brake: this.inputOverride?.brake ?? polled.brake,
       steer: this.inputOverride?.steer ?? polled.steer,
       horn: polled.horn,
-      actions: polled.actions,
+      actions: validatedActions,
       autoShiftAssist: this.saveGame.accessibility.autoShiftAssist,
     };
 
@@ -883,74 +904,73 @@ export class GameController {
     // every AI treated the player as oncoming (yielding/reversing into a
     // same-direction player) and merely driving through a bay zone counted
     // as "yielded".
-    const playerFwd = Vector3.TransformNormal(
-      new Vector3(0, 0, 1),
-      this.vehicleBundle.chassisRoot.getWorldMatrix(),
-    );
-    const headingDotTangent =
-      playerFwd.x * roadSample.tangent.x +
-      playerFwd.y * roadSample.tangent.y +
-      playerFwd.z * roadSample.tangent.z;
-    const playerLateralM =
-      (newWorldPos.x - roadSample.worldPos.x) * roadSample.right.x +
-      (newWorldPos.y - roadSample.worldPos.y) * roadSample.right.y +
-      (newWorldPos.z - roadSample.worldPos.z) * roadSample.right.z;
-    if (visualTick) this.latestLivingSnapshots = this.livingWorld.update({
-      dt: visualDt,
-      playerPose: {
-        worldPos: newWorldPos,
-        segmentId: roadSample.segmentId,
-        sNorm: roadSample.sNorm,
-        direction: headingDotTangent >= 0 ? 1 : -1,
-        lateralOffsetM: playerLateralM,
-        inPassingBay: roadSample.isPassingBay && Math.abs(playerLateralM) >= 1.4,
-        lengthM: this.vehiclePhysics.spec.lengthM,
-        widthM: this.vehiclePhysics.spec.widthM,
-        velocityWorld: this.vehiclePhysics.getLinearVelocity(),
-        massKg: this.vehiclePhysics.spec.curbWeightKg + this.vehiclePhysics.spec.maxPayloadKg * 0.4,
-      },
-      vehicleTelemetry: telemetry,
-      weather: updatedWeather,
-      rockfalls: this.weatherSystem.getRockfallStates(),
-    });
+    if (visualTick) {
+      Vector3.TransformNormalToRef(
+        this.simUnitForward,
+        this.vehicleBundle.chassisRoot.getWorldMatrix(),
+        this.simForwardVec,
+      );
+      const headingDotTangent =
+        this.simForwardVec.x * roadSample.tangent.x +
+        this.simForwardVec.y * roadSample.tangent.y +
+        this.simForwardVec.z * roadSample.tangent.z;
+      const playerLateralM =
+        (newWorldPos.x - roadSample.worldPos.x) * roadSample.right.x +
+        (newWorldPos.y - roadSample.worldPos.y) * roadSample.right.y +
+        (newWorldPos.z - roadSample.worldPos.z) * roadSample.right.z;
+      this.latestLivingSnapshots = this.livingWorld.update({
+        dt: visualDt,
+        playerPose: {
+          worldPos: newWorldPos,
+          segmentId: roadSample.segmentId,
+          sNorm: roadSample.sNorm,
+          direction: headingDotTangent >= 0 ? 1 : -1,
+          lateralOffsetM: playerLateralM,
+          inPassingBay: roadSample.isPassingBay && Math.abs(playerLateralM) >= 1.4,
+          lengthM: this.vehiclePhysics.spec.lengthM,
+          widthM: this.vehiclePhysics.spec.widthM,
+          velocityWorld: this.vehiclePhysics.getLinearVelocity(),
+          massKg: this.vehiclePhysics.spec.curbWeightKg + this.vehiclePhysics.spec.maxPayloadKg * 0.4,
+        },
+        vehicleTelemetry: telemetry,
+        weather: updatedWeather,
+        rockfalls: this.weatherSystem.getRockfallStates(),
+      });
+    }
 
-    // 6. Vehicle animations & Audio
-    const wheelKeys: DamageComponentId[] =
-      this.vehiclePhysics.spec.axles.length === 3
-        ? ['wheel_fl', 'wheel_fr', 'wheel_ml', 'wheel_mr', 'wheel_rl', 'wheel_rr']
-        : ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];
-    const wheelWobbles = wheelKeys.map((k) => {
-      const wh = telemetry.damage.components[k] ?? 1;
-      return wh < 0.5 ? (0.5 - wh) * 0.25 : 0;
-    });
-    if (visualTick) this.vehicleAnim.update(
-      visualDt,
-      telemetry,
-      this.vehiclePhysics.wheelAngles,
-      this.vehiclePhysics.suspensionOffsets,
-      wheelWobbles,
-      updatedWeather.weather,
-      this.cameraMode,
-      this.saveGame.selectedPreset,
-    );
+    // 6. Vehicle animations & Audio (60 Hz visual cadence)
+    if (visualTick) {
+      const wheelKeys: DamageComponentId[] =
+        this.vehiclePhysics.spec.axles.length === 3
+          ? ['wheel_fl', 'wheel_fr', 'wheel_ml', 'wheel_mr', 'wheel_rl', 'wheel_rr']
+          : ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];
+      const wheelWobbles = wheelKeys.map((k) => {
+        const wh = telemetry.damage.components[k] ?? 1;
+        return wh < 0.5 ? (0.5 - wh) * 0.25 : 0;
+      });
+      this.vehicleAnim.update(
+        visualDt,
+        telemetry,
+        this.vehiclePhysics.wheelAngles,
+        this.vehiclePhysics.suspensionOffsets,
+        wheelWobbles,
+        updatedWeather.weather,
+        this.cameraMode,
+        this.saveGame.selectedPreset,
+      );
 
-    // Tyre tracks + dust/spray + ambient birds (local scene coords).
-    {
+      // Tyre tracks + dust/spray + ambient birds (local scene coords).
       const wheelContacts = this.vehicleBundle.wheels.map((w) => {
         const p = w.wheelSpinPivot.getAbsolutePosition();
         return { x: p.x, y: p.y - w.wheelRadiusM, z: p.z };
       });
-      const fwd = Vector3.TransformNormal(
-        new Vector3(0, 0, 1),
-        this.vehicleBundle.chassisRoot.getWorldMatrix(),
-      );
-      const headingRad = Math.atan2(fwd.x, fwd.z);
+      const headingRad = Math.atan2(this.simForwardVec.x, this.simForwardVec.z);
       const wetness = this.weatherSystem.getWetness();
       const speedMps = telemetry.speedKmh / 3.6;
       this.tyreTracks?.setWetness(wetness);
-      if (visualTick) this.tyreTracks?.update(visualDt, wheelContacts, headingRad, speedMps, telemetry.slipRatio ?? 0);
-      if (visualTick) this.dustSpray?.update(visualDt, wheelContacts, headingRad, speedMps, wetness, telemetry.slipRatio ?? 0);
-      if (visualTick) this.ambientBirds?.update(visualDt, newLocalPos);
+      this.tyreTracks?.update(visualDt, wheelContacts, headingRad, speedMps, telemetry.slipRatio ?? 0);
+      this.dustSpray?.update(visualDt, wheelContacts, headingRad, speedMps, wetness, telemetry.slipRatio ?? 0);
+      this.ambientBirds?.update(visualDt, newLocalPos);
     }
 
     if (isGlbBundle(this.vehicleBundle)) {
@@ -1352,13 +1372,10 @@ export class GameController {
     const scene = this.engineManager?.scene;
     if (!scene) return;
     const showInterior = this.cameraMode === 'cab' || this.cameraMode === 'passenger';
-    const interior = new Set<AbstractMesh>(
-      this.vehicleBundle?.driverRig.interiorRoot.getChildMeshes(false) ?? [],
-    );
     for (const mesh of scene.meshes) {
       if (mesh.isDisposed()) continue;
       if (this.playerMeshSet.has(mesh)) {
-        if (interior.has(mesh)) {
+        if (this.playerInteriorMeshes.has(mesh)) {
           mesh.setEnabled(showInterior);
           continue;
         }
@@ -1582,6 +1599,17 @@ export class GameController {
     const roadSample = this.vehiclePhysics?.lastRoadSample;
     const gradientPct = roadSample ? Math.round(roadSample.tangent.y * 1000) / 10 : 0;
 
+    const gp = this.pollGamepad();
+    const activeFeedback =
+      this.actionFeedback && Date.now() < this.actionFeedback.expiresAtMs
+        ? {
+            id: this.actionFeedback.id,
+            message: this.actionFeedback.message,
+            severity: this.actionFeedback.severity,
+          }
+        : null;
+    if (!activeFeedback) this.actionFeedback = null;
+
     this.onUiState({
       initialized: this.initialized,
       paused: this.paused,
@@ -1607,10 +1635,11 @@ export class GameController {
       showroomActive: this.showroomActive,
       photoMode: this.photoMode,
       photoCamera: { ...this.photoCamera },
-      gamepadConnected: this.pollGamepad().connected,
-      gamepadId: this.pollGamepad().id,
+      gamepadConnected: gp.connected,
+      gamepadId: gp.id,
       minimap: this.buildMinimapData(snap),
       activeLevel: this.activeLevel,
+      actionFeedback: activeFeedback,
     });
   }
 
@@ -1733,6 +1762,84 @@ export class GameController {
     }
   }
 
+  private pushActionFeedback(message: string, severity: 'info' | 'warn' = 'warn'): void {
+    this.actionFeedback = {
+      id: ++this.actionFeedbackSeq,
+      message,
+      severity,
+      expiresAtMs: Date.now() + 2800,
+    };
+    this.emitUiState();
+  }
+
+  private syncInputContext(): void {
+    const ctx: InputContext =
+      this.modalOpenOverride || this.showroomActive || this.photoMode
+        ? 'modal'
+        : this.inMenu || this.paused
+          ? 'menu'
+          : 'driving';
+    this.inputManager.setInputContext(ctx);
+  }
+
+  private filterAndHandleActions(actions: readonly DiscreteInputAction[]): DiscreteInputAction[] {
+    if (actions.length === 0) return [];
+    const allowed: DiscreteInputAction[] = [];
+    const spec = this.vehiclePhysics?.spec ?? null;
+    const tel = this.vehiclePhysics?.getTelemetry() ?? null;
+
+    for (const action of actions) {
+      if (action === 'cycle_camera') {
+        this.cycleCameraMode();
+        continue;
+      }
+      if (action === 'toggle_pause') {
+        this.openMenu();
+        continue;
+      }
+      if (action === 'toggle_doors') {
+        if (!spec || spec.category !== 'bus') {
+          this.pushActionFeedback('Passenger doors are only fitted on buses', 'info');
+          continue;
+        }
+        if (tel && Math.abs(tel.speedKmh) >= 0.5) {
+          this.pushActionFeedback('Stop vehicle before operating bus doors', 'warn');
+          continue;
+        }
+      } else if (action === 'toggle_awd') {
+        if (spec && spec.drivetrain === '4x2') {
+          this.pushActionFeedback('4x2 drivetrain — AWD not fitted', 'info');
+          continue;
+        }
+      } else if (action === 'gear_down') {
+        if (tel && tel.gear === 0 && tel.speedKmh > 5) {
+          this.pushActionFeedback('Slow below 5 km/h before shifting to Reverse', 'warn');
+          continue;
+        }
+      }
+      allowed.push(action);
+    }
+    return allowed;
+  }
+
+  public setModalInputLock(locked: boolean): void {
+    this.modalOpenOverride = locked;
+    this.syncInputContext();
+  }
+
+  public setBrakePriority(enabled: boolean): void {
+    this.inputManager.setBrakePriority(enabled);
+  }
+
+  public recenterTilt(): void {
+    this.inputManager.recenterTilt();
+    this.pushActionFeedback('Tilt steering center calibrated', 'info');
+  }
+
+  public clearInputs(): void {
+    this.inputManager.clearAllInputs();
+  }
+
   public startMission(missionId: string): void {
     void this.unlockAudio();
     const spec = getVehicleSpecById(this.saveGame.selectedVehicleId);
@@ -1757,6 +1864,7 @@ export class GameController {
 
     this.inMenu = false;
     this.paused = false;
+    this.syncInputContext();
     this.emitUiState();
   }
 
@@ -1765,18 +1873,21 @@ export class GameController {
     this.applyLevelHeadlights();
     this.inMenu = false;
     this.paused = false;
+    this.syncInputContext();
     this.emitUiState();
   }
 
   public openMenu(): void {
     this.inMenu = true;
     this.paused = true;
+    this.syncInputContext();
     this.emitUiState();
   }
 
   public setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) this.frameGen.resetHistory();
+    this.syncInputContext();
     this.emitUiState();
   }
 
@@ -1843,6 +1954,7 @@ export class GameController {
     this.showroomActive = active;
     this.frameGen.resetHistory();
     this.camSmoothedReady = false;
+    this.syncInputContext();
     this.emitUiState();
   }
 
@@ -1861,6 +1973,7 @@ export class GameController {
       this.paused = this.photoWasPaused;
       this.camSmoothedReady = false;
     }
+    this.syncInputContext();
     this.emitUiState();
   }
 
@@ -2190,6 +2303,7 @@ export class GameController {
     this.worldShadowCasters.clear();
     this.frozenStaticMeshes.clear();
     this.playerMeshSet.clear();
+    this.playerInteriorMeshes.clear();
     this.frameGenPresenter?.dispose();
     this.frameGenPresenter = null;
     this.presetManager?.dispose();

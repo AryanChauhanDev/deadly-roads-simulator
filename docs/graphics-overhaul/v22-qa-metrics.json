@@ -1,0 +1,273 @@
+{
+  "timestamp": "2026-12-20T06:22:19.948Z",
+  "note": "Headless Chromium + SwiftShader software WebGL2. FPS values reflect CPU rasterization, NOT real Mac/iPhone GPU performance.",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "checks": {
+    "desktop1280Menu": {
+      "version": "v0.9.5",
+      "rawNodeIds": [],
+      "railWidthPct": 39.1,
+      "continueAboveFold": true,
+      "cargoAboveFold": true,
+      "garageAboveFold": true,
+      "settingsAboveFold": true
+    },
+    "desktop1280Garage": {
+      "leftWidth": 310,
+      "rightWidth": 330,
+      "openCenterWidth": 592,
+      "openCenterPct": 46.3,
+      "searchMatchesForSherpa": 4
+    },
+    "desktop1280Remap": {
+      "reboundHornText": "J",
+      "resetHornText": "H"
+    },
+    "desktop1280ChaseTruck": {
+      "pos": {
+        "x": 2.560020923614502,
+        "y": 2841.5657708644867,
+        "z": 40.71452522277832
+      },
+      "speedKmh": 32.7,
+      "gear": 6,
+      "steerRad": -0.3051591312695632,
+      "doorsPillOnTruck": false,
+      "hudCoveragePct": 22.6,
+      "swiftShaderFps": 0.8,
+      "drawCalls": 913,
+      "movedM": 22.9
+    },
+    "desktop1280TruckCab": {
+      "cameraMode": "cab"
+    },
+    "desktop1280BusCab": {
+      "vehicleId": "himachal-sherpa-420",
+      "category": "bus",
+      "cameraMode": "cab",
+      "hasDoorsPill": true
+    },
+    "desktop1920": {
+      "captured": true
+    },
+    "mobileLandscapeMenu": {
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "continueBottom": 198,
+      "cargoBottom": 309,
+      "continueAboveFold": true,
+      "cargoAboveFold": true
+    },
+    "mobileLandscapeDrive": {
+      "desktopBottomHidden": true,
+      "overlapCount": 0,
+      "overlaps": [],
+      "drawerOverlapCount": 0,
+      "drawerOverlaps": [],
+      "leftHandedOverlapCount": 0,
+      "leftHandedOverlaps": [],
+      "boxes": {
+        "steerWheel": {
+          "left": 64,
+          "top": 264,
+          "right": 180,
+          "bottom": 380,
+          "width": 116,
+          "height": 116
+        },
+        "vehBtn": {
+          "left": 12,
+          "top": 288,
+          "right": 56,
+          "bottom": 332,
+          "width": 44,
+          "height": 44
+        },
+        "hornBtn": {
+          "left": 12,
+          "top": 336,
+          "right": 56,
+          "bottom": 380,
+          "width": 44,
+          "height": 44
+        },
+        "centerCluster": {
+          "left": 336,
+          "top": 311,
+          "right": 482,
+          "bottom": 380,
+          "width": 146,
+          "height": 69
+        },
+        "parkBtn": {
+          "left": 638,
+          "top": 240,
+          "right": 682,
+          "bottom": 284,
+          "width": 44,
+          "height": 44
+        },
+        "gearUp": {
+          "left": 638,
+          "top": 288,
+          "right": 682,
+          "bottom": 332,
+          "width": 44,
+          "height": 44
+        },
+        "gearDown": {
+          "left": 638,
+          "top": 336,
+          "right": 682,
+          "bottom": 380,
+          "width": 44,
+          "height": 44
+        },
+        "brakePedal": {
+          "left": 690,
+          "top": 300,
+          "right": 754,
+          "bottom": 380,
+          "width": 64,
+          "height": 80
+        },
+        "gasPedal": {
+          "left": 764,
+          "top": 280,
+          "right": 832,
+          "bottom": 380,
+          "width": 68,
+          "height": 100
+        },
+        "topActions": {
+          "left": 676.4,
+          "top": 8,
+          "right": 834,
+          "bottom": 52,
+          "width": 157.6,
+          "height": 44
+        },
+        "topTelemetry": {
+          "left": 12,
+          "top": 10,
+          "right": 595.9,
+          "bottom": 51.9,
+          "width": 583.9,
+          "height": 41.9
+        },
+        "desktopBottomCluster": null
+      },
+      "movedM": 12,
+      "speedKmh": 27.8,
+      "steerRad": -0.03709268761357304,
+      "wheelTransform": "transform: rotate(-24.9deg);"
+    },
+    "mobilePortraitDrive": {
+      "desktopBottomHidden": true,
+      "overlapCount": 0,
+      "overlaps": [],
+      "boxes": {
+        "steerWheel": {
+          "left": 12,
+          "top": 718,
+          "right": 128,
+          "bottom": 834,
+          "width": 116,
+          "height": 116
+        },
+        "vehBtn": {
+          "left": 12,
+          "top": 666,
+          "right": 56,
+          "bottom": 710,
+          "width": 44,
+          "height": 44
+        },
+        "hornBtn": {
+          "left": 62,
+          "top": 666,
+          "right": 106,
+          "bottom": 710,
+          "width": 44,
+          "height": 44
+        },
+        "centerCluster": {
+          "left": 80,
+          "top": 589,
+          "right": 310,
+          "bottom": 658,
+          "width": 230,
+          "height": 69
+        },
+        "parkBtn": {
+          "left": 234,
+          "top": 686,
+          "right": 278,
+          "bottom": 730,
+          "width": 44,
+          "height": 44
+        },
+        "gearUp": {
+          "left": 284,
+          "top": 686,
+          "right": 328,
+          "bottom": 730,
+          "width": 44,
+          "height": 44
+        },
+        "gearDown": {
+          "left": 334,
+          "top": 686,
+          "right": 378,
+          "bottom": 730,
+          "width": 44,
+          "height": 44
+        },
+        "brakePedal": {
+          "left": 242,
+          "top": 754,
+          "right": 302,
+          "bottom": 834,
+          "width": 60,
+          "height": 80
+        },
+        "gasPedal": {
+          "left": 312,
+          "top": 738,
+          "right": 378,
+          "bottom": 834,
+          "width": 66,
+          "height": 96
+        },
+        "topActions": {
+          "left": 222.4,
+          "top": 8,
+          "right": 380,
+          "bottom": 52,
+          "width": 157.6,
+          "height": 44
+        },
+        "topTelemetry": {
+          "left": 12,
+          "top": 10,
+          "right": 214,
+          "bottom": 141.6,
+          "width": 202,
+          "height": 131.6
+        },
+        "rotateHint": {
+          "left": 31.8,
+          "top": 537,
+          "right": 358.2,
+          "bottom": 579,
+          "width": 326.4,
+          "height": 42
+        },
+        "desktopBottomCluster": null
+      }
+    }
+  }
+}

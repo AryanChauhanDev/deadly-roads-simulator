@@ -86,10 +86,10 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 - [Implemented] Atmospheric mountain haze (fog tracks horizon)
 
 ## UI/UX system
-- [Implemented] Design system: semantic tokens, type/spacing scales, states
-- [In Progress] Icon system (no emoji icons; custom icon set pending)
-- [Implemented] Responsive breakpoints + reduced-motion support
-- [In Progress] Accessibility: contrast/focus (audit pending)
+- [Tested] Design system: semantic tokens (§25.2 slate-charcoal/sandstone/ivory/alpine-blue, WCAG AA contrast tests)
+- [Tested] Icon system (original 24×24 stroke SVG library in `src/ui/Icons.tsx`, zero emoji icons)
+- [Tested] Responsive breakpoints + reduced-motion + colorblind-safe + high-contrast support
+- [Tested] Accessibility: contrast/focus (WCAG AA contrast ratio assertions + text scale presets 100/115/130%; physical screen-reader test pending)
 - [Implemented] Startup/loading screen with real init-stage progress (M3)
 - [Tested] Cinematic main menu (real controls only)
 - [In Progress] Continue/new journey, free drive (exist); career mode (pending)
@@ -138,3 +138,12 @@ requirements tracker. Last updated: 2026-12-18, Milestone 3 fleet/UI/environment
 
 - [Tested] M4b steering yaw drive + speed-sensitive lock (heading-change regression test, browser evidence m4b-steering-turn.png)
 - [Tested] 60 FPS render lock default desktop+mobile (frame-pacing tests 60/75/120/144 Hz; Mac GPU FPS unverified)
+
+## Milestone 9 — V2.2 Cross-Platform Input & AAA UI Overhaul (2026-12-20, `v0.9.5`)
+- [Tested] `M9-24.1` Authoritative `InputActionRegistry` (24 actions, capability predicates across all 152 vehicles, conflict-detecting live keyboard remapper + persistence)
+- [Tested] `M9-24.2` Input context isolation (`driving`/`menu`/`modal`), editable-target guard, `blur` + `visibilitychange` keyboard+touch clear, brake-priority arbitration, multi-slot gamepad disconnect cleanup
+- [Tested] `M9-24.3` Mobile touch ergonomics: rotating circular SVG wheel with `±180°` unwrap, per-pointer multi-touch isolation, top-right `CAM`+`MENU`, expandable `VEH` drawer, centered speed/gear cluster, left-handed mirror, `>= 44×44px` targets, 0 overlaps across 844×390 & 390×844
+- [Tested] `M9-25.1` Unified §25.2 design tokens + WCAG AA contrast audit + split-rail open 3D Garage Showroom (`46.3%` open center) + left-anchored Main Menu + level-accurate mission/stop copy (zero raw `node-*` IDs)
+- [Tested] `M9-25.2` Safe service-worker checkpoint reload gating (never reloads mid-drive; defers to pause/menu) + 60 Hz `visualTick` offload & memoized HUD/Minimap
+- [Implemented] `M9-25.3` Full §25.10 UI documentation suite (`docs/UI_ART_DIRECTION.md`, `UI_SCREEN_REGISTRY.md`, `UI_LAYOUT_SPEC.md`, `UI_COMPONENT_STATE_MATRIX.md`, `UI_VERIFICATION.md`, `M9_V22_UI_INPUT_REPORT.md`)
+- [In Progress] `M9-DEV.1` Physical Mac & iPhone 17 hardware 60 FPS + physical touch ergonomics verification (pending owner playtest)

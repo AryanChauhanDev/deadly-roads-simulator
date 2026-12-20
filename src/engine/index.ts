@@ -6,3 +6,4 @@ export * from './PerformanceGovernor.ts';
 export * from './FrameGeneration.ts';
 export * from './FrameGenerationPresenter.ts';
 export * from './InputManager.ts';
+export * from './InputActionRegistry.ts';

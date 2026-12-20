@@ -29,7 +29,7 @@ shoves AI back/side/off cliff; player speed loss small. Tested.
 - Tests: full unit suite rerun (see commit), build pass, E2E not run.
 
 ## Mac test for Aryan
-1. Open https://aryanchauhan4547.github.io/deadly-roads-simulator/ Cmd+Shift+R
+1. Open https://aryanchauhandev.github.io/deadly-roads-simulator/ Cmd+Shift+R
 2. FIRST default settings (don't change): drive 2 min, HUD FPS batao.
 3. Then Quality=Cinematic + Frame Generation=Auto, 2 min, presented+rendered FPS.
 Agar phir bhi 60 nahi, HUD number + preset batao — agla round usi par hoga.

@@ -1,202 +1,925 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { TouchInputState } from '../engine/InputManager.ts';
-import type { CameraMode } from '../schemas/index.ts';
+import type { CameraMode, TurnSignalState, VehicleSpec } from '../schemas/index.ts';
 import { APP_VERSION } from '../version.ts';
+import {
+  formatSpeedValue,
+  loadHudPreferences,
+  type HudPreferences,
+} from './hudPreferences.ts';
+import {
+  IconCamera,
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconChevronUp,
+  IconDoors,
+  IconFullscreen,
+  IconHazard,
+  IconHeadlights,
+  IconHorn,
+  IconParkBrake,
+  IconPause,
+  IconRotateDevice,
+  IconSliders,
+  IconTouchWheelGraphic,
+  IconWipers,
+} from './Icons.tsx';
 
 export type TouchSteerMode = 'buttons' | 'slider' | 'wheel';
 export const TOUCH_LAYOUT_KEY = 'dr-touch-layout-v1';
-export interface TouchLayout { steerMode: TouchSteerMode; leftHanded: boolean; }
+
+export interface TouchLayout {
+  steerMode: TouchSteerMode;
+  leftHanded: boolean;
+}
+
 export function loadTouchLayout(): TouchLayout {
+  if (typeof window === 'undefined') return { steerMode: 'wheel', leftHanded: false };
   try {
     const raw = window.localStorage.getItem(TOUCH_LAYOUT_KEY);
-    if (raw) { const p = JSON.parse(raw); return { steerMode: ['buttons','slider','wheel'].includes(p.steerMode) ? p.steerMode : 'wheel', leftHanded: !!p.leftHanded }; }
-  } catch { /* ignore */ }
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<TouchLayout>;
+      return {
+        steerMode:
+          p.steerMode === 'buttons' || p.steerMode === 'slider' || p.steerMode === 'wheel'
+            ? p.steerMode
+            : 'wheel',
+        leftHanded: Boolean(p.leftHanded),
+      };
+    }
+  } catch {
+    /* ignore */
+  }
   return { steerMode: 'wheel', leftHanded: false };
 }
-export function saveTouchLayout(l: TouchLayout): void {
-  try { window.localStorage.setItem(TOUCH_LAYOUT_KEY, JSON.stringify(l)); } catch { /* ignore */ }
+
+export function saveTouchLayout(layout: TouchLayout): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(TOUCH_LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    /* ignore */
+  }
   window.dispatchEvent(new CustomEvent('dr-touch-layout'));
+}
+
+/**
+ * Pure steering wheel angle computation with +/-180 deg wrap protection (§24.8).
+ * Tracks cumulative drag angle around the wheel center; near the center dead
+ * zone, falls back cleanly to horizontal offset so quick thumb taps respond.
+ */
+export interface WheelDragTracker {
+  active: boolean;
+  lastAngleRad: number;
+  accumulatedRad: number;
+  startX: number;
+}
+
+export function beginWheelDrag(
+  clientX: number,
+  clientY: number,
+  rect: { left: number; top: number; width: number; height: number },
+): { tracker: WheelDragTracker; steer: number } {
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const dx = clientX - cx;
+  const dy = clientY - cy;
+  const radius = Math.max(12, Math.min(rect.width, rect.height) * 0.5);
+  const initialHoriz = Math.max(-1, Math.min(1, dx / (radius * 0.85)));
+  const angle = Math.atan2(dy, dx);
+  return {
+    tracker: {
+      active: true,
+      lastAngleRad: angle,
+      accumulatedRad: initialHoriz * ((125 * Math.PI) / 180),
+      startX: clientX,
+    },
+    steer: initialHoriz,
+  };
+}
+
+export function updateWheelDrag(
+  tracker: WheelDragTracker,
+  clientX: number,
+  clientY: number,
+  rect: { left: number; top: number; width: number; height: number },
+): { tracker: WheelDragTracker; steer: number } {
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const dx = clientX - cx;
+  const dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  const radius = Math.max(12, Math.min(rect.width, rect.height) * 0.5);
+  const maxTurnRad = (135 * Math.PI) / 180;
+
+  if (dist < radius * 0.26) {
+    // Near hub center: smooth horizontal translation without angle singularity.
+    const steer = Math.max(-1, Math.min(1, dx / (radius * 0.85)));
+    return {
+      tracker: { ...tracker, accumulatedRad: steer * maxTurnRad },
+      steer,
+    };
+  }
+
+  const angle = Math.atan2(dy, dx);
+  let delta = angle - tracker.lastAngleRad;
+  // Unwrap across +/-PI discontinuity so dragging past 180 deg never snaps.
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+
+  const nextAccum = Math.max(-maxTurnRad, Math.min(maxTurnRad, tracker.accumulatedRad + delta));
+  return {
+    tracker: { ...tracker, lastAngleRad: angle, accumulatedRad: nextAccum },
+    steer: Math.max(-1, Math.min(1, nextAccum / maxTurnRad)),
+  };
 }
 
 export interface MobileTouchControlsProps {
   forceShow?: boolean;
+  speedKmh?: number;
+  rpm?: number;
+  redlineRpm?: number;
+  gear?: number;
   handbrakeActive: boolean;
   headlightsActive: boolean;
+  wipersActive?: boolean;
+  turnSignal?: TurnSignalState;
+  hazardLights?: boolean;
+  lowRange?: boolean;
+  diffLock?: boolean;
+  awdEngaged?: boolean;
+  retarderActive?: boolean;
+  doorsOpen?: boolean;
+  tiltSteeringEnabled?: boolean;
+  vehicleSpec?: VehicleSpec | null;
   cameraMode: CameraMode;
   onTouchInput: (input: TouchInputState) => void;
   onToggleHandbrake: () => void;
   onToggleHeadlights: () => void;
+  onToggleWipers?: () => void;
+  onSignalLeft?: () => void;
+  onSignalRight?: () => void;
+  onToggleHazards?: () => void;
+  onToggleLowRange?: () => void;
+  onToggleDiffLock?: () => void;
+  onToggleAwd?: () => void;
+  onToggleRetarder?: () => void;
+  onToggleDoors?: () => void;
+  onGearUp?: () => void;
+  onGearDown?: () => void;
   onCycleCamera: () => void;
+  onOpenMenu?: () => void;
+  onRecenterTilt?: () => void;
 }
 
 function detectTouchDevice(): boolean {
   if (typeof window === 'undefined') return false;
-  return 'ontouchstart' in window || navigator.maxTouchPoints > 0 ||
-    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+  return (
+    'ontouchstart' in window ||
+    navigator.maxTouchPoints > 0 ||
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
+  );
 }
 
-type Key = 'steerLeft' | 'steerRight' | 'throttle' | 'brake' | 'horn';
-const ZERO = { steerLeft: false, steerRight: false, throttle: false, brake: false, horn: false };
+function formatGearLabel(gear: number): string {
+  if (gear < 0) return 'R';
+  if (gear === 0) return 'N';
+  return String(gear);
+}
 
-export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
-  forceShow = false, handbrakeActive, headlightsActive, cameraMode,
-  onTouchInput, onToggleHandbrake, onToggleHeadlights, onCycleCamera,
+type HeldKey = 'steerLeft' | 'steerRight' | 'throttle' | 'brake' | 'horn';
+type HeldState = Record<HeldKey, boolean>;
+const ZERO_HELD: HeldState = {
+  steerLeft: false,
+  steerRight: false,
+  throttle: false,
+  brake: false,
+  horn: false,
+};
+
+export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.memo(({
+  forceShow = false,
+  speedKmh = 0,
+  rpm = 650,
+  redlineRpm = 2500,
+  gear = 1,
+  handbrakeActive,
+  headlightsActive,
+  wipersActive = false,
+  turnSignal = 'none',
+  hazardLights = false,
+  lowRange = false,
+  diffLock = false,
+  awdEngaged = false,
+  retarderActive = false,
+  doorsOpen = false,
+  tiltSteeringEnabled = false,
+  vehicleSpec = null,
+  cameraMode,
+  onTouchInput,
+  onToggleHandbrake,
+  onToggleHeadlights,
+  onToggleWipers,
+  onSignalLeft,
+  onSignalRight,
+  onToggleHazards,
+  onToggleLowRange,
+  onToggleDiffLock,
+  onToggleAwd,
+  onToggleRetarder,
+  onToggleDoors,
+  onGearUp,
+  onGearDown,
+  onCycleCamera,
+  onOpenMenu,
+  onRecenterTilt,
 }) => {
   const [isTouchDevice, setIsTouchDevice] = useState(detectTouchDevice);
-  const [active, setActive] = useState(ZERO);
+  const [active, setActive] = useState<HeldState>(ZERO_HELD);
   const [layout, setLayout] = useState<TouchLayout>(loadTouchLayout);
+  const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
   const [analogSteer, setAnalogSteer] = useState(0);
-  const [portrait, setPortrait] = useState(() => typeof window !== 'undefined' && window.innerHeight > window.innerWidth);
-  const activeRef = useRef(active); activeRef.current = active;
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [rotateHintDismissed, setRotateHintDismissed] = useState(false);
+  const [portrait, setPortrait] = useState(
+    () => typeof window !== 'undefined' && window.innerHeight > window.innerWidth,
+  );
+
+  // Mutable refs isolate active multi-pointer state from React re-renders (§24.8).
+  const activeRef = useRef<HeldState>(ZERO_HELD);
   const analogRef = useRef(0);
-  const handbrakeRef = useRef(handbrakeActive); handbrakeRef.current = handbrakeActive;
-  const owners = useRef(new Map<number, Key>());
+  const handbrakeRef = useRef(handbrakeActive);
+  handbrakeRef.current = handbrakeActive;
+  const onTouchInputRef = useRef(onTouchInput);
+  onTouchInputRef.current = onTouchInput;
+  const onToggleHandbrakeRef = useRef(onToggleHandbrake);
+  onToggleHandbrakeRef.current = onToggleHandbrake;
+
+  // Separate pointer ownership maps: string keys distinguish pointer vs touch fallback cleanly.
+  const buttonOwners = useRef(new Map<string, HeldKey>());
+  const steerPointerOwner = useRef<string | null>(null);
+  const wheelTracker = useRef<WheelDragTracker>({
+    active: false,
+    lastAngleRad: 0,
+    accumulatedRad: 0,
+    startX: 0,
+  });
+
+  const emitNow = useCallback(() => {
+    const cur = activeRef.current;
+    const btnSteer = (cur.steerRight ? 1 : 0) - (cur.steerLeft ? 1 : 0);
+    onTouchInputRef.current({
+      throttle: cur.throttle ? 1 : 0,
+      brake: cur.brake ? 1 : 0,
+      steer: btnSteer !== 0 ? btnSteer : analogRef.current,
+      horn: cur.horn,
+    });
+  }, []);
+
+  const recomputeHeldFromOwners = useCallback(() => {
+    const next: HeldState = { ...ZERO_HELD };
+    for (const k of buttonOwners.current.values()) {
+      next[k] = true;
+    }
+    const prev = activeRef.current;
+    if (
+      prev.steerLeft === next.steerLeft &&
+      prev.steerRight === next.steerRight &&
+      prev.throttle === next.throttle &&
+      prev.brake === next.brake &&
+      prev.horn === next.horn
+    ) {
+      return;
+    }
+    activeRef.current = next;
+    setActive(next);
+    emitNow();
+  }, [emitNow]);
+
+  const clearAllTouchState = useCallback(() => {
+    buttonOwners.current.clear();
+    steerPointerOwner.current = null;
+    wheelTracker.current.active = false;
+    activeRef.current = { ...ZERO_HELD };
+    analogRef.current = 0;
+    setActive(ZERO_HELD);
+    setAnalogSteer(0);
+    onTouchInputRef.current({ throttle: 0, brake: 0, steer: 0, horn: false });
+  }, []);
 
   useEffect(() => {
     setIsTouchDevice(detectTouchDevice());
     const onLayout = () => setLayout(loadTouchLayout());
+    const onHudPrefs = () => setHudPrefs(loadHudPreferences());
     const onResize = () => setPortrait(window.innerHeight > window.innerWidth);
+    const onBlur = () => clearAllTouchState();
+    const onVis = () => {
+      if (document.visibilityState !== 'visible') clearAllTouchState();
+    };
     window.addEventListener('dr-touch-layout', onLayout);
+    window.addEventListener('dr-hud-prefs-changed', onHudPrefs);
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
-    return () => { window.removeEventListener('dr-touch-layout', onLayout); window.removeEventListener('resize', onResize); window.removeEventListener('orientationchange', onResize); };
-  }, []);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('dr-touch-layout', onLayout);
+      window.removeEventListener('dr-hud-prefs-changed', onHudPrefs);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [clearAllTouchState]);
 
   const visible = forceShow || isTouchDevice;
 
-  const emit = useCallback((next: typeof ZERO) => {
-    const btnSteer = (next.steerRight ? 1 : 0) - (next.steerLeft ? 1 : 0);
-    onTouchInput({
-      throttle: next.throttle ? 1 : 0,
-      brake: next.brake ? 1 : 0,
-      steer: btnSteer !== 0 ? btnSteer : analogRef.current,
-      horn: next.horn,
-    });
-  }, [onTouchInput]);
-
-  const setKey = useCallback((key: Key, pressed: boolean) => {
-    const prev = activeRef.current;
-    if (prev[key] === pressed) return;
-    if (key === 'throttle' && pressed && handbrakeRef.current) onToggleHandbrake();
-    const next = { ...prev, [key]: pressed };
-    activeRef.current = next; setActive(next); emit(next);
-  }, [emit, onToggleHandbrake]);
-
-  const setAnalog = useCallback((v: number) => {
-    analogRef.current = Math.max(-1, Math.min(1, v));
-    setAnalogSteer(analogRef.current);
-    emit(activeRef.current);
-  }, [emit]);
-
-  const onTouchInputRef = useRef(onTouchInput);
-  onTouchInputRef.current = onTouchInput;
   useEffect(() => {
-    if (!visible) onTouchInputRef.current({ throttle: 0, brake: 0, steer: 0, horn: false });
-  }, [visible]);
+    if (!visible) clearAllTouchState();
+  }, [visible, clearAllTouchState]);
+
   useEffect(
-    () => () => onTouchInputRef.current({ throttle: 0, brake: 0, steer: 0, horn: false }),
+    () => () => {
+      onTouchInputRef.current({ throttle: 0, brake: 0, steer: 0, horn: false });
+    },
     [],
+  );
+
+  const pressKey = useCallback(
+    (ownerKey: string, key: HeldKey) => {
+      if (key === 'throttle' && handbrakeRef.current) {
+        onToggleHandbrakeRef.current();
+      }
+      buttonOwners.current.set(ownerKey, key);
+      recomputeHeldFromOwners();
+    },
+    [recomputeHeldFromOwners],
+  );
+
+  const releaseOwner = useCallback(
+    (ownerKey: string) => {
+      if (buttonOwners.current.delete(ownerKey)) {
+        recomputeHeldFromOwners();
+      }
+    },
+    [recomputeHeldFromOwners],
+  );
+
+  const setAnalog = useCallback(
+    (value: number) => {
+      const clamped = Math.max(-1, Math.min(1, value));
+      analogRef.current = clamped;
+      setAnalogSteer(clamped);
+      emitNow();
+    },
+    [emitNow],
   );
 
   if (!visible) return null;
 
-  const hold = (key: Key) => ({
+  const hold = (key: HeldKey) => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
-      e.preventDefault(); owners.current.set(e.pointerId, key);
-      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
-      setKey(key, true);
+      e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        /* synthetic event */
+      }
+      pressKey(`p:${e.pointerId}`, key);
     },
-    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => { e.preventDefault(); owners.current.delete(e.pointerId); setKey(key, false); },
-    onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => { owners.current.delete(e.pointerId); setKey(key, false); },
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      releaseOwner(`p:${e.pointerId}`);
+    },
+    onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
+      releaseOwner(`p:${e.pointerId}`);
+    },
+    onLostPointerCapture: (e: React.PointerEvent<HTMLButtonElement>) => {
+      releaseOwner(`p:${e.pointerId}`);
+    },
+    // TouchEvent compatibility for synthetic touch scripts and legacy iOS fallback
+    // (keyed separately as `t:<id>` so pointer and touch never overwrite each other).
     onTouchStart: (e: React.TouchEvent<HTMLButtonElement>) => {
-      for (const t of Array.from(e.changedTouches)) owners.current.set(t.identifier, key);
-      setKey(key, true);
+      for (const t of Array.from(e.changedTouches)) {
+        pressKey(`t:${t.identifier}`, key);
+      }
     },
     onTouchEnd: (e: React.TouchEvent<HTMLButtonElement>) => {
-      for (const t of Array.from(e.changedTouches)) owners.current.delete(t.identifier);
-      if (![...owners.current.values()].includes(key)) setKey(key, false);
+      for (const t of Array.from(e.changedTouches)) {
+        releaseOwner(`t:${t.identifier}`);
+      }
     },
     onTouchCancel: (e: React.TouchEvent<HTMLButtonElement>) => {
-      for (const t of Array.from(e.changedTouches)) owners.current.delete(t.identifier);
-      if (![...owners.current.values()].includes(key)) setKey(key, false);
+      for (const t of Array.from(e.changedTouches)) {
+        releaseOwner(`t:${t.identifier}`);
+      }
     },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
+  const handleAnalogStart = (
+    ownerKey: string,
+    clientX: number,
+    clientY: number,
+    el: HTMLDivElement,
+  ) => {
+    if (steerPointerOwner.current && steerPointerOwner.current !== ownerKey) return;
+    steerPointerOwner.current = ownerKey;
+    const rect = el.getBoundingClientRect();
+    if (layout.steerMode === 'wheel') {
+      const { tracker, steer } = beginWheelDrag(clientX, clientY, rect);
+      wheelTracker.current = tracker;
+      setAnalog(steer);
+    } else {
+      const norm = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      setAnalog(norm);
+    }
+  };
+
+  const handleAnalogMove = (
+    ownerKey: string,
+    clientX: number,
+    clientY: number,
+    el: HTMLDivElement,
+  ) => {
+    if (steerPointerOwner.current !== ownerKey) return;
+    const rect = el.getBoundingClientRect();
+    if (layout.steerMode === 'wheel') {
+      const { tracker, steer } = updateWheelDrag(wheelTracker.current, clientX, clientY, rect);
+      wheelTracker.current = tracker;
+      setAnalog(steer);
+    } else {
+      const norm = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      setAnalog(norm);
+    }
+  };
+
+  const handleAnalogEnd = (ownerKey: string) => {
+    if (steerPointerOwner.current !== ownerKey) return;
+    steerPointerOwner.current = null;
+    wheelTracker.current.active = false;
+    setAnalog(0);
+  };
+
   const analogHandlers = {
     onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
       e.preventDefault();
-      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
-      const r = e.currentTarget.getBoundingClientRect();
-      setAnalog(((e.clientX - r.left) / r.width) * 2 - 1);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        /* synthetic */
+      }
+      handleAnalogStart(`p:${e.pointerId}`, e.clientX, e.clientY, e.currentTarget);
     },
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.buttons === 0) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      setAnalog(((e.clientX - r.left) / r.width) * 2 - 1);
+      handleAnalogMove(`p:${e.pointerId}`, e.clientX, e.clientY, e.currentTarget);
     },
-    onPointerUp: () => setAnalog(0),
-    onPointerCancel: () => setAnalog(0),
+    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      handleAnalogEnd(`p:${e.pointerId}`);
+    },
+    onPointerCancel: (e: React.PointerEvent<HTMLDivElement>) => {
+      handleAnalogEnd(`p:${e.pointerId}`);
+    },
+    onLostPointerCapture: (e: React.PointerEvent<HTMLDivElement>) => {
+      handleAnalogEnd(`p:${e.pointerId}`);
+    },
     onTouchStart: (e: React.TouchEvent<HTMLDivElement>) => {
-      const t = e.changedTouches[0]; if (!t) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      setAnalog(((t.clientX - r.left) / r.width) * 2 - 1);
+      const t = e.changedTouches[0];
+      if (!t) return;
+      handleAnalogStart(`t:${t.identifier}`, t.clientX, t.clientY, e.currentTarget);
     },
     onTouchMove: (e: React.TouchEvent<HTMLDivElement>) => {
-      const t = e.changedTouches[0]; if (!t) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      setAnalog(((t.clientX - r.left) / r.width) * 2 - 1);
+      for (const t of Array.from(e.changedTouches)) {
+        handleAnalogMove(`t:${t.identifier}`, t.clientX, t.clientY, e.currentTarget);
+      }
     },
-    onTouchEnd: () => { setAnalog(0); },
+    onTouchEnd: (e: React.TouchEvent<HTMLDivElement>) => {
+      for (const t of Array.from(e.changedTouches)) {
+        handleAnalogEnd(`t:${t.identifier}`);
+      }
+    },
+    onTouchCancel: (e: React.TouchEvent<HTMLDivElement>) => {
+      for (const t of Array.from(e.changedTouches)) {
+        handleAnalogEnd(`t:${t.identifier}`);
+      }
+    },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   };
 
   const toggleFullscreen = async () => {
     try {
-      const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
+      const el = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void>;
+      };
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (el.requestFullscreen) await el.requestFullscreen();
       else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
-    } catch { /* iPhone Safari: no element fullscreen; 100dvh layout fills screen */ }
-    try { await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'); } catch { /* iOS unsupported */ }
+    } catch {
+      /* iPhone Safari lacks element fullscreen; 100dvh fills available viewport */
+    }
+    try {
+      await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })
+        .lock?.('landscape');
+    } catch {
+      /* iOS unsupported */
+    }
   };
 
-  const steerGroup = layout.steerMode === 'buttons' ? (
-    <div className="dr-touch-steer-group">
-      <button type="button" className={`dr-touch-pad ${active.steerLeft ? 'active' : ''}`} data-testid="touch-steer-left" aria-label="Steer Left" {...hold('steerLeft')}><span aria-hidden="true">◀</span></button>
-      <button type="button" className={`dr-touch-pad ${active.steerRight ? 'active' : ''}`} data-testid="touch-steer-right" aria-label="Steer Right" {...hold('steerRight')}><span aria-hidden="true">▶</span></button>
+  const isBus = vehicleSpec?.category === 'bus';
+  const canUseAwd = vehicleSpec?.drivetrain !== '4x2';
+  const speedDisplay = formatSpeedValue(speedKmh, hudPrefs.speedUnit);
+  const speedUnitLabel = hudPrefs.speedUnit === 'mph' ? 'MPH' : 'KM/H';
+  const rpmPct = Math.max(0, Math.min(100, (rpm / Math.max(100, redlineRpm)) * 100));
+
+  const touchStyle = {
+    '--dr-touch-scale': String(hudPrefs.touchScale),
+    '--dr-touch-opacity': String(hudPrefs.touchOpacity),
+  } as React.CSSProperties;
+
+  const steerZone = tiltSteeringEnabled ? (
+    <div className="dr-touch-tilt-box" data-testid="touch-tilt-box">
+      <span className="dr-touch-tilt-label">TILT STEER</span>
+      <button
+        type="button"
+        className="dr-touch-mini-btn"
+        data-testid="touch-tilt-recenter"
+        aria-label="Recenter tilt steering"
+        onClick={() => onRecenterTilt?.()}
+      >
+        CENTER
+      </button>
+    </div>
+  ) : layout.steerMode === 'buttons' ? (
+    <div className="dr-touch-steer-group" data-testid="touch-steer-buttons">
+      <button
+        type="button"
+        className={`dr-touch-pad dr-touch-steer-btn ${active.steerLeft ? 'active' : ''}`}
+        data-testid="touch-steer-left"
+        aria-label="Steer Left"
+        {...hold('steerLeft')}
+      >
+        <IconChevronLeft size={28} />
+      </button>
+      <button
+        type="button"
+        className={`dr-touch-pad dr-touch-steer-btn ${active.steerRight ? 'active' : ''}`}
+        data-testid="touch-steer-right"
+        aria-label="Steer Right"
+        {...hold('steerRight')}
+      >
+        <IconChevronRight size={28} />
+      </button>
+    </div>
+  ) : layout.steerMode === 'wheel' ? (
+    <div
+      className={`dr-touch-wheel ${Math.abs(analogSteer) > 0.04 ? 'active' : ''}`}
+      data-testid="touch-steer-analog"
+      role="slider"
+      aria-label="Steering Wheel"
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={Number(analogSteer.toFixed(2))}
+      {...analogHandlers}
+    >
+      <IconTouchWheelGraphic steer={analogSteer} />
+      <span className="dr-touch-wheel-caption" aria-hidden="true">
+        {Math.abs(analogSteer) > 0.05 ? `${Math.round(analogSteer * 100)}%` : 'STEER'}
+      </span>
     </div>
   ) : (
-    <div className={layout.steerMode === 'wheel' ? 'dr-touch-wheel' : 'dr-touch-slider'} data-testid="touch-steer-analog"
-      role="slider" aria-label="Steering" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={Number(analogSteer.toFixed(2))} {...analogHandlers}>
-      <div className="dr-touch-slider-track" />
-      <div className="dr-touch-slider-knob" style={{ left: `${((analogSteer + 1) / 2) * 100}%`, transform: layout.steerMode === 'wheel' ? `translate(-50%,-50%) rotate(${analogSteer * 120}deg)` : 'translate(-50%,-50%)' }}>
-        {layout.steerMode === 'wheel' ? '◎ STEER' : '◀▶'}
+    <div
+      className={`dr-touch-slider ${Math.abs(analogSteer) > 0.04 ? 'active' : ''}`}
+      data-testid="touch-steer-analog"
+      role="slider"
+      aria-label="Steering Slider"
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={Number(analogSteer.toFixed(2))}
+      {...analogHandlers}
+    >
+      <div className="dr-touch-slider-track">
+        <div className="dr-touch-slider-center-mark" />
+      </div>
+      <div
+        className="dr-touch-slider-knob"
+        style={{
+          left: `${((analogSteer + 1) / 2) * 100}%`,
+          transform: 'translate(-50%, -50%)',
+        }}
+      >
+        <IconChevronLeft size={16} />
+        <IconChevronRight size={16} />
       </div>
     </div>
   );
 
-  const pedals = (
-    <div className="dr-touch-pedals">
-      <button type="button" className={`dr-touch-pad dr-touch-pedal-brake ${active.brake ? 'active' : ''}`} data-testid="touch-brake" aria-label="Brake or Reverse" {...hold('brake')}><span>BRAKE</span></button>
-      <button type="button" className={`dr-touch-pad dr-touch-pedal-throttle ${active.throttle ? 'active' : ''}`} data-testid="touch-throttle" aria-label="Throttle" {...hold('throttle')}><span>GAS</span><span className="dr-throttle-bar" data-testid="throttle-bar" style={{ transform: `scaleX(${active.throttle ? 1 : 0})` }} /></button>
+  const steeringCluster = (
+    <div className="dr-touch-cluster-left" data-testid="touch-steering-cluster">
+      <div className="dr-touch-side-actions">
+        <button
+          type="button"
+          className={`dr-touch-mini-btn ${drawerOpen ? 'on' : ''}`}
+          data-testid="touch-vehicle-drawer-btn"
+          aria-expanded={drawerOpen}
+          aria-label="Vehicle controls drawer"
+          onClick={() => setDrawerOpen((v) => !v)}
+        >
+          <IconSliders size={18} />
+          <span>VEH</span>
+        </button>
+        <button
+          type="button"
+          className={`dr-touch-mini-btn ${active.horn ? 'on' : ''}`}
+          data-testid="touch-horn-btn"
+          aria-label="Air horn (hold)"
+          {...hold('horn')}
+        >
+          <IconHorn size={18} />
+          <span>HORN</span>
+        </button>
+      </div>
+      {steerZone}
+    </div>
+  );
+
+  const pedalCluster = (
+    <div className="dr-touch-cluster-right" data-testid="touch-pedal-cluster">
+      <div className="dr-touch-gear-col" aria-label="Gear and Parking Controls">
+        <button
+          type="button"
+          className={`dr-touch-mini-btn ${handbrakeActive ? 'danger-on' : ''}`}
+          data-testid="touch-handbrake-btn"
+          aria-pressed={handbrakeActive}
+          aria-label={handbrakeActive ? 'Release parking brake' : 'Engage parking brake'}
+          onClick={onToggleHandbrake}
+        >
+          <IconParkBrake size={18} />
+          <span>{handbrakeActive ? 'PARK' : 'P'}</span>
+        </button>
+        <button
+          type="button"
+          className="dr-touch-mini-btn"
+          data-testid="touch-gear-up"
+          aria-label="Shift gear up"
+          onClick={() => onGearUp?.()}
+        >
+          <IconChevronUp size={18} />
+          <span>G+</span>
+        </button>
+        <button
+          type="button"
+          className="dr-touch-mini-btn"
+          data-testid="touch-gear-down"
+          aria-label="Shift gear down"
+          onClick={() => onGearDown?.()}
+        >
+          <IconChevronDown size={18} />
+          <span>G-</span>
+        </button>
+      </div>
+
+      <div className="dr-touch-pedals">
+        <button
+          type="button"
+          className={`dr-touch-pad dr-touch-pedal-brake ${active.brake ? 'active' : ''}`}
+          data-testid="touch-brake"
+          aria-label="Service Brake"
+          {...hold('brake')}
+        >
+          <span
+            className="dr-pedal-bar dr-brake-bar"
+            style={{ transform: `scaleX(${active.brake ? 1 : 0})` }}
+          />
+          <span className="dr-pedal-label">BRAKE</span>
+        </button>
+        <button
+          type="button"
+          className={`dr-touch-pad dr-touch-pedal-throttle ${active.throttle ? 'active' : ''}`}
+          data-testid="touch-throttle"
+          aria-label="Accelerator Throttle"
+          {...hold('throttle')}
+        >
+          <span
+            className="dr-throttle-bar"
+            data-testid="throttle-bar"
+            style={{ transform: `scaleX(${active.throttle ? 1 : 0})` }}
+          />
+          <span className="dr-pedal-label">GAS</span>
+        </button>
+      </div>
     </div>
   );
 
   return (
-    <div className="dr-touch-layer" data-testid="mobile-touch-controls" aria-label="Touch Driving Controls">
-      <div className="dr-version-marker dr-version-marker-touch" data-testid="app-version-touch">{APP_VERSION}</div>
-      {portrait && <div className="dr-rotate-hint" data-testid="rotate-hint">↻ Phone ko landscape (side) karo — best view milega</div>}
-      <div className="dr-touch-utility-strip">
-        <button type="button" className={`dr-pill ${handbrakeActive ? 'danger-on' : ''}`} data-testid="touch-handbrake-btn" aria-pressed={handbrakeActive} aria-label="Park brake" onClick={onToggleHandbrake}>PARK {handbrakeActive ? 'ON' : 'OFF'}</button>
-        <button type="button" className={`dr-pill ${headlightsActive ? 'on' : ''}`} data-testid="touch-lights-btn" aria-pressed={headlightsActive} aria-label="Headlights" onClick={onToggleHeadlights}>LIGHTS</button>
-        <button type="button" className="dr-pill" data-testid="touch-camera-btn" onClick={onCycleCamera}>CAM: {cameraMode.toUpperCase()}</button>
-        <button type="button" className={`dr-pill ${active.horn ? 'on' : ''}`} data-testid="touch-horn-btn" aria-label="Horn (hold)" {...hold('horn')}>HORN</button>
-        <button type="button" className="dr-pill" data-testid="touch-fullscreen-btn" aria-label="Fullscreen" onClick={() => void toggleFullscreen()}>⛶ FULL</button>
+    <div
+      className={`dr-touch-layer ${portrait ? 'is-portrait' : 'is-landscape'}${layout.leftHanded ? ' is-left-handed' : ''}`}
+      style={touchStyle}
+      data-testid="mobile-touch-controls"
+      aria-label="Touch Driving Controls"
+    >
+      {/* Top-Right: Safe Pause & Camera Controls (never adjacent to throttle) */}
+      <div className="dr-touch-top-right" data-testid="touch-top-actions">
+        <button
+          type="button"
+          className="dr-touch-top-btn"
+          data-testid="touch-camera-btn"
+          aria-label={`Switch camera, currently ${cameraMode}`}
+          onClick={onCycleCamera}
+        >
+          <IconCamera size={18} />
+          <span>{cameraMode.toUpperCase()}</span>
+        </button>
+        <button
+          type="button"
+          className="dr-touch-top-btn"
+          data-testid="touch-menu-btn"
+          aria-label="Pause and open menu"
+          onClick={() => onOpenMenu?.()}
+        >
+          <IconPause size={18} />
+          <span>MENU</span>
+        </button>
       </div>
+
+      {/* Dismissible Portrait Orientation Guidance */}
+      {portrait && !rotateHintDismissed && (
+        <div className="dr-rotate-hint" data-testid="rotate-hint" role="status">
+          <IconRotateDevice size={16} />
+          <span>Rotate to landscape for wider road view</span>
+          <button
+            type="button"
+            className="dr-rotate-dismiss"
+            aria-label="Dismiss rotate suggestion"
+            onClick={() => setRotateHintDismissed(true)}
+          >
+            OK
+          </button>
+        </div>
+      )}
+
+      {/* Expandable In-Motion Vehicle Functions Drawer (never blocks pedals or clears held touch) */}
+      {drawerOpen && (
+        <div
+          className="dr-touch-vehicle-drawer"
+          data-testid="touch-vehicle-drawer"
+          role="region"
+          aria-label="Vehicle functions"
+        >
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${headlightsActive ? 'on' : ''}`}
+            data-testid="touch-lights-btn"
+            aria-pressed={headlightsActive}
+            onClick={onToggleHeadlights}
+          >
+            <IconHeadlights size={18} />
+            <span>Lights</span>
+          </button>
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${wipersActive ? 'on' : ''}`}
+            data-testid="touch-wipers-btn"
+            aria-pressed={wipersActive}
+            onClick={() => onToggleWipers?.()}
+          >
+            <IconWipers size={18} />
+            <span>Wipers</span>
+          </button>
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${turnSignal === 'left' ? 'on' : ''}`}
+            data-testid="touch-signal-left"
+            aria-pressed={turnSignal === 'left'}
+            onClick={() => onSignalLeft?.()}
+          >
+            <IconChevronLeft size={18} />
+            <span>Left</span>
+          </button>
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${turnSignal === 'right' ? 'on' : ''}`}
+            data-testid="touch-signal-right"
+            aria-pressed={turnSignal === 'right'}
+            onClick={() => onSignalRight?.()}
+          >
+            <IconChevronRight size={18} />
+            <span>Right</span>
+          </button>
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${hazardLights ? 'danger-on' : ''}`}
+            data-testid="touch-hazards-btn"
+            aria-pressed={hazardLights}
+            onClick={() => onToggleHazards?.()}
+          >
+            <IconHazard size={18} />
+            <span>Hazard</span>
+          </button>
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${lowRange ? 'on' : ''}`}
+            data-testid="touch-4l-btn"
+            aria-pressed={lowRange}
+            onClick={() => onToggleLowRange?.()}
+          >
+            <span>4L</span>
+          </button>
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${diffLock ? 'on' : ''}`}
+            data-testid="touch-diff-btn"
+            aria-pressed={diffLock}
+            onClick={() => onToggleDiffLock?.()}
+          >
+            <span>DIFF</span>
+          </button>
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${awdEngaged ? 'on' : ''}`}
+            data-testid="touch-awd-btn"
+            aria-pressed={awdEngaged}
+            disabled={!canUseAwd}
+            title={canUseAwd ? 'Toggle AWD' : '4x2 drivetrain — AWD unavailable'}
+            onClick={() => onToggleAwd?.()}
+          >
+            <span>AWD</span>
+          </button>
+          <button
+            type="button"
+            className={`dr-touch-drawer-btn ${retarderActive ? 'on' : ''}`}
+            data-testid="touch-retarder-btn"
+            aria-pressed={retarderActive}
+            onClick={() => onToggleRetarder?.()}
+          >
+            <span>RET</span>
+          </button>
+          {isBus && (
+            <button
+              type="button"
+              className={`dr-touch-drawer-btn ${doorsOpen ? 'on' : ''}`}
+              data-testid="touch-doors-btn"
+              aria-pressed={doorsOpen}
+              onClick={() => onToggleDoors?.()}
+            >
+              <IconDoors size={18} />
+              <span>Doors</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="dr-touch-drawer-btn"
+            data-testid="touch-fullscreen-btn"
+            aria-label="Toggle fullscreen"
+            onClick={() => void toggleFullscreen()}
+          >
+            <IconFullscreen size={18} />
+            <span>Full</span>
+          </button>
+        </div>
+      )}
+
+      {/* Bottom Driving Deck: Left Steer | Center Compact Readout | Right Gear+Pedals */}
       <div className="dr-touch-bar" data-testid="touch-steering-controller">
-        {layout.leftHanded ? <>{pedals}{steerGroup}</> : <>{steerGroup}{pedals}</>}
+        {layout.leftHanded ? pedalCluster : steeringCluster}
+
+        <div
+          className="dr-touch-center-cluster"
+          data-testid="touch-instrument-cluster"
+          aria-label="Compact Speed and Gear Readout"
+        >
+          <div className="dr-touch-center-top">
+            <div className="dr-touch-speed">
+              <span className="dr-touch-speed-num dr-mono" data-testid="touch-speed-value">
+                {speedDisplay}
+              </span>
+              <span className="dr-touch-speed-unit">{speedUnitLabel}</span>
+            </div>
+            <div className="dr-touch-gear dr-mono" data-testid="touch-gear-value">
+              {formatGearLabel(gear)}
+            </div>
+          </div>
+          <div className="dr-touch-rpm-track" aria-hidden="true">
+            <div
+              className={`dr-touch-rpm-fill ${rpmPct > 88 ? 'is-redline' : ''}`}
+              style={{ width: `${rpmPct}%` }}
+            />
+          </div>
+          <div className="dr-touch-status-dots">
+            {handbrakeActive && <span className="dr-touch-dot is-danger">PARK</span>}
+            {lowRange && <span className="dr-touch-dot is-on">4L</span>}
+            {diffLock && <span className="dr-touch-dot is-on">DIFF</span>}
+            {headlightsActive && <span className="dr-touch-dot is-on">LGT</span>}
+            {doorsOpen && <span className="dr-touch-dot is-warn">DOOR</span>}
+            <span className="dr-touch-ver" data-testid="app-version-touch">
+              {APP_VERSION}
+            </span>
+          </div>
+        </div>
+
+        {layout.leftHanded ? steeringCluster : pedalCluster}
       </div>
     </div>
   );
-};
+});

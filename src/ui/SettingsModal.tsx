@@ -1,5 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { loadTouchLayout, saveTouchLayout, type TouchSteerMode } from './MobileTouchControls.tsx';
+import {
+  applyKeyRebind,
+  formatKeyCode,
+  INPUT_ACTION_REGISTRY,
+  loadKeyBindings,
+  resetKeyBindings,
+  saveKeyBindings,
+  type KeyBindingMap,
+  type RegisteredActionId,
+} from '../engine/InputActionRegistry.ts';
+import {
+  loadHudPreferences,
+  saveHudPreferences,
+  type HudPreferences,
+  type HudProfile,
+  type SpeedUnit,
+} from './hudPreferences.ts';
 import { GRAPHICS_PRESETS } from '../schemas/index.ts';
 import type {
   AccessibilitySettings,
@@ -8,6 +25,7 @@ import type {
   MobileFpsMode,
   WeatherId,
 } from '../schemas/index.ts';
+import { APP_VERSION } from '../version.ts';
 
 export interface SettingsModalProps {
   isOpen: boolean;
@@ -31,6 +49,8 @@ export interface SettingsModalProps {
   onToggleAudioMute: () => void;
   onChangeAudioVolume: (volume: number) => void;
   onToggleForceTouchControls: (enabled: boolean) => void;
+  onChangeBrakePriority?: (enabled: boolean) => void;
+  onRecenterTilt?: () => void;
   onSaveNow: () => void | Promise<void>;
   onResetSave: () => void | Promise<void>;
   onInstallPwa: () => void | Promise<void>;
@@ -41,11 +61,19 @@ export interface SettingsModalProps {
   onToggleReducedMotion?: (enabled: boolean) => void;
 }
 
+type SettingsCategory = 'graphics' | 'controls' | 'world' | 'accessibility';
+
 const WEATHER_OPTIONS: ReadonlyArray<{ id: WeatherId; label: string }> = [
   { id: 'clear', label: 'Clear' },
   { id: 'fog', label: 'Fog' },
   { id: 'rain', label: 'Rain' },
   { id: 'storm', label: 'Storm' },
+];
+
+const TEXT_SCALE_PRESETS: ReadonlyArray<{ label: string; value: number }> = [
+  { label: '100%', value: 1.0 },
+  { label: '115%', value: 1.15 },
+  { label: '130%', value: 1.3 },
 ];
 
 function formatClock(hours: number): string {
@@ -77,6 +105,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleAudioMute,
   onChangeAudioVolume,
   onToggleForceTouchControls,
+  onChangeBrakePriority,
+  onRecenterTilt,
   onSaveNow,
   onResetSave,
   onInstallPwa,
@@ -86,12 +116,94 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   reducedMotion = false,
   onToggleReducedMotion,
 }) => {
+  const [category, setCategory] = useState<SettingsCategory>('graphics');
   const [confirmReset, setConfirmReset] = useState(false);
   const [touchLayout, setTouchLayout] = useState(loadTouchLayout);
-  const gamepadName = typeof navigator !== 'undefined' && navigator.getGamepads ? (Array.from(navigator.getGamepads()).find(g=>g?.connected)?.id ?? null) : null;
+  const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
+  const [keyBindings, setKeyBindings] = useState<KeyBindingMap>(loadKeyBindings);
+  const [listeningAction, setListeningAction] = useState<RegisteredActionId | null>(null);
+  const [rebindConflict, setRebindConflict] = useState<{
+    actionId: RegisteredActionId;
+    code: string;
+    message: string;
+  } | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setListeningAction(null);
+      setRebindConflict(null);
+    }
+  }, [isOpen]);
+
+  // Capture physical key code while listening for a rebind (§24.6).
+  useEffect(() => {
+    if (!isOpen || !listeningAction) return;
+    const onCaptureKey = (ev: KeyboardEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.code === 'Escape') {
+        setListeningAction(null);
+        setRebindConflict(null);
+        return;
+      }
+      const res = applyKeyRebind(keyBindings, listeningAction, ev.code, {
+        slot: 0,
+        resolveConflict: 'block',
+      });
+      if (res.accepted) {
+        setKeyBindings(res.bindings);
+        saveKeyBindings(res.bindings);
+        setListeningAction(null);
+        setRebindConflict(null);
+      } else if (res.conflictActionId) {
+        setRebindConflict({
+          actionId: listeningAction,
+          code: ev.code,
+          message: res.reason ?? 'Key conflict detected.',
+        });
+        setListeningAction(null);
+      } else {
+        setRebindConflict({
+          actionId: listeningAction,
+          code: ev.code,
+          message: res.reason ?? 'Key cannot be bound.',
+        });
+        setListeningAction(null);
+      }
+    };
+    window.addEventListener('keydown', onCaptureKey, { capture: true });
+    return () => window.removeEventListener('keydown', onCaptureKey, { capture: true });
+  }, [isOpen, listeningAction, keyBindings]);
+
   if (!isOpen) return null;
+
+  const gamepadName =
+    typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
+      ? Array.from(navigator.getGamepads()).find((g) => g?.connected)?.id ?? null
+      : null;
+
+  const updateHudPrefs = (patch: Partial<HudPreferences>) => {
+    const next = { ...hudPrefs, ...patch };
+    setHudPrefs(next);
+    saveHudPreferences(next);
+    if (patch.brakePriority !== undefined) {
+      onChangeBrakePriority?.(patch.brakePriority);
+    }
+  };
+
+  const handleSwapConflict = () => {
+    if (!rebindConflict) return;
+    const res = applyKeyRebind(keyBindings, rebindConflict.actionId, rebindConflict.code, {
+      slot: 0,
+      resolveConflict: 'swap',
+    });
+    if (res.accepted) {
+      setKeyBindings(res.bindings);
+      saveKeyBindings(res.bindings);
+    }
+    setRebindConflict(null);
+  };
 
   const handleSaveClick = async () => {
     await onSaveNow();
@@ -108,6 +220,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     await onResetSave();
   };
 
+  const rebindableActions = INPUT_ACTION_REGISTRY.filter((a) => a.rebindable);
+
   return (
     <div
       className="dr-modal-backdrop"
@@ -116,12 +230,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       aria-label="Settings"
       data-testid="settings-modal"
     >
-      <div className="dr-modal">
+      <div className="dr-modal dr-settings-modal">
         <header className="dr-modal-header">
           <div>
             <h2 className="dr-modal-title">SIMULATOR SETTINGS</h2>
-            <div style={{ fontSize: '0.78em', color: 'var(--dr-text-muted)' }}>
-              Graphics scalability, Himalayan environment, driving assists &amp; persistence
+            <div className="dr-settings-subtitle">
+              Graphics, HUD, controls remapping, environment, audio &amp; save data · {APP_VERSION}
             </div>
           </div>
           <button
@@ -134,453 +248,748 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </header>
 
-        <div className="dr-modal-body">
-          {/* Graphics & FPS */}
-          <section className="dr-card">
-            <div className="dr-menu-section-label">Graphics &amp; Performance</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {GRAPHICS_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className={`dr-btn dr-btn-sm ${
-                    activePreset === preset ? 'dr-btn-primary' : ''
-                  }`}
-                  data-testid={`settings-preset-${preset}`}
-                  onClick={() => onChangePreset(preset)}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-
-            <div className="dr-toggle-row" style={{ marginTop: 4 }}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.86em' }}>Frame Rate Lock</div>
-                <div style={{ fontSize: '0.75em', color: 'var(--dr-text-muted)' }}>
-                  Locked at 60 FPS by default on desktop and mobile; 30 FPS saves battery
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {([30, 60] as MobileFpsMode[]).map((fps) => (
-                  <button
-                    key={fps}
-                    type="button"
-                    className={`dr-btn dr-btn-sm ${
-                      mobileFpsMode === fps ? 'dr-btn-primary' : ''
-                    }`}
-                    data-testid={`settings-fps-${fps}`}
-                    onClick={() => onChangeMobileFps(fps)}
-                  >
-                    {fps} FPS
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="dr-toggle-row" style={{ marginTop: 4 }}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.86em' }}>Frame Generation</div>
-                <div style={{ fontSize: '0.75em', color: 'var(--dr-text-muted)' }}>
-                  Renders the scene at half rate and generates the in-between
-                  frames for a smoother 60 FPS. Auto engages only when FPS
-                  drops; HUD always stays native.
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {(['off', 'auto', 'on'] as FrameGenerationMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`dr-btn dr-btn-sm ${
-                      frameGenerationMode === mode ? 'dr-btn-primary' : ''
-                    }`}
-                    data-testid={`settings-framegen-${mode}`}
-                    onClick={() => onChangeFrameGeneration?.(mode)}
-                  >
-                    {mode === 'off' ? 'Off' : mode === 'auto' ? 'Auto' : 'On'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Weather & Time of Day */}
-          <section className="dr-grid-2">
-            <div className="dr-card">
-              <div className="dr-menu-section-label">Weather Conditions</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {WEATHER_OPTIONS.map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    className={`dr-btn dr-btn-sm ${weather === w.id ? 'dr-btn-primary' : ''}`}
-                    data-testid={`settings-weather-${w.id}`}
-                    onClick={() => onChangeWeather(w.id)}
-                  >
-                    {w.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="dr-card">
-              <div className="dr-row-between">
-                <span className="dr-menu-section-label">Time of Day</span>
-                <span className="dr-mono" style={{ fontWeight: 700, color: 'var(--dr-amber-bright)' }}>
-                  {formatClock(timeOfDayHours)}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={24}
-                step={0.25}
-                value={timeOfDayHours}
-                className="dr-range"
-                aria-label="Time of Day Hours"
-                data-testid="settings-time-slider"
-                onChange={(e) => onChangeTimeOfDay(Number(e.target.value))}
-              />
-              <div className="dr-row-between" style={{ fontSize: '0.72em', color: 'var(--dr-text-dim)' }}>
-                <span>00:00 Midnight</span>
-                <span>12:00 Noon</span>
-                <span>24:00</span>
-              </div>
-            </div>
-          </section>
-
-          {/* Audio */}
-          <section className="dr-card">
-            <div className="dr-menu-section-label">Procedural Audio</div>
-            <div className="dr-row-between">
-              <div style={{ flex: 1 }}>
-                <div className="dr-row-between" style={{ marginBottom: 4 }}>
-                  <span style={{ fontSize: '0.84em', fontWeight: 600 }}>Master Volume</span>
-                  <span className="dr-mono" style={{ fontSize: '0.82em' }}>
-                    {audioMuted ? 'MUTED' : `${Math.round(audioVolume * 100)}%`}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={audioVolume}
-                  className="dr-range"
-                  aria-label="Master Volume"
-                  data-testid="settings-volume-slider"
-                  onChange={(e) => onChangeAudioVolume(Number(e.target.value))}
-                />
-              </div>
+        <div className="dr-settings-shell">
+          <nav className="dr-settings-nav" role="tablist" aria-label="Settings categories">
+            {(
+              [
+                { id: 'graphics', label: 'Graphics & HUD' },
+                { id: 'controls', label: 'Controls & Remap' },
+                { id: 'world', label: 'World & Audio' },
+                { id: 'accessibility', label: 'Access & Data' },
+              ] as const
+            ).map((item) => (
               <button
+                key={item.id}
                 type="button"
-                className={`dr-btn dr-btn-sm ${audioMuted ? 'dr-btn-danger' : 'dr-btn-amber-outline'}`}
-                data-testid="settings-mute-btn"
-                onClick={onToggleAudioMute}
+                role="tab"
+                aria-selected={category === item.id}
+                data-testid={`settings-tab-${item.id}`}
+                className={`dr-settings-nav-btn ${category === item.id ? 'active' : ''}`}
+                onClick={() => setCategory(item.id)}
               >
-                {audioMuted ? 'Unmute' : 'Mute'}
+                {item.label}
               </button>
-            </div>
-          </section>
+            ))}
+          </nav>
 
-          {/* Accessibility & Driving Controls */}
-          <section className="dr-card">
-            <div className="dr-menu-section-label">Accessibility &amp; Driving Assists</div>
-
-            <div className="dr-toggle-row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.85em' }}>
-                  HUD Scale ({accessibility.uiScale.toFixed(2)}x)
-                </div>
-                <div style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                  Scale typography and gauges for desktop or compact displays
-                </div>
-              </div>
-              <div style={{ width: 160 }}>
-                <input
-                  type="range"
-                  min={0.85}
-                  max={1.3}
-                  step={0.05}
-                  value={accessibility.uiScale}
-                  className="dr-range"
-                  aria-label="HUD Scale"
-                  data-testid="settings-uiscale-slider"
-                  onChange={(e) => onChangeAccessibility({ uiScale: Number(e.target.value) })}
-                />
-              </div>
-            </div>
-
-            <div className="dr-toggle-row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.85em' }}>High-Contrast HUD</div>
-                <div style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                  Stronger borders and darker panel backing in snow glare or storm fog
-                </div>
-              </div>
-              <button
-                type="button"
-                className={`dr-btn dr-btn-sm ${
-                  accessibility.highContrastHud ? 'dr-btn-primary' : ''
-                }`}
-                data-testid="settings-high-contrast"
-                onClick={() =>
-                  onChangeAccessibility({ highContrastHud: !accessibility.highContrastHud })
-                }
-              >
-                {accessibility.highContrastHud ? 'ON' : 'OFF'}
-              </button>
-            </div>
-
-            <div className="dr-toggle-row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.85em' }}>Reduced Camera Shake</div>
-                <div style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                  Dampen cab &amp; chase camera vibration on rough scree
-                </div>
-              </div>
-              <button
-                type="button"
-                className={`dr-btn dr-btn-sm ${
-                  accessibility.reducedCameraShake ? 'dr-btn-primary' : ''
-                }`}
-                data-testid="settings-reduced-shake"
-                onClick={() =>
-                  onChangeAccessibility({ reducedCameraShake: !accessibility.reducedCameraShake })
-                }
-              >
-                {accessibility.reducedCameraShake ? 'ON' : 'OFF'}
-              </button>
-            </div>
-
-            {onToggleColorblindSafe && (
-              <div className="dr-toggle-row">
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.85em' }}>Colorblind-Safe Warnings</div>
-                  <div style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                    Danger/success readouts switch to a blue–orange palette that stays
-                    distinguishable with red–green color vision deficiency
+          <div className="dr-modal-body dr-settings-body">
+            {category === 'graphics' && (
+              <>
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Graphics &amp; Performance</div>
+                  <div className="dr-settings-btn-row">
+                    {GRAPHICS_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`dr-btn dr-btn-sm ${
+                          activePreset === preset ? 'dr-btn-primary' : ''
+                        }`}
+                        data-testid={`settings-preset-${preset}`}
+                        onClick={() => onChangePreset(preset)}
+                      >
+                        {preset}
+                      </button>
+                    ))}
                   </div>
-                </div>
-                <button
-                  type="button"
-                  className={`dr-btn dr-btn-sm ${colorblindSafe ? 'dr-btn-primary' : ''}`}
-                  data-testid="settings-colorblind-safe"
-                  aria-pressed={colorblindSafe}
-                  onClick={() => onToggleColorblindSafe(!colorblindSafe)}
-                >
-                  {colorblindSafe ? 'ON' : 'OFF'}
-                </button>
-              </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Frame Rate Pacing Cap</div>
+                      <div className="dr-setting-desc">
+                        60 FPS cap by default (physics stays 120 Hz); 30 FPS lowers battery/heat
+                      </div>
+                    </div>
+                    <div className="dr-settings-btn-row">
+                      {([30, 60] as MobileFpsMode[]).map((fps) => (
+                        <button
+                          key={fps}
+                          type="button"
+                          className={`dr-btn dr-btn-sm ${
+                            mobileFpsMode === fps ? 'dr-btn-primary' : ''
+                          }`}
+                          data-testid={`settings-fps-${fps}`}
+                          onClick={() => onChangeMobileFps(fps)}
+                        >
+                          {fps} FPS
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Frame Generation (Timewarp)</div>
+                      <div className="dr-setting-desc">
+                        Auto engages camera-motion reprojection when rendered FPS drops below 50; HUD stays native
+                      </div>
+                    </div>
+                    <div className="dr-settings-btn-row">
+                      {(['off', 'auto', 'on'] as FrameGenerationMode[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          className={`dr-btn dr-btn-sm ${
+                            frameGenerationMode === mode ? 'dr-btn-primary' : ''
+                          }`}
+                          data-testid={`settings-framegen-${mode}`}
+                          onClick={() => onChangeFrameGeneration?.(mode)}
+                        >
+                          {mode === 'off' ? 'Off' : mode === 'auto' ? 'Auto' : 'On'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Display &amp; HUD Layout</div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">HUD Profile</div>
+                      <div className="dr-setting-desc">
+                        Minimal hides minimap and secondary gauges while keeping speed, gear and warnings
+                      </div>
+                    </div>
+                    <div className="dr-settings-btn-row">
+                      {(['minimal', 'standard', 'detailed'] as HudProfile[]).map((prof) => (
+                        <button
+                          key={prof}
+                          type="button"
+                          className={`dr-btn dr-btn-sm ${hudPrefs.profile === prof ? 'dr-btn-primary' : ''}`}
+                          data-testid={`settings-hud-profile-${prof}`}
+                          onClick={() => updateHudPrefs({ profile: prof })}
+                        >
+                          {prof[0].toUpperCase() + prof.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Speed &amp; Distance Units</div>
+                      <div className="dr-setting-desc">Applies to speedometer and route stop distance</div>
+                    </div>
+                    <div className="dr-settings-btn-row">
+                      {(['kmh', 'mph'] as SpeedUnit[]).map((u) => (
+                        <button
+                          key={u}
+                          type="button"
+                          className={`dr-btn dr-btn-sm ${hudPrefs.speedUnit === u ? 'dr-btn-primary' : ''}`}
+                          data-testid={`settings-unit-${u}`}
+                          onClick={() => updateHudPrefs({ speedUnit: u })}
+                        >
+                          {u === 'kmh' ? 'km/h · km' : 'mph · mi'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Show Telemetry FPS Badge</div>
+                      <div className="dr-setting-desc">Shows live rendered/presented FPS and version marker</div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${hudPrefs.showFps ? 'dr-btn-primary' : ''}`}
+                      data-testid="settings-show-fps"
+                      onClick={() => updateHudPrefs({ showFps: !hudPrefs.showFps })}
+                    >
+                      {hudPrefs.showFps ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">
+                        HUD &amp; Text Scale ({Math.round(accessibility.uiScale * 100)}%)
+                      </div>
+                      <div className="dr-setting-desc">Quick presets or fine slider</div>
+                    </div>
+                    <div className="dr-settings-scale-controls">
+                      <div className="dr-settings-btn-row">
+                        {TEXT_SCALE_PRESETS.map((p) => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            className={`dr-btn dr-btn-sm ${
+                              Math.abs(accessibility.uiScale - p.value) < 0.02 ? 'dr-btn-primary' : ''
+                            }`}
+                            onClick={() => onChangeAccessibility({ uiScale: p.value })}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="range"
+                        min={0.85}
+                        max={1.3}
+                        step={0.05}
+                        value={accessibility.uiScale}
+                        className="dr-range"
+                        aria-label="HUD Scale"
+                        data-testid="settings-uiscale-slider"
+                        onChange={(e) => onChangeAccessibility({ uiScale: Number(e.target.value) })}
+                      />
+                    </div>
+                  </div>
+                </section>
+              </>
             )}
 
-            {onToggleReducedMotion && (
-              <div className="dr-toggle-row">
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.85em' }}>Reduced Motion (UI)</div>
-                  <div style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                    Disable UI animation and pulsing warnings
+            {category === 'controls' && (
+              <>
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Mobile Touch &amp; Ergonomics</div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Touch Steering Scheme</div>
+                      <div className="dr-setting-desc">Circular wheel (default), slider track, or left/right pads</div>
+                    </div>
+                    <div className="dr-settings-btn-row">
+                      {(['wheel', 'buttons', 'slider'] as TouchSteerMode[]).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          data-testid={`settings-touch-steer-${m}`}
+                          className={`dr-btn dr-btn-sm ${touchLayout.steerMode === m ? 'dr-btn-primary' : ''}`}
+                          onClick={() => {
+                            const next = { ...touchLayout, steerMode: m };
+                            setTouchLayout(next);
+                            saveTouchLayout(next);
+                          }}
+                        >
+                          {m.toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  className={`dr-btn dr-btn-sm ${reducedMotion ? 'dr-btn-primary' : ''}`}
-                  data-testid="settings-reduced-motion"
-                  aria-pressed={reducedMotion}
-                  onClick={() => onToggleReducedMotion(!reducedMotion)}
-                >
-                  {reducedMotion ? 'ON' : 'OFF'}
-                </button>
-              </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Left-Handed Mirror Layout</div>
+                      <div className="dr-setting-desc">Mirrors pedals to left side and steering to right</div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="settings-touch-lefthand"
+                      className={`dr-btn dr-btn-sm ${touchLayout.leftHanded ? 'dr-btn-primary' : ''}`}
+                      onClick={() => {
+                        const next = { ...touchLayout, leftHanded: !touchLayout.leftHanded };
+                        setTouchLayout(next);
+                        saveTouchLayout(next);
+                      }}
+                    >
+                      {touchLayout.leftHanded ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">
+                        Touch Control Size ({Math.round(hudPrefs.touchScale * 100)}%)
+                      </div>
+                    </div>
+                    <div style={{ width: 160 }}>
+                      <input
+                        type="range"
+                        min={0.85}
+                        max={1.25}
+                        step={0.05}
+                        value={hudPrefs.touchScale}
+                        className="dr-range"
+                        aria-label="Touch Control Scale"
+                        data-testid="settings-touch-scale"
+                        onChange={(e) => updateHudPrefs({ touchScale: Number(e.target.value) })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">
+                        Touch Opacity ({Math.round(hudPrefs.touchOpacity * 100)}%)
+                      </div>
+                    </div>
+                    <div style={{ width: 160 }}>
+                      <input
+                        type="range"
+                        min={0.55}
+                        max={1.0}
+                        step={0.05}
+                        value={hudPrefs.touchOpacity}
+                        className="dr-range"
+                        aria-label="Touch Control Opacity"
+                        data-testid="settings-touch-opacity"
+                        onChange={(e) => updateHudPrefs({ touchOpacity: Number(e.target.value) })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Show On-Screen Touch Controls</div>
+                      <div className="dr-setting-desc">Force touch wheel and pedals visible on desktop</div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${forceTouchControls ? 'dr-btn-primary' : ''}`}
+                      data-testid="settings-force-touch"
+                      onClick={() => onToggleForceTouchControls(!forceTouchControls)}
+                    >
+                      {forceTouchControls ? 'FORCED ON' : 'AUTO'}
+                    </button>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Tilt Steering (Mobile Accelerometer)</div>
+                      <div className="dr-setting-desc">Requires motion sensor permission on iOS Safari</div>
+                    </div>
+                    <div className="dr-settings-btn-row">
+                      {accessibility.tiltSteeringEnabled && onRecenterTilt && (
+                        <button
+                          type="button"
+                          className="dr-btn dr-btn-sm"
+                          onClick={onRecenterTilt}
+                        >
+                          Recenter
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`dr-btn dr-btn-sm ${
+                          accessibility.tiltSteeringEnabled ? 'dr-btn-primary' : ''
+                        }`}
+                        data-testid="settings-tilt-steer"
+                        onClick={() =>
+                          onChangeAccessibility({
+                            tiltSteeringEnabled: !accessibility.tiltSteeringEnabled,
+                          })
+                        }
+                      >
+                        {accessibility.tiltSteeringEnabled ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Steering, Transmission &amp; Gamepad</div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">
+                        Steering Sensitivity ({accessibility.steeringSensitivity.toFixed(2)}x)
+                      </div>
+                    </div>
+                    <div style={{ width: 160 }}>
+                      <input
+                        type="range"
+                        min={0.4}
+                        max={2.0}
+                        step={0.05}
+                        value={accessibility.steeringSensitivity}
+                        className="dr-range"
+                        aria-label="Steering Sensitivity"
+                        data-testid="settings-steer-sens"
+                        onChange={(e) =>
+                          onChangeAccessibility({ steeringSensitivity: Number(e.target.value) })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">
+                        Steering Deadzone ({Math.round(accessibility.steeringDeadzone * 100)}%)
+                      </div>
+                    </div>
+                    <div style={{ width: 160 }}>
+                      <input
+                        type="range"
+                        min={0}
+                        max={0.25}
+                        step={0.01}
+                        value={accessibility.steeringDeadzone}
+                        className="dr-range"
+                        aria-label="Steering Deadzone"
+                        data-testid="settings-steer-deadzone"
+                        onChange={(e) =>
+                          onChangeAccessibility({ steeringDeadzone: Number(e.target.value) })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Auto-Shift Gearbox Assist</div>
+                      <div className="dr-setting-desc">
+                        Automatic shifts; turn OFF for full manual sequential control
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${
+                        accessibility.autoShiftAssist ? 'dr-btn-primary' : ''
+                      }`}
+                      data-testid="settings-autoshift"
+                      onClick={() =>
+                        onChangeAccessibility({ autoShiftAssist: !accessibility.autoShiftAssist })
+                      }
+                    >
+                      {accessibility.autoShiftAssist ? 'AUTO' : 'MANUAL'}
+                    </button>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Brake Priority Arbitration</div>
+                      <div className="dr-setting-desc">
+                        Service brake overrides throttle if both pedals are held simultaneously
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${hudPrefs.brakePriority ? 'dr-btn-primary' : ''}`}
+                      data-testid="settings-brake-priority"
+                      onClick={() => updateHudPrefs({ brakePriority: !hudPrefs.brakePriority })}
+                    >
+                      {hudPrefs.brakePriority ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Controller / Gamepad</div>
+                      <div className="dr-setting-desc">
+                        {gamepadName
+                          ? `Connected: ${gamepadName}`
+                          : 'Connect a Bluetooth/USB controller — Left Stick steer, RT gas, LT brake, LB/RB gears'}
+                      </div>
+                    </div>
+                    <span
+                      className={`dr-badge ${gamepadName ? 'dr-badge-success' : ''}`}
+                      data-testid="settings-gamepad-status"
+                    >
+                      {gamepadName ? 'ON' : 'OFF'}
+                    </span>
+                  </div>
+                </section>
+
+                {/* Interactive Keyboard Keybinding Remapper (§24.6 & §25.13) */}
+                <section className="dr-card" data-testid="settings-keybindings">
+                  <div className="dr-row-between">
+                    <div>
+                      <div className="dr-menu-section-label">Keyboard Remapping</div>
+                      <div className="dr-setting-desc">
+                        Click a binding, then press a new physical key (Esc cancels)
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="dr-btn dr-btn-sm"
+                      data-testid="settings-reset-keys"
+                      onClick={() => {
+                        setKeyBindings(resetKeyBindings());
+                        setListeningAction(null);
+                        setRebindConflict(null);
+                      }}
+                    >
+                      Restore Defaults
+                    </button>
+                  </div>
+
+                  {rebindConflict && (
+                    <div className="dr-rebind-conflict" role="alert" data-testid="rebind-conflict-banner">
+                      <span>{rebindConflict.message}</span>
+                      <div className="dr-settings-btn-row">
+                        <button
+                          type="button"
+                          className="dr-btn dr-btn-primary dr-btn-sm"
+                          data-testid="rebind-conflict-swap"
+                          onClick={handleSwapConflict}
+                        >
+                          Replace Binding
+                        </button>
+                        <button
+                          type="button"
+                          className="dr-btn dr-btn-sm"
+                          onClick={() => setRebindConflict(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="dr-remap-grid">
+                    {rebindableActions.map((act) => {
+                      const codes = keyBindings[act.id] ?? [];
+                      const isListening = listeningAction === act.id;
+                      return (
+                        <div key={act.id} className="dr-remap-row">
+                          <span className="dr-remap-label">{act.label}</span>
+                          <button
+                            type="button"
+                            className={`dr-btn dr-btn-sm dr-remap-btn ${isListening ? 'dr-btn-primary' : ''}`}
+                            data-testid={`remap-${act.id}`}
+                            onClick={() => {
+                              setRebindConflict(null);
+                              setListeningAction(isListening ? null : act.id);
+                            }}
+                          >
+                            {isListening
+                              ? 'Press key…'
+                              : codes.length > 0
+                                ? codes.map(formatKeyCode).join(' / ')
+                                : 'Unbound'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </>
             )}
 
-            <div className="dr-toggle-row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.85em' }}>
-                  Steering Sensitivity ({accessibility.steeringSensitivity.toFixed(2)}x)
-                </div>
-              </div>
-              <div style={{ width: 160 }}>
-                <input
-                  type="range"
-                  min={0.4}
-                  max={2.0}
-                  step={0.05}
-                  value={accessibility.steeringSensitivity}
-                  className="dr-range"
-                  aria-label="Steering Sensitivity"
-                  data-testid="settings-steer-sens"
-                  onChange={(e) =>
-                    onChangeAccessibility({ steeringSensitivity: Number(e.target.value) })
-                  }
-                />
-              </div>
-            </div>
+            {category === 'world' && (
+              <>
+                <section className="dr-grid-2">
+                  <div className="dr-card">
+                    <div className="dr-menu-section-label">Weather Conditions</div>
+                    <div className="dr-settings-btn-row">
+                      {WEATHER_OPTIONS.map((w) => (
+                        <button
+                          key={w.id}
+                          type="button"
+                          className={`dr-btn dr-btn-sm ${weather === w.id ? 'dr-btn-primary' : ''}`}
+                          data-testid={`settings-weather-${w.id}`}
+                          onClick={() => onChangeWeather(w.id)}
+                        >
+                          {w.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-            <div className="dr-toggle-row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.85em' }}>
-                  Steering Deadzone ({Math.round(accessibility.steeringDeadzone * 100)}%)
-                </div>
-              </div>
-              <div style={{ width: 160 }}>
-                <input
-                  type="range"
-                  min={0}
-                  max={0.25}
-                  step={0.01}
-                  value={accessibility.steeringDeadzone}
-                  className="dr-range"
-                  aria-label="Steering Deadzone"
-                  data-testid="settings-steer-deadzone"
-                  onChange={(e) =>
-                    onChangeAccessibility({ steeringDeadzone: Number(e.target.value) })
-                  }
-                />
-              </div>
-            </div>
+                  <div className="dr-card">
+                    <div className="dr-row-between">
+                      <span className="dr-menu-section-label">Time of Day</span>
+                      <span className="dr-mono" style={{ fontWeight: 700, color: 'var(--dr-amber-bright)' }}>
+                        {formatClock(timeOfDayHours)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={24}
+                      step={0.25}
+                      value={timeOfDayHours}
+                      className="dr-range"
+                      aria-label="Time of Day Hours"
+                      data-testid="settings-time-slider"
+                      onChange={(e) => onChangeTimeOfDay(Number(e.target.value))}
+                    />
+                    <div className="dr-row-between" style={{ fontSize: '0.72em', color: 'var(--dr-text-dim)' }}>
+                      <span>00:00</span>
+                      <span>12:00</span>
+                      <span>24:00</span>
+                    </div>
+                  </div>
+                </section>
 
-            <div className="dr-toggle-row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.85em' }}>Auto-Shift Gearbox Assist</div>
-                <div style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                  Automatically shifts up/down; manual , / . always available
-                </div>
-              </div>
-              <button
-                type="button"
-                className={`dr-btn dr-btn-sm ${
-                  accessibility.autoShiftAssist ? 'dr-btn-primary' : ''
-                }`}
-                data-testid="settings-autoshift"
-                onClick={() =>
-                  onChangeAccessibility({ autoShiftAssist: !accessibility.autoShiftAssist })
-                }
-              >
-                {accessibility.autoShiftAssist ? 'ON' : 'OFF'}
-              </button>
-            </div>
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Procedural Web Audio</div>
+                  <div className="dr-row-between">
+                    <div style={{ flex: 1 }}>
+                      <div className="dr-row-between" style={{ marginBottom: 4 }}>
+                        <span className="dr-setting-label">Master Volume</span>
+                        <span className="dr-mono" style={{ fontSize: '0.82em' }}>
+                          {audioMuted ? 'MUTED' : `${Math.round(audioVolume * 100)}%`}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={audioVolume}
+                        className="dr-range"
+                        aria-label="Master Volume"
+                        data-testid="settings-volume-slider"
+                        onChange={(e) => onChangeAudioVolume(Number(e.target.value))}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${audioMuted ? 'dr-btn-danger' : 'dr-btn-amber-outline'}`}
+                      data-testid="settings-mute-btn"
+                      onClick={onToggleAudioMute}
+                    >
+                      {audioMuted ? 'Unmute' : 'Mute'}
+                    </button>
+                  </div>
+                </section>
+              </>
+            )}
 
-            <div className="dr-toggle-row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.85em' }}>Tilt Steering (Mobile)</div>
-                <div style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                  Use device accelerometer when supported
-                </div>
-              </div>
-              <button
-                type="button"
-                className={`dr-btn dr-btn-sm ${
-                  accessibility.tiltSteeringEnabled ? 'dr-btn-primary' : ''
-                }`}
-                data-testid="settings-tilt-steer"
-                onClick={() =>
-                  onChangeAccessibility({
-                    tiltSteeringEnabled: !accessibility.tiltSteeringEnabled,
-                  })
-                }
-              >
-                {accessibility.tiltSteeringEnabled ? 'ON' : 'OFF'}
-              </button>
-            </div>
+            {category === 'accessibility' && (
+              <>
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Visual &amp; Motion Accessibility</div>
 
-            <div className="dr-toggle-row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.85em' }}>Show On-Screen Touch Controls</div>
-                <div style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                  Force touch steering &amp; pedals visible even on non-touch screens
-                </div>
-              </div>
-              <button
-                type="button"
-                className={`dr-btn dr-btn-sm ${forceTouchControls ? 'dr-btn-primary' : ''}`}
-                data-testid="settings-force-touch"
-                onClick={() => onToggleForceTouchControls(!forceTouchControls)}
-              >
-                {forceTouchControls ? 'FORCED ON' : 'AUTO'}
-              </button>
-            </div>
-            <div className="dr-toggle-row">
-              <div><div style={{fontWeight:600,fontSize:'0.85em'}}>Touch Steering</div>
-              <div style={{fontSize:'0.74em',color:'var(--dr-text-muted)'}}>Buttons, slider ya steering wheel</div></div>
-              <div style={{display:'flex',gap:6}}>
-                {(['buttons','slider','wheel'] as TouchSteerMode[]).map(m=>(
-                  <button key={m} type="button" data-testid={`settings-touch-steer-${m}`}
-                    className={`dr-btn dr-btn-sm ${touchLayout.steerMode===m?'dr-btn-primary':''}`}
-                    onClick={()=>{const n={...touchLayout,steerMode:m};setTouchLayout(n);saveTouchLayout(n);}}>{m.toUpperCase()}</button>))}
-              </div>
-            </div>
-            <div className="dr-toggle-row">
-              <div><div style={{fontWeight:600,fontSize:'0.85em'}}>Left-Handed Controls</div>
-              <div style={{fontSize:'0.74em',color:'var(--dr-text-muted)'}}>Pedals left, steering right</div></div>
-              <button type="button" data-testid="settings-touch-lefthand"
-                className={`dr-btn dr-btn-sm ${touchLayout.leftHanded?'dr-btn-primary':''}`}
-                onClick={()=>{const n={...touchLayout,leftHanded:!touchLayout.leftHanded};setTouchLayout(n);saveTouchLayout(n);}}>{touchLayout.leftHanded?'ON':'OFF'}</button>
-            </div>
-            <div className="dr-toggle-row">
-              <div><div style={{fontWeight:600,fontSize:'0.85em'}}>Controller / Gamepad</div>
-              <div style={{fontSize:'0.74em',color:'var(--dr-text-muted)'}}>{gamepadName ? `Connected: ${gamepadName}` : 'Bluetooth controller connect karo — left stick steer, RT gas, LT brake'}</div></div>
-              <span data-testid="settings-gamepad-status">{gamepadName?'ON':'OFF'}</span>
-            </div>
-            <div className="dr-toggle-row">
-              <div><div style={{fontWeight:600,fontSize:'0.85em'}}>iPhone Fullscreen</div>
-              <div style={{fontSize:'0.74em',color:'var(--dr-text-muted)'}}>Safari Share → Add to Home Screen, phir wahan se kholo = true fullscreen. Game me ⛶ FULL button bhi hai.</div></div>
-            </div>
-          </section>
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">High-Contrast HUD</div>
+                      <div className="dr-setting-desc">
+                        Opaque backing and brighter outlines for snow glare and storm fog
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${
+                        accessibility.highContrastHud ? 'dr-btn-primary' : ''
+                      }`}
+                      data-testid="settings-high-contrast"
+                      onClick={() =>
+                        onChangeAccessibility({ highContrastHud: !accessibility.highContrastHud })
+                      }
+                    >
+                      {accessibility.highContrastHud ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
 
-          {/* Persistence & PWA */}
-          <section className="dr-card">
-            <div className="dr-row-between">
-              <div>
-                <div className="dr-menu-section-label">Save Data (IndexedDB) &amp; App</div>
-                <div style={{ fontSize: '0.75em', color: 'var(--dr-text-muted)' }}>
-                  {saveFeedback
-                    ? saveFeedback
-                    : savedAtIso
-                      ? `Last saved: ${new Date(savedAtIso).toLocaleTimeString()}`
-                      : 'Local offline persistence'}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {canInstallPwa && (
-                  <button
-                    type="button"
-                    className="dr-btn dr-btn-amber-outline dr-btn-sm"
-                    data-testid="settings-install-pwa"
-                    onClick={() => void onInstallPwa()}
-                  >
-                    Install App (PWA)
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="dr-btn dr-btn-primary dr-btn-sm"
-                  data-testid="settings-save-now"
-                  onClick={() => void handleSaveClick()}
-                >
-                  Save Now
-                </button>
-                <button
-                  type="button"
-                  className="dr-btn dr-btn-danger dr-btn-sm"
-                  data-testid="settings-reset-save"
-                  onClick={() => void handleResetClick()}
-                >
-                  {confirmReset ? 'Confirm Reset?' : 'Reset Save'}
-                </button>
-                {confirmReset && (
-                  <button
-                    type="button"
-                    className="dr-btn dr-btn-sm"
-                    onClick={() => setConfirmReset(false)}
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </div>
-          </section>
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Reduced Camera Shake</div>
+                      <div className="dr-setting-desc">Dampen surface vibration in chase and cab views</div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${
+                        accessibility.reducedCameraShake ? 'dr-btn-primary' : ''
+                      }`}
+                      data-testid="settings-reduced-shake"
+                      onClick={() =>
+                        onChangeAccessibility({
+                          reducedCameraShake: !accessibility.reducedCameraShake,
+                        })
+                      }
+                    >
+                      {accessibility.reducedCameraShake ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  {onToggleColorblindSafe && (
+                    <div className="dr-toggle-row">
+                      <div>
+                        <div className="dr-setting-label">Colorblind-Safe Warnings</div>
+                        <div className="dr-setting-desc">
+                          Switches status alerts to a high-separation blue–amber palette
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className={`dr-btn dr-btn-sm ${colorblindSafe ? 'dr-btn-primary' : ''}`}
+                        data-testid="settings-colorblind-safe"
+                        aria-pressed={colorblindSafe}
+                        onClick={() => onToggleColorblindSafe(!colorblindSafe)}
+                      >
+                        {colorblindSafe ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                  )}
+
+                  {onToggleReducedMotion && (
+                    <div className="dr-toggle-row">
+                      <div>
+                        <div className="dr-setting-label">Reduced UI Motion</div>
+                        <div className="dr-setting-desc">Disables UI transitions and warning pulse animations</div>
+                      </div>
+                      <button
+                        type="button"
+                        className={`dr-btn dr-btn-sm ${reducedMotion ? 'dr-btn-primary' : ''}`}
+                        data-testid="settings-reduced-motion"
+                        aria-pressed={reducedMotion}
+                        onClick={() => onToggleReducedMotion(!reducedMotion)}
+                      >
+                        {reducedMotion ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Save Data (IndexedDB) &amp; iOS Fullscreen</div>
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Local Offline Save</div>
+                      <div className="dr-setting-desc">
+                        {saveFeedback
+                          ? saveFeedback
+                          : savedAtIso
+                            ? `Last saved: ${new Date(savedAtIso).toLocaleTimeString()}`
+                            : 'Saved automatically on pause and every 6 seconds while driving'}
+                      </div>
+                    </div>
+                    <div className="dr-settings-btn-row">
+                      {canInstallPwa && (
+                        <button
+                          type="button"
+                          className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                          data-testid="settings-install-pwa"
+                          onClick={() => void onInstallPwa()}
+                        >
+                          Install PWA
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="dr-btn dr-btn-primary dr-btn-sm"
+                        data-testid="settings-save-now"
+                        onClick={() => void handleSaveClick()}
+                      >
+                        Save Now
+                      </button>
+                      <button
+                        type="button"
+                        className="dr-btn dr-btn-danger dr-btn-sm"
+                        data-testid="settings-reset-save"
+                        onClick={() => void handleResetClick()}
+                      >
+                        {confirmReset ? 'Confirm Reset?' : 'Reset Save'}
+                      </button>
+                      {confirmReset && (
+                        <button
+                          type="button"
+                          className="dr-btn dr-btn-sm"
+                          onClick={() => setConfirmReset(false)}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">iPhone Safari Fullscreen</div>
+                      <div className="dr-setting-desc">
+                        iOS Safari does not expose web element fullscreen. For true edge-to-edge fullscreen, open Safari Share → Add to Home Screen, then launch from the home screen icon.
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+          </div>
         </div>
 
         <footer className="dr-modal-footer">

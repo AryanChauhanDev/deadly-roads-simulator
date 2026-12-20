@@ -26,16 +26,13 @@ export interface GarageModalProps {
   isOpen: boolean;
   saveGame: SaveGameV1;
   vehicles: readonly VehicleSpec[];
-  /** Raw fleet catalog for price/capacity/top-speed; originals omit it. */
   fleet?: readonly FleetVehicle[];
   economy: EconomyConfigSpec;
   vehicleLoading?: boolean;
   vehicleLoadError?: string | null;
   spawnedVehicleId?: string;
   onSelectVehicle: (vehicleId: string) => void;
-  /** Highlighting a vehicle spawns it in the live showroom scene. */
   onPreviewVehicle?: (vehicleId: string) => void;
-  /** Select + close + start driving. Falls back to onSelectVehicle. */
   onDriveVehicle?: (vehicleId: string) => void;
   onUpdateCustomization: (vehicleId: string, patch: Partial<VehicleCustomization>) => void;
   onRepairComponent: (vehicleId: string, componentId: DamageComponentId) => void;
@@ -78,6 +75,7 @@ const COMPONENT_LABELS: Record<DamageComponentId, string> = {
 
 type CategoryTab = 'all' | VehicleCategory;
 type SortMode = 'power' | 'price' | 'name';
+type DetailTab = 'specs' | 'custom' | 'service';
 
 interface GarageEntry {
   spec: VehicleSpec;
@@ -116,12 +114,15 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   const [category, setCategory] = useState<CategoryTab>('all');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortMode>('power');
+  const [detailTab, setDetailTab] = useState<DetailTab>('specs');
   const [previewId, setPreviewId] = useState<string>(saveGame.selectedVehicleId);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  // Re-sync the highlighted vehicle each time the garage opens.
   useEffect(() => {
-    if (isOpen) setPreviewId(saveGame.selectedVehicleId);
+    if (isOpen) {
+      setPreviewId(saveGame.selectedVehicleId);
+      setDetailTab('specs');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -167,9 +168,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     const sorted = [...filtered];
     if (sort === 'power') sorted.sort((a, b) => b.spec.powerHp - a.spec.powerHp);
     else if (sort === 'price')
-      sorted.sort(
-        (a, b) => (a.priceCredits ?? -1) - (b.priceCredits ?? -1),
-      );
+      sorted.sort((a, b) => (a.priceCredits ?? -1) - (b.priceCredits ?? -1));
     else sorted.sort((a, b) => a.spec.name.localeCompare(b.spec.name));
     return sorted;
   }, [entries, category, search, sort]);
@@ -199,11 +198,9 @@ export const GarageModal: React.FC<GarageModalProps> = ({
 
   const fuelPct = Math.max(0, Math.min(100, saveGame.vehicleFuelPct[activeVehicle.id] ?? 100));
   const missingLiters = ((100 - fuelPct) / 100) * activeVehicle.fuelCapacityL;
-  const refuelCost = missingLiters > 0.2 ? Math.max(1, Math.ceil(missingLiters * economy.fuelCostPerLiter)) : 0;
+  const refuelCost =
+    missingLiters > 0.2 ? Math.max(1, Math.ceil(missingLiters * economy.fuelCostPerLiter)) : 0;
 
-  // M5 outer-damage-only: internal components (engine/steering/brakes/…)
-  // never degrade, so don't list fake diagnostics or charge repairs for
-  // them. Only body/glass/headlamps are shown and repairable.
   const activeComponents = ALL_DAMAGE_COMPONENT_IDS.filter(
     (id) =>
       (INTERNAL_DAMAGE_ENABLED || OUTER_DAMAGE_COMPONENTS.includes(id)) &&
@@ -234,13 +231,9 @@ export const GarageModal: React.FC<GarageModalProps> = ({
 
   const handleListKeyDown = (ev: React.KeyboardEvent) => {
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
-    const items = listRef.current?.querySelectorAll<HTMLButtonElement>(
-      '[data-fleet-item]',
-    );
+    const items = listRef.current?.querySelectorAll<HTMLButtonElement>('[data-fleet-item]');
     if (!items || items.length === 0) return;
-    const current = Array.from(items).indexOf(
-      document.activeElement as HTMLButtonElement,
-    );
+    const current = Array.from(items).indexOf(document.activeElement as HTMLButtonElement);
     ev.preventDefault();
     const next =
       ev.key === 'ArrowDown'
@@ -252,7 +245,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   };
 
   const tabs: Array<{ id: CategoryTab; label: string }> = [
-    { id: 'all', label: 'All Fleet' },
+    { id: 'all', label: 'All' },
     { id: 'truck', label: 'Trucks' },
     { id: 'bus', label: 'Buses' },
     { id: 'tractor', label: 'Tractors' },
@@ -260,37 +253,44 @@ export const GarageModal: React.FC<GarageModalProps> = ({
 
   return (
     <div
-      className="dr-modal-backdrop dr-garage-backdrop"
+      className="dr-showroom-overlay"
       role="dialog"
       aria-modal="true"
       aria-label="Fleet Garage and Showroom"
       data-testid="garage-modal"
     >
-      <div className="dr-modal dr-garage-modal">
-        <header className="dr-modal-header">
-          <div>
-            <h2 className="dr-modal-title">BALTAL FLEET GARAGE &amp; SHOWROOM</h2>
-            <div style={{ fontSize: '0.78em', color: 'var(--dr-text-muted)' }}>
-              {entries.length} vehicles · preview spins in the live scene behind this panel ·
-              Level {progression.level} {progression.title}
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="dr-badge dr-badge-amber dr-mono" data-testid="garage-credits">
-              {saveGame.credits.toLocaleString()} CR
-            </span>
-            <button
-              type="button"
-              className="dr-btn dr-btn-sm"
-              data-testid="garage-close-btn"
-              onClick={onClose}
-            >
-              Close (Esc)
-            </button>
-          </div>
-        </header>
+      {/* Top Showroom Header Bar — keeps central 3D turntable unobstructed (§25.5) */}
+      <header className="dr-showroom-header">
+        <div className="dr-showroom-title-wrap">
+          <h2 className="dr-modal-title">FLEET GARAGE &amp; SHOWROOM</h2>
+          <span className="dr-showroom-sub">
+            {entries.length} vehicles · Lv {progression.level} {progression.title}
+          </span>
+        </div>
+        <div className="dr-showroom-header-actions">
+          <span className="dr-badge dr-badge-amber dr-mono" data-testid="garage-credits">
+            {saveGame.credits.toLocaleString()} CR
+          </span>
+          <button
+            type="button"
+            className="dr-btn dr-btn-sm"
+            data-testid="garage-close-btn"
+            onClick={onClose}
+          >
+            Back (Esc)
+          </button>
+        </div>
+      </header>
 
-        <div className="dr-fleet-toolbar">
+      {vehicleLoadError && (
+        <div className="dr-fleet-load-error" role="alert" data-testid="fleet-load-error">
+          {vehicleLoadError}
+        </div>
+      )}
+
+      {/* Split Showroom Workspace: Left Rail (Fleet) | Open 3D Stage | Right Rail (Specs & Custom) */}
+      <div className="dr-showroom-stage">
+        <aside className="dr-showroom-rail dr-showroom-rail-left" aria-label="Fleet catalog">
           <div className="dr-fleet-tabs" role="tablist" aria-label="Vehicle category">
             {tabs.map((tab) => (
               <button
@@ -307,19 +307,20 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               </button>
             ))}
           </div>
-          <input
-            type="search"
-            className="dr-fleet-search"
-            placeholder="Search name, brand, type…"
-            aria-label="Search fleet"
-            data-testid="fleet-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <label className="dr-fleet-sort-label">
-            Sort
+
+          <div className="dr-showroom-search-row">
+            <input
+              type="search"
+              className="dr-fleet-search"
+              placeholder="Search model, brand…"
+              aria-label="Search fleet"
+              data-testid="fleet-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
             <select
               className="dr-fleet-sort"
+              aria-label="Sort fleet"
               data-testid="fleet-sort"
               value={sort}
               onChange={(e) => setSort(e.target.value as SortMode)}
@@ -328,312 +329,279 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               <option value="price">Price</option>
               <option value="name">Name</option>
             </select>
-          </label>
+          </div>
+
+          <div
+            className="dr-fleet-list dr-showroom-list"
+            ref={listRef}
+            role="listbox"
+            aria-label="Fleet vehicles"
+            onKeyDown={handleListKeyDown}
+            data-testid="fleet-list"
+          >
+            {visibleEntries.length === 0 && (
+              <div className="dr-fleet-empty" data-testid="fleet-empty">
+                No vehicles match “{search}”.
+              </div>
+            )}
+            {visibleEntries.map((entry) => {
+              const veh = entry.spec;
+              const highlighted = veh.id === activeVehicle.id;
+              const selected = veh.id === saveGame.selectedVehicleId;
+              return (
+                <button
+                  key={veh.id}
+                  type="button"
+                  role="option"
+                  aria-selected={highlighted}
+                  data-fleet-item={veh.id}
+                  className={`dr-fleet-item ${highlighted ? 'highlighted' : ''}`}
+                  data-testid={`fleet-item-${veh.id}`}
+                  onClick={() => handlePreview(veh.id)}
+                  onFocus={() => {
+                    if (veh.id !== previewId) handlePreview(veh.id);
+                  }}
+                >
+                  <span
+                    className="dr-fleet-swatch"
+                    style={{ background: veh.primaryColor }}
+                    aria-hidden="true"
+                  />
+                  <span className="dr-fleet-item-main">
+                    <span className="dr-fleet-item-name">{veh.name}</span>
+                    <span className="dr-fleet-item-sub">
+                      {veh.brand} · {veh.powerHp} HP · {entry.capacityLabel}
+                    </span>
+                  </span>
+                  <span className="dr-fleet-item-side">
+                    {selected ? (
+                      <span className="dr-badge dr-badge-success">ACTIVE</span>
+                    ) : highlighted ? (
+                      <span className="dr-badge dr-badge-amber">VIEW</span>
+                    ) : (
+                      <span className="dr-badge">{veh.category.toUpperCase()}</span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* Open Center Turntable Window (3D canvas shines through unobstructed) */}
+        <div className="dr-showroom-viewport-spacer" aria-hidden="true">
+          <div className="dr-showroom-stage-caption">
+            <span className="dr-badge dr-badge-amber">LIVE 3D TURNTABLE</span>
+            <span>{activeVehicle.brand} {activeVehicle.name}</span>
+          </div>
         </div>
 
-        {vehicleLoadError && (
-          <div className="dr-fleet-load-error" role="alert" data-testid="fleet-load-error">
-            {vehicleLoadError}
-          </div>
-        )}
-
-        <div className="dr-modal-body dr-garage-body">
-          <div className="dr-fleet-layout">
-            <div
-              className="dr-fleet-list"
-              ref={listRef}
-              role="listbox"
-              aria-label="Fleet vehicles"
-              onKeyDown={handleListKeyDown}
-              data-testid="fleet-list"
-            >
-              {visibleEntries.length === 0 && (
-                <div className="dr-fleet-empty" data-testid="fleet-empty">
-                  No vehicles match “{search}” in this category.
-                </div>
-              )}
-              {visibleEntries.map((entry) => {
-                const veh = entry.spec;
-                const highlighted = veh.id === activeVehicle.id;
-                const selected = veh.id === saveGame.selectedVehicleId;
-                return (
-                  <button
-                    key={veh.id}
-                    type="button"
-                    role="option"
-                    aria-selected={highlighted}
-                    data-fleet-item={veh.id}
-                    className={`dr-fleet-item ${highlighted ? 'highlighted' : ''}`}
-                    data-testid={`fleet-item-${veh.id}`}
-                    onClick={() => handlePreview(veh.id)}
-                    onFocus={() => {
-                      if (veh.id !== previewId) handlePreview(veh.id);
-                    }}
-                  >
-                    <span
-                      className="dr-fleet-swatch"
-                      style={{ background: veh.primaryColor }}
-                      aria-hidden="true"
-                    />
-                    <span className="dr-fleet-item-main">
-                      <span className="dr-fleet-item-name">{veh.name}</span>
-                      <span className="dr-fleet-item-sub">
-                        {veh.brand} · {veh.powerHp} HP · {entry.capacityLabel}
-                      </span>
-                    </span>
-                    <span className="dr-fleet-item-side">
-                      <span className="dr-mono">
-                        {entry.priceCredits !== null
-                          ? `${entry.priceCredits.toLocaleString()} CR`
-                          : 'INCLUDED'}
-                      </span>
-                      {selected ? (
-                        <span className="dr-badge dr-badge-success">ACTIVE</span>
-                      ) : highlighted ? (
-                        <span className="dr-badge dr-badge-amber">PREVIEW</span>
-                      ) : (
-                        <span className="dr-badge">{veh.category.toUpperCase()}</span>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
+        {/* Right Showroom Rail: Contextual Specs / Paint & Cabin / Upgrades & Service */}
+        <aside className="dr-showroom-rail dr-showroom-rail-right" aria-label="Vehicle details">
+          <div className="dr-row-between">
+            <div>
+              <div className="dr-menu-section-label">
+                {activeVehicle.brand} · {activeEntry.archetype.replace(/-/g, ' ')}
+              </div>
+              <h3 className="dr-fleet-detail-name">{activeVehicle.name}</h3>
             </div>
+            <span className="dr-badge dr-badge-amber">
+              {activeVehicle.category.toUpperCase()} · {activeVehicle.drivetrain}
+            </span>
+          </div>
 
-            <section className="dr-fleet-detail" aria-label="Vehicle details">
-              <div className="dr-row-between">
-                <div>
-                  <div className="dr-menu-section-label">
-                    {activeVehicle.brand} · {activeEntry.archetype.replace(/-/g, ' ')}
-                  </div>
-                  <h3 className="dr-fleet-detail-name">{activeVehicle.name}</h3>
-                </div>
-                <span className="dr-badge dr-badge-amber">
-                  {activeVehicle.category.toUpperCase()} · {activeVehicle.drivetrain}
-                </span>
-              </div>
-              <p className="dr-fleet-detail-desc">{activeVehicle.description}</p>
-
-              <div className="dr-fleet-spec-grid dr-mono">
-                <div><span>Power</span><strong>{effectiveHp} HP</strong></div>
-                <div><span>Torque</span><strong>{activeVehicle.torqueNm.toLocaleString()} Nm</strong></div>
-                <div><span>Top speed</span><strong>{activeEntry.topSpeedKmh} km/h</strong></div>
-                <div><span>Capacity</span><strong>{activeEntry.capacityLabel}</strong></div>
-                <div>
-                  <span>Dimensions</span>
-                  <strong>
-                    {activeVehicle.lengthM.toFixed(1)} × {activeVehicle.widthM.toFixed(2)} ×{' '}
-                    {activeVehicle.heightM.toFixed(2)} m
-                  </strong>
-                </div>
-                <div><span>Wheelbase</span><strong>{activeVehicle.wheelbaseM.toFixed(2)} m</strong></div>
-                <div>
-                  <span>Axles</span>
-                  <strong>
-                    {activeVehicle.axles.length} ·{' '}
-                    {activeVehicle.axles.filter((a) => a.driven).length} driven
-                  </strong>
-                </div>
-                <div><span>Drivetrain</span><strong>{activeVehicle.drivetrain}</strong></div>
-                <div>
-                  <span>Weight</span>
-                  <strong>{activeVehicle.curbWeightKg.toLocaleString()} kg</strong>
-                </div>
-                <div><span>Fuel tank</span><strong>{activeVehicle.fuelCapacityL} L</strong></div>
-                <div>
-                  <span>List price</span>
-                  <strong>
-                    {activeEntry.priceCredits !== null
-                      ? `${activeEntry.priceCredits.toLocaleString()} CR`
-                      : 'Included'}
-                  </strong>
-                </div>
-                <div>
-                  <span>Condition</span>
-                  <strong>
-                    {Math.round(healthState.overallPct)}% · fuel {Math.round(fuelPct)}%
-                  </strong>
-                </div>
-              </div>
-
+          <div className="dr-showroom-detail-tabs" role="tablist" aria-label="Vehicle inspector tabs">
+            {(
+              [
+                { id: 'specs', label: 'Specs' },
+                { id: 'custom', label: 'Paint & Cabin' },
+                { id: 'service', label: 'Upgrades' },
+              ] as const
+            ).map((t) => (
               <button
+                key={t.id}
                 type="button"
-                className="dr-btn dr-btn-primary dr-fleet-drive-btn"
-                data-testid="fleet-drive"
-                disabled={vehicleLoading && !isSpawned}
-                onClick={handleDrive}
+                role="tab"
+                aria-selected={detailTab === t.id}
+                data-testid={`garage-tab-${t.id}`}
+                className={`dr-menu-tab ${detailTab === t.id ? 'active' : ''}`}
+                onClick={() => setDetailTab(t.id)}
               >
-                {vehicleLoading && !isSpawned
-                  ? 'Loading model…'
-                  : isSelected
-                    ? 'Drive this vehicle'
-                    : 'Select & drive'}
+                {t.label}
               </button>
-              <div className="dr-fleet-drive-note">
-                {vehicleLoading
-                  ? 'Streaming the preview model…'
-                  : isSelected
-                    ? 'This is your active vehicle.'
-                    : 'Preview only — closing the garage restores your active vehicle.'}
-              </div>
-            </section>
+            ))}
           </div>
 
-          {/* Paint, Accent & Drive Hand (applies to the previewed vehicle) */}
-          <section className="dr-grid-2">
-            <div className="dr-card">
-              <div className="dr-row-between">
-                <span className="dr-menu-section-label">Livery &amp; Paint</span>
-                <span className="dr-mono" style={{ fontSize: '0.74em', color: 'var(--dr-text-muted)' }}>
-                  Custom Finish ({economy.paintCostCredits} CR ref)
-                </span>
-              </div>
+          <div className="dr-showroom-detail-scroll">
+            {detailTab === 'specs' && (
+              <>
+                <p className="dr-fleet-detail-desc">{activeVehicle.description}</p>
+                <div className="dr-fleet-spec-grid dr-mono">
+                  <div>
+                    <span>Power</span>
+                    <strong>{effectiveHp} HP</strong>
+                  </div>
+                  <div>
+                    <span>Torque</span>
+                    <strong>{activeVehicle.torqueNm.toLocaleString()} Nm</strong>
+                  </div>
+                  <div>
+                    <span>Top speed</span>
+                    <strong>{activeEntry.topSpeedKmh} km/h</strong>
+                  </div>
+                  <div>
+                    <span>Capacity</span>
+                    <strong>{activeEntry.capacityLabel}</strong>
+                  </div>
+                  <div>
+                    <span>Dimensions</span>
+                    <strong>
+                      {activeVehicle.lengthM.toFixed(1)} × {activeVehicle.widthM.toFixed(2)} m
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Wheelbase</span>
+                    <strong>{activeVehicle.wheelbaseM.toFixed(2)} m</strong>
+                  </div>
+                  <div>
+                    <span>Weight</span>
+                    <strong>{activeVehicle.curbWeightKg.toLocaleString()} kg</strong>
+                  </div>
+                  <div>
+                    <span>Fuel tank</span>
+                    <strong>{activeVehicle.fuelCapacityL} L</strong>
+                  </div>
+                  <div>
+                    <span>Body / Fuel</span>
+                    <strong>
+                      {Math.round(healthState.overallPct)}% · {Math.round(fuelPct)}%
+                    </strong>
+                  </div>
+                </div>
+              </>
+            )}
 
-              <div style={{ fontSize: '0.78em', color: 'var(--dr-text-muted)' }}>Primary Paint</div>
-              <div className="dr-swatch-row">
-                {PAINT_SWATCHES.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    className={`dr-swatch ${customization.paintHex.toLowerCase() === hex ? 'active' : ''}`}
-                    style={{ background: hex }}
-                    aria-label={`Primary paint ${hex}`}
-                    onClick={() => onUpdateCustomization(activeVehicle.id, { paintHex: hex })}
+            {detailTab === 'custom' && (
+              <div className="dr-showroom-subpanel">
+                <div className="dr-menu-section-label">Primary Paint</div>
+                <div className="dr-swatch-row">
+                  {PAINT_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      className={`dr-swatch ${customization.paintHex.toLowerCase() === hex ? 'active' : ''}`}
+                      style={{ background: hex }}
+                      aria-label={`Primary paint ${hex}`}
+                      onClick={() => onUpdateCustomization(activeVehicle.id, { paintHex: hex })}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    aria-label="Custom primary paint hex"
+                    value={customization.paintHex}
+                    onChange={(e) =>
+                      onUpdateCustomization(activeVehicle.id, { paintHex: e.target.value })
+                    }
+                    className="dr-color-input"
                   />
-                ))}
-                <input
-                  type="color"
-                  aria-label="Custom primary paint hex"
-                  value={customization.paintHex}
-                  onChange={(e) =>
-                    onUpdateCustomization(activeVehicle.id, { paintHex: e.target.value })
-                  }
-                  style={{ width: 28, height: 24, background: 'none', border: 'none', cursor: 'pointer' }}
-                />
-              </div>
+                </div>
 
-              <div style={{ fontSize: '0.78em', color: 'var(--dr-text-muted)', marginTop: 4 }}>
-                Accent Trim
-              </div>
-              <div className="dr-swatch-row">
-                {ACCENT_SWATCHES.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    className={`dr-swatch ${customization.accentHex.toLowerCase() === hex ? 'active' : ''}`}
-                    style={{ background: hex }}
-                    aria-label={`Accent paint ${hex}`}
-                    onClick={() => onUpdateCustomization(activeVehicle.id, { accentHex: hex })}
+                <div className="dr-menu-section-label" style={{ marginTop: 8 }}>
+                  Accent Trim
+                </div>
+                <div className="dr-swatch-row">
+                  {ACCENT_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      className={`dr-swatch ${customization.accentHex.toLowerCase() === hex ? 'active' : ''}`}
+                      style={{ background: hex }}
+                      aria-label={`Accent paint ${hex}`}
+                      onClick={() => onUpdateCustomization(activeVehicle.id, { accentHex: hex })}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    aria-label="Custom accent paint hex"
+                    value={customization.accentHex}
+                    onChange={(e) =>
+                      onUpdateCustomization(activeVehicle.id, { accentHex: e.target.value })
+                    }
+                    className="dr-color-input"
                   />
-                ))}
-                <input
-                  type="color"
-                  aria-label="Custom accent paint hex"
-                  value={customization.accentHex}
-                  onChange={(e) =>
-                    onUpdateCustomization(activeVehicle.id, { accentHex: e.target.value })
-                  }
-                  style={{ width: 28, height: 24, background: 'none', border: 'none', cursor: 'pointer' }}
-                />
-              </div>
-            </div>
+                </div>
 
-            <div className="dr-card">
-              <div className="dr-menu-section-label">Cabin Configuration &amp; Service</div>
-              <div style={{ fontSize: '0.78em', color: 'var(--dr-text-muted)' }}>
-                Steering Side (Drive Hand)
+                <div className="dr-menu-section-label" style={{ marginTop: 10 }}>
+                  Steering Side (Drive Hand)
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {(['RHD', 'LHD'] as DriveHand[]).map((hand) => (
+                    <button
+                      key={hand}
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${
+                        customization.driveHand === hand ? 'dr-btn-primary' : ''
+                      }`}
+                      data-testid={`garage-drivehand-${hand}`}
+                      onClick={() => onUpdateCustomization(activeVehicle.id, { driveHand: hand })}
+                    >
+                      {hand} ({hand === 'RHD' ? 'Himalayan' : 'Export'})
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {(['RHD', 'LHD'] as DriveHand[]).map((hand) => (
+            )}
+
+            {detailTab === 'service' && (
+              <div className="dr-showroom-subpanel">
+                <div className="dr-row-between">
+                  <span className="dr-mono" style={{ fontSize: '0.82em' }}>
+                    Fuel: <strong>{Math.round(fuelPct)}%</strong>
+                  </span>
                   <button
-                    key={hand}
                     type="button"
-                    className={`dr-btn dr-btn-sm ${
-                      customization.driveHand === hand ? 'dr-btn-primary' : ''
-                    }`}
-                    data-testid={`garage-drivehand-${hand}`}
-                    onClick={() => onUpdateCustomization(activeVehicle.id, { driveHand: hand })}
+                    className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                    data-testid="garage-refuel-btn"
+                    disabled={refuelCost === 0 || saveGame.credits < refuelCost}
+                    onClick={() => onRefuel(activeVehicle.id)}
                   >
-                    {hand} ({hand === 'RHD' ? 'Himalayan Std' : 'Export'})
+                    {refuelCost === 0 ? 'Tank Full' : `Refuel (${refuelCost} CR)`}
                   </button>
-                ))}
-              </div>
-
-              <div className="dr-row-between" style={{ marginTop: 6 }}>
-                <div style={{ fontSize: '0.8em' }}>
-                  Fuel:{' '}
-                  <strong className="dr-mono">
-                    {Math.round(fuelPct)}% ({Math.round((fuelPct / 100) * activeVehicle.fuelCapacityL)} /{' '}
-                    {activeVehicle.fuelCapacityL} L)
-                  </strong>
                 </div>
-                <button
-                  type="button"
-                  className="dr-btn dr-btn-amber-outline dr-btn-sm"
-                  data-testid="garage-refuel-btn"
-                  disabled={refuelCost === 0 || saveGame.credits < refuelCost}
-                  onClick={() => onRefuel(activeVehicle.id)}
-                >
-                  {refuelCost === 0 ? 'Tank Full' : `Refuel (${refuelCost} CR)`}
-                </button>
-              </div>
 
-              <div className="dr-row-between">
-                <div style={{ fontSize: '0.8em' }}>
-                  Body Condition:{' '}
-                  <strong className="dr-mono">{Math.round(healthState.overallPct)}%</strong> · Power:{' '}
-                  <strong className="dr-mono">{effectiveHp} HP</strong>
-                </div>
-                <button
-                  type="button"
-                  className="dr-btn dr-btn-primary dr-btn-sm"
-                  data-testid="garage-repair-all-btn"
-                  disabled={totalRepairCost === 0 || saveGame.credits < totalRepairCost}
-                  onClick={() => onRepairAll(activeVehicle.id)}
-                >
-                  {totalRepairCost === 0 ? 'All Healthy' : `Repair All (${totalRepairCost} CR)`}
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* Upgrades */}
-          <section>
-            <div className="dr-menu-section-label">Performance &amp; Mountain Upgrades</div>
-            <div className="dr-grid-2">
-              {economy.upgrades.map((upg) => {
-                const installed = installedSet.has(upg.id);
-                const canAfford = saveGame.credits >= upg.costCredits;
-                return (
-                  <div
-                    key={upg.id}
-                    className={`dr-card ${installed ? 'selected' : ''}`}
-                    data-testid={`garage-upgrade-${upg.id}`}
+                <div className="dr-row-between">
+                  <span className="dr-mono" style={{ fontSize: '0.82em' }}>
+                    Outer Body: <strong>{Math.round(healthState.overallPct)}%</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="dr-btn dr-btn-primary dr-btn-sm"
+                    data-testid="garage-repair-all-btn"
+                    disabled={totalRepairCost === 0 || saveGame.credits < totalRepairCost}
+                    onClick={() => onRepairAll(activeVehicle.id)}
                   >
-                    <div className="dr-row-between">
-                      <strong style={{ fontSize: '0.9em' }}>{upg.name}</strong>
-                      <span
-                        className={`dr-badge ${installed ? 'dr-badge-success' : 'dr-badge-amber'}`}
-                      >
-                        {installed ? 'INSTALLED' : `${upg.costCredits} CR`}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.77em', color: 'var(--dr-text-muted)', lineHeight: 1.35 }}>
-                      {upg.description}
-                    </div>
-                    <div className="dr-row-between" style={{ marginTop: 'auto', paddingTop: 4 }}>
-                      <span className="dr-mono" style={{ fontSize: '0.72em', color: 'var(--dr-text-dim)' }}>
-                        {upg.tractionBonus > 0 ? `+${Math.round(upg.tractionBonus * 100)}% Grip ` : ''}
-                        {upg.brakeCoolingBonus > 0
-                          ? `+${Math.round(upg.brakeCoolingBonus * 100)}% Cooling `
-                          : ''}
-                        {upg.springStiffnessMultiplier > 1
-                          ? `${upg.springStiffnessMultiplier.toFixed(2)}x Springs `
-                          : ''}
-                        {upg.powerMultiplier > 1
-                          ? `${upg.powerMultiplier.toFixed(2)}x Power`
-                          : ''}
-                      </span>
+                    {totalRepairCost === 0 ? 'All Clean' : `Repair (${totalRepairCost} CR)`}
+                  </button>
+                </div>
+
+                <div className="dr-menu-section-label" style={{ marginTop: 6 }}>
+                  Mountain Upgrades
+                </div>
+                {economy.upgrades.map((upg) => {
+                  const installed = installedSet.has(upg.id);
+                  const canAfford = saveGame.credits >= upg.costCredits;
+                  return (
+                    <div
+                      key={upg.id}
+                      className={`dr-kv-cell dr-row-between ${installed ? 'is-selected' : ''}`}
+                      data-testid={`garage-upgrade-${upg.id}`}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '0.82em' }}>{upg.name}</div>
+                        <div style={{ fontSize: '0.72em', color: 'var(--dr-text-muted)' }}>
+                          {upg.description}
+                        </div>
+                      </div>
                       <button
                         type="button"
                         className={`dr-btn dr-btn-sm ${installed ? '' : 'dr-btn-amber-outline'}`}
@@ -641,73 +609,69 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                         disabled={installed || !canAfford}
                         onClick={() => onInstallUpgrade(activeVehicle.id, upg.id)}
                       >
-                        {installed ? 'Equipped' : canAfford ? 'Install' : 'Need CR'}
+                        {installed ? 'Equipped' : `${upg.costCredits} CR`}
                       </button>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                  );
+                })}
 
-          {/* Component-by-component Repair */}
-          <section>
-            <div className="dr-menu-section-label">Component Diagnostics &amp; Repairs</div>
-            <div className="dr-grid-2">
-              {activeComponents.map((compId) => {
-                const ratio = Math.max(0, Math.min(1, healthState.components[compId] ?? 1));
-                const pct = Math.round(ratio * 100);
-                const cost = getComponentRepairCost(ratio, economy.repairCostPerPct);
-                return (
-                  <div
-                    key={compId}
-                    className="dr-kv-cell dr-row-between"
-                    style={{ padding: '8px 10px' }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '0.8em', fontWeight: 600 }}>
-                        {COMPONENT_LABELS[compId]}
+                <div className="dr-menu-section-label" style={{ marginTop: 6 }}>
+                  Outer Cosmetic Panels
+                </div>
+                {activeComponents.map((compId) => {
+                  const ratio = Math.max(0, Math.min(1, healthState.components[compId] ?? 1));
+                  const pct = Math.round(ratio * 100);
+                  const cost = getComponentRepairCost(ratio, economy.repairCostPerPct);
+                  return (
+                    <div key={compId} className="dr-kv-cell dr-row-between">
+                      <div>
+                        <div style={{ fontSize: '0.8em', fontWeight: 600 }}>
+                          {COMPONENT_LABELS[compId]}
+                        </div>
+                        <div className="dr-mono" style={{ fontSize: '0.72em', color: 'var(--dr-text-muted)' }}>
+                          {pct}% Integrity
+                        </div>
                       </div>
-                      <div
-                        className="dr-mono"
-                        style={{
-                          fontSize: '0.73em',
-                          color:
-                            pct < 50
-                              ? '#fca5a5'
-                              : pct < 85
-                                ? 'var(--dr-amber-bright)'
-                                : 'var(--dr-success)',
-                        }}
+                      <button
+                        type="button"
+                        className="dr-btn dr-btn-sm"
+                        data-testid={`garage-repair-${compId}`}
+                        disabled={cost === 0 || saveGame.credits < cost}
+                        onClick={() => onRepairComponent(activeVehicle.id, compId)}
                       >
-                        {pct}% Integrity
-                      </div>
+                        {cost === 0 ? 'OK' : `Fix (${cost} CR)`}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="dr-btn dr-btn-sm"
-                      data-testid={`garage-repair-${compId}`}
-                      disabled={cost === 0 || saveGame.credits < cost}
-                      onClick={() => onRepairComponent(activeVehicle.id, compId)}
-                    >
-                      {cost === 0 ? 'OK' : `Fix (${cost} CR)`}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
-        <footer className="dr-modal-footer">
-          <span className="dr-fleet-footer-hint">
-            <span className="dr-kbd">↑</span>
-            <span className="dr-kbd">↓</span> browse fleet · preview loads in the live scene
-          </span>
-          <button type="button" className="dr-btn" onClick={onClose}>
-            Done &amp; Return
-          </button>
-        </footer>
+          <div className="dr-showroom-footer-actions">
+            <button
+              type="button"
+              className="dr-btn dr-btn-primary dr-fleet-drive-btn"
+              data-testid="fleet-drive"
+              disabled={vehicleLoading && !isSpawned}
+              onClick={handleDrive}
+            >
+              {vehicleLoading && !isSpawned
+                ? 'Loading model…'
+                : isSelected
+                  ? 'Drive this vehicle'
+                  : 'Select & drive'}
+            </button>
+            <button
+              type="button"
+              className="dr-btn dr-btn-sm"
+              data-testid={`garage-select-${activeVehicle.id}`}
+              onClick={() => onSelectVehicle(activeVehicle.id)}
+            >
+              {isSelected ? 'Selected' : 'Set Active'}
+            </button>
+          </div>
+        </aside>
       </div>
     </div>
   );

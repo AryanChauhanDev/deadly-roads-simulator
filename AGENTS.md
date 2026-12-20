@@ -76,7 +76,7 @@ Defined in `package.json`:
 
 ## Permanent development workflow
 
-All Codex, Antigravity, Teamwork, Swarm and Boost contributors must use the existing private AryanChauhan4547/deadly-roads-simulator repository. Preserve history, authors and authorized assets. Verify gh authentication, ownership, visibility, origin, branch and GitHub-associated author email. Request authentication if absent. Never create a duplicate or push to an unintended account.
+All Codex, Antigravity, Teamwork, Swarm and Boost contributors must use the existing AryanChauhanDev/deadly-roads-simulator repository (renamed from AryanChauhan4547 on 2026-12-19). Preserve history, authors and authorized assets. Verify gh authentication, ownership, visibility, origin, branch and GitHub-associated author email. Request authentication if absent. Never create a duplicate or push to an unintended account.
 
 Inspect status, worktrees, workers and uncommitted edits before touching files. Isolate each parallel task in a separate branch and Git worktree. Coordinate module ownership. Never overwrite other work, force push, rewrite shared history or fabricate commits, attribution, dates, evidence or performance. Keep main protected by review. Never merge the repair milestone before independent verification and user review.
 

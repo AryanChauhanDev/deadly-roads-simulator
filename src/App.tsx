@@ -1,9 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { BootStage } from './game/bootStages.ts';
 import type { TouchInputState } from './engine/InputManager.ts';
+import {
+  flushPendingSwReload,
+  isSwUpdatePending,
+  setSwSafeCheckpointPredicate,
+} from './pwa/registerServiceWorker.ts';
 import { ExpeditionBoot } from './ui/ExpeditionBoot.tsx';
 import { MISSIONS_CATALOG } from './missions/MissionManager.ts';
 import { RECOVERY_DIALOG_ENABLED } from './game/featureFlags.ts';
+import { loadHudPreferences } from './ui/hudPreferences.ts';
 import {
   ECONOMY_CONFIG,
   FLEET_VEHICLES,
@@ -42,6 +48,7 @@ export const App: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [forceTouchControls, setForceTouchControls] = useState(false);
+  const [swUpdatePending, setSwUpdatePending] = useState<boolean>(isSwUpdatePending);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [, setInitProgress] = useState<{ stage: string; fraction: number }>({
     stage: 'Starting engine',
@@ -53,6 +60,26 @@ export const App: React.FC = () => {
   const [reducedMotion, setReducedMotion] = useState<boolean>(
     () => window.localStorage.getItem('dr-reduced-motion') === '1',
   );
+
+  // Track safe SW reload checkpoint via ref so SW update never interrupts mid-drive (§9).
+  const isSafeCheckpointRef = useRef(true);
+  isSafeCheckpointRef.current = !uiState || uiState.inMenu || uiState.paused;
+
+  useEffect(() => {
+    setSwSafeCheckpointPredicate(() => isSafeCheckpointRef.current);
+    const onSwPending = () => setSwUpdatePending(true);
+    window.addEventListener('dr-sw-update-pending', onSwPending);
+    return () => window.removeEventListener('dr-sw-update-pending', onSwPending);
+  }, []);
+
+  // Flush deferred service-worker update cleanly when entering menu/pause after saving.
+  useEffect(() => {
+    if (swUpdatePending && uiState && (uiState.inMenu || uiState.paused)) {
+      void controllerRef.current?.persistSaveNow().finally(() => {
+        flushPendingSwReload();
+      });
+    }
+  }, [swUpdatePending, uiState?.inMenu, uiState?.paused]);
 
   useEffect(() => {
     const onBeforeInstall = (ev: Event) => {
@@ -74,13 +101,18 @@ export const App: React.FC = () => {
       },
       (stage, fraction) => setInitProgress({ stage, fraction }),
     );
+    ctrl.setBrakePriority(loadHudPreferences().brakePriority);
     controllerRef.current = ctrl;
     queueMicrotask(() => {
-      if (!active) return; // React's development-only mount/cleanup must not boot a second renderer.
-      void ctrl.init(stage => { if (active) setBootStage(stage); }).catch((error: unknown) => {
-        if (!active) return;
-        setBootError(error instanceof Error ? error.message : String(error));
-      });
+      if (!active) return;
+      void ctrl
+        .init((stage) => {
+          if (active) setBootStage(stage);
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          setBootError(error instanceof Error ? error.message : String(error));
+        });
     });
 
     return () => {
@@ -90,35 +122,50 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Enforce strict modal input isolation (§24.6 / §24.8): modals never leak inputs to vehicle.
+  useEffect(() => {
+    controllerRef.current?.setModalInputLock(garageOpen || settingsOpen || recoveryOpen);
+  }, [garageOpen, settingsOpen, recoveryOpen]);
+
+  const inMenuRef = useRef(true);
+  inMenuRef.current = uiState?.inMenu ?? true;
+
   const openGarage = useCallback(() => {
     const ctrl = controllerRef.current;
-    if (uiState && !uiState.inMenu) ctrl?.setPaused(true);
+    if (!inMenuRef.current) ctrl?.setPaused(true);
     ctrl?.setShowroomMode(true);
     setGarageOpen(true);
-  }, [uiState]);
+  }, []);
 
   const closeGarage = useCallback(() => {
     const ctrl = controllerRef.current;
     setGarageOpen(false);
     ctrl?.setShowroomMode(false);
     ctrl?.endPreview();
-    if (uiState && !uiState.inMenu) ctrl?.setPaused(false);
-  }, [uiState]);
+    if (!inMenuRef.current) ctrl?.setPaused(false);
+  }, []);
 
-  const driveVehicle = useCallback(
-    (vehicleId: string) => {
-      const ctrl = controllerRef.current;
-      ctrl?.selectVehicle(vehicleId);
-      setGarageOpen(false);
-      ctrl?.setShowroomMode(false);
-      if (uiState?.inMenu) {
-        ctrl?.continueJourney();
-      } else {
-        ctrl?.setPaused(false);
-      }
-    },
-    [uiState],
-  );
+  const openSettings = useCallback(() => {
+    if (!inMenuRef.current) controllerRef.current?.setPaused(true);
+    setSettingsOpen(true);
+  }, []);
+
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    if (!inMenuRef.current) controllerRef.current?.setPaused(false);
+  }, []);
+
+  const driveVehicle = useCallback((vehicleId: string) => {
+    const ctrl = controllerRef.current;
+    ctrl?.selectVehicle(vehicleId);
+    setGarageOpen(false);
+    ctrl?.setShowroomMode(false);
+    if (inMenuRef.current) {
+      ctrl?.continueJourney();
+    } else {
+      ctrl?.setPaused(false);
+    }
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -132,11 +179,10 @@ export const App: React.FC = () => {
       if (ev.code === 'F9') {
         ev.preventDefault();
         setInspectorOpen((v) => !v);
-      } else if (ev.code === 'KeyP' && !typing && uiState?.initialized) {
+      } else if (ev.code === 'KeyP' && !typing && uiState?.initialized && !garageOpen && !settingsOpen) {
         ev.preventDefault();
         controllerRef.current?.setPhotoMode(!uiState.photoMode);
-      } else if (ev.code === 'KeyH' && !typing) {
-        // Note: KeyH is Horn in InputManager; Shift+H toggles No-HUD mode cleanly
+      } else if (ev.code === 'KeyH' && !typing && !garageOpen && !settingsOpen) {
         if (ev.shiftKey) {
           ev.preventDefault();
           setHudHidden((v) => !v);
@@ -149,8 +195,7 @@ export const App: React.FC = () => {
         } else if (garageOpen) {
           closeGarage();
         } else if (settingsOpen) {
-          setSettingsOpen(false);
-          if (uiState && !uiState.inMenu) controllerRef.current?.setPaused(false);
+          closeSettings();
         } else if (recoveryOpen && !uiState?.recoveryStatus.immobilized) {
           setRecoveryOpen(false);
         } else if (uiState && !uiState.inMenu) {
@@ -162,13 +207,40 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [garageOpen, settingsOpen, recoveryOpen, uiState, closeGarage]);
+  }, [garageOpen, settingsOpen, recoveryOpen, uiState, closeGarage, closeSettings]);
 
-  // Stable identity: MobileTouchControls zeroes input on effect cleanup,
-  // so a fresh inline callback per render killed held GAS within ~150 ms.
+  // Stable callbacks prevent GameplayHud / MobileTouchControls prop churn on 8 Hz telemetry updates.
   const handleTouchInput = useCallback((t: TouchInputState) => {
     controllerRef.current?.setTouchInput(t);
   }, []);
+  const handleCycleCamera = useCallback(() => controllerRef.current?.cycleCameraMode(), []);
+  const handleToggleHudHidden = useCallback(() => setHudHidden((v) => !v), []);
+  const handleToggleDevInspector = useCallback(() => setInspectorOpen((v) => !v), []);
+  const handleOpenPhotoMode = useCallback(() => controllerRef.current?.setPhotoMode(true), []);
+  const handleCycleGraphicsPreset = useCallback(() => controllerRef.current?.cycleGraphicsPreset(), []);
+  const handleOpenMenu = useCallback(() => controllerRef.current?.openMenu(), []);
+  const handleOpenRecovery = useCallback(() => setRecoveryOpen(true), []);
+  const handleToggleAudioMute = useCallback(() => controllerRef.current?.toggleAudioMute(), []);
+  const handleToggleLowRange = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_low_range'), []);
+  const handleToggleDiffLock = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_diff_lock'), []);
+  const handleToggleAwd = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_awd'), []);
+  const handleToggleRetarder = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_retarder'), []);
+  const handleToggleHandbrake = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_handbrake'), []);
+  const handleToggleHeadlights = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_headlights'), []);
+  const handleToggleWipers = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_wipers'), []);
+  const handleToggleDoors = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_doors'), []);
+  const handleToggleDriveHand = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_drive_hand'), []);
+  const handleSignalLeft = useCallback(() => controllerRef.current?.triggerDiscreteAction('signal_left'), []);
+  const handleSignalRight = useCallback(() => controllerRef.current?.triggerDiscreteAction('signal_right'), []);
+  const handleToggleHazards = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_hazards'), []);
+  const handleGearUp = useCallback(() => controllerRef.current?.triggerDiscreteAction('gear_up'), []);
+  const handleGearDown = useCallback(() => controllerRef.current?.triggerDiscreteAction('gear_down'), []);
+  const handleRecenterTilt = useCallback(() => controllerRef.current?.recenterTilt(), []);
+  const handleBrakePriority = useCallback((en: boolean) => controllerRef.current?.setBrakePriority(en), []);
+  const handleRestartActiveMission = useCallback(() => {
+    const id = uiState?.activeMission.id;
+    if (id) controllerRef.current?.startMission(id);
+  }, [uiState?.activeMission.id]);
 
   const handleInstallPwa = useCallback(async () => {
     if (!installPrompt) return;
@@ -182,7 +254,7 @@ export const App: React.FC = () => {
   return (
     <div
       className={`${colorblindSafe ? 'dr-colorblind-safe' : ''} ${reducedMotion ? 'dr-reduced-motion' : ''}`}
-      style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: '#0b0d10' }}
+      style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: '#101719' }}
     >
       <canvas
         ref={canvasRef}
@@ -209,6 +281,7 @@ export const App: React.FC = () => {
               <GameplayHud
                 snapshot={uiState.debugSnapshot}
                 activeMission={uiState.activeMission}
+                activeLevel={uiState.activeLevel}
                 vehicleSpec={uiState.activeVehicle}
                 nextStopName={uiState.nextStopName}
                 nextStopDistanceM={uiState.nextStopDistanceM}
@@ -218,45 +291,76 @@ export const App: React.FC = () => {
                 devInspectorOpen={inspectorOpen}
                 audioMuted={uiState.audioMuted}
                 accessibility={uiState.saveGame.accessibility}
-                onCycleCamera={() => ctrl?.cycleCameraMode()}
-                onToggleHudHidden={() => setHudHidden((v) => !v)}
-                onToggleDevInspector={() => setInspectorOpen((v) => !v)}
+                actionFeedback={uiState.actionFeedback}
+                swUpdatePending={swUpdatePending}
+                onCycleCamera={handleCycleCamera}
+                onToggleHudHidden={handleToggleHudHidden}
+                onToggleDevInspector={handleToggleDevInspector}
                 onOpenGarage={openGarage}
                 minimap={uiState.minimap}
-                onOpenPhotoMode={() => ctrl?.setPhotoMode(true)}
+                onOpenPhotoMode={handleOpenPhotoMode}
                 graphicsPreset={uiState.saveGame.selectedPreset}
-                onCycleGraphicsPreset={() => ctrl?.cycleGraphicsPreset()}
+                onCycleGraphicsPreset={handleCycleGraphicsPreset}
                 gamepadConnected={uiState.gamepadConnected}
-                onOpenSettings={() => {
-                  ctrl?.setPaused(true);
-                  setSettingsOpen(true);
-                }}
-                onOpenMenu={() => ctrl?.openMenu()}
-                onOpenRecovery={RECOVERY_DIALOG_ENABLED ? () => setRecoveryOpen(true) : undefined}
-                onToggleAudioMute={() => ctrl?.toggleAudioMute()}
-                onToggleLowRange={() => ctrl?.triggerDiscreteAction('toggle_low_range')}
-                onToggleDiffLock={() => ctrl?.triggerDiscreteAction('toggle_diff_lock')}
-                onToggleAwd={() => ctrl?.triggerDiscreteAction('toggle_awd')}
-                onToggleRetarder={() => ctrl?.triggerDiscreteAction('toggle_retarder')}
-                onToggleHandbrake={() => ctrl?.triggerDiscreteAction('toggle_handbrake')}
-                onToggleHeadlights={() => ctrl?.triggerDiscreteAction('toggle_headlights')}
-                onToggleWipers={() => ctrl?.triggerDiscreteAction('toggle_wipers')}
-                onToggleDoors={() => ctrl?.triggerDiscreteAction('toggle_doors')}
-                onToggleDriveHand={() => ctrl?.triggerDiscreteAction('toggle_drive_hand')}
-                onDismissMissionToMenu={() => ctrl?.openMenu()}
-                onRestartMission={() => ctrl?.startMission(uiState.activeMission.id)}
+                onOpenSettings={openSettings}
+                onOpenMenu={handleOpenMenu}
+                onOpenRecovery={RECOVERY_DIALOG_ENABLED ? handleOpenRecovery : undefined}
+                onToggleAudioMute={handleToggleAudioMute}
+                onToggleLowRange={handleToggleLowRange}
+                onToggleDiffLock={handleToggleDiffLock}
+                onToggleAwd={handleToggleAwd}
+                onToggleRetarder={handleToggleRetarder}
+                onToggleHandbrake={handleToggleHandbrake}
+                onToggleHeadlights={handleToggleHeadlights}
+                onToggleWipers={handleToggleWipers}
+                onToggleDoors={handleToggleDoors}
+                onToggleDriveHand={handleToggleDriveHand}
+                onSignalLeft={handleSignalLeft}
+                onSignalRight={handleSignalRight}
+                onToggleHazards={handleToggleHazards}
+                onGearUp={handleGearUp}
+                onGearDown={handleGearDown}
+                onDismissMissionToMenu={handleOpenMenu}
+                onRestartMission={handleRestartActiveMission}
               />
 
               {!hudHidden && (
                 <MobileTouchControls
                   forceShow={forceTouchControls}
+                  speedKmh={uiState.debugSnapshot.vehicle.speedKmh}
+                  rpm={uiState.debugSnapshot.vehicle.rpm}
+                  redlineRpm={uiState.activeVehicle.redlineRpm}
+                  gear={uiState.debugSnapshot.vehicle.gear}
                   handbrakeActive={uiState.debugSnapshot.vehicle.handbrake}
                   headlightsActive={uiState.debugSnapshot.vehicle.headlights}
+                  wipersActive={uiState.debugSnapshot.vehicle.wipersActive}
+                  turnSignal={uiState.debugSnapshot.vehicle.turnSignal}
+                  hazardLights={uiState.debugSnapshot.vehicle.hazardLights}
+                  lowRange={uiState.debugSnapshot.vehicle.lowRange}
+                  diffLock={uiState.debugSnapshot.vehicle.diffLock}
+                  awdEngaged={uiState.debugSnapshot.vehicle.awdEngaged}
+                  retarderActive={uiState.debugSnapshot.vehicle.retarderActive}
+                  doorsOpen={uiState.debugSnapshot.vehicle.doorsOpen}
+                  tiltSteeringEnabled={uiState.saveGame.accessibility.tiltSteeringEnabled}
+                  vehicleSpec={uiState.activeVehicle}
                   cameraMode={uiState.debugSnapshot.cameraMode}
                   onTouchInput={handleTouchInput}
-                  onToggleHandbrake={() => ctrl?.triggerDiscreteAction('toggle_handbrake')}
-                  onToggleHeadlights={() => ctrl?.triggerDiscreteAction('toggle_headlights')}
-                  onCycleCamera={() => ctrl?.cycleCameraMode()}
+                  onToggleHandbrake={handleToggleHandbrake}
+                  onToggleHeadlights={handleToggleHeadlights}
+                  onToggleWipers={handleToggleWipers}
+                  onSignalLeft={handleSignalLeft}
+                  onSignalRight={handleSignalRight}
+                  onToggleHazards={handleToggleHazards}
+                  onToggleLowRange={handleToggleLowRange}
+                  onToggleDiffLock={handleToggleDiffLock}
+                  onToggleAwd={handleToggleAwd}
+                  onToggleRetarder={handleToggleRetarder}
+                  onToggleDoors={handleToggleDoors}
+                  onGearUp={handleGearUp}
+                  onGearDown={handleGearDown}
+                  onCycleCamera={handleCycleCamera}
+                  onOpenMenu={handleOpenMenu}
+                  onRecenterTilt={handleRecenterTilt}
                 />
               )}
             </>
@@ -267,11 +371,12 @@ export const App: React.FC = () => {
               saveGame={uiState.saveGame}
               vehicles={VEHICLES_CATALOG}
               missions={MISSIONS_CATALOG}
+              activeLevelId={uiState.activeLevel.id}
               isPausedInGame={uiState.debugSnapshot.missionState.elapsedS > 1}
               onContinue={() => ctrl?.continueJourney()}
               onStartMission={(id) => ctrl?.startMission(id)}
               onOpenGarage={openGarage}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={openSettings}
             />
           )}
 
@@ -323,9 +428,11 @@ export const App: React.FC = () => {
             onChangeWeather={(w) => ctrl?.setWeather(w)}
             onChangeTimeOfDay={(h) => ctrl?.setTimeOfDay(h)}
             onChangeAccessibility={(patch) => ctrl?.updateAccessibility(patch)}
-            onToggleAudioMute={() => ctrl?.toggleAudioMute()}
+            onToggleAudioMute={handleToggleAudioMute}
             onChangeAudioVolume={(vol) => ctrl?.setAudioVolume(vol)}
             onToggleForceTouchControls={(en) => setForceTouchControls(en)}
+            onChangeBrakePriority={handleBrakePriority}
+            onRecenterTilt={handleRecenterTilt}
             onSaveNow={() => ctrl?.persistSaveNow()}
             onResetSave={() => ctrl?.resetSave()}
             onInstallPwa={handleInstallPwa}
@@ -339,28 +446,25 @@ export const App: React.FC = () => {
               setReducedMotion(en);
               window.localStorage.setItem('dr-reduced-motion', en ? '1' : '0');
             }}
-            onClose={() => {
-              setSettingsOpen(false);
-              if (!uiState.inMenu) ctrl?.setPaused(false);
-            }}
+            onClose={closeSettings}
           />
 
           {RECOVERY_DIALOG_ENABLED && (
-          <RecoveryModal
-            isOpen={recoveryOpen && !uiState.inMenu}
-            recoveryStatus={uiState.recoveryStatus}
-            credits={uiState.saveGame.credits}
-            economy={ECONOMY_CONFIG}
-            onWinchRecover={() => {
-              ctrl?.winchRecover();
-              setRecoveryOpen(false);
-            }}
-            onTowRecover={() => {
-              ctrl?.towRecover();
-              setRecoveryOpen(false);
-            }}
-            onClose={() => setRecoveryOpen(false)}
-          />
+            <RecoveryModal
+              isOpen={recoveryOpen && !uiState.inMenu}
+              recoveryStatus={uiState.recoveryStatus}
+              credits={uiState.saveGame.credits}
+              economy={ECONOMY_CONFIG}
+              onWinchRecover={() => {
+                ctrl?.winchRecover();
+                setRecoveryOpen(false);
+              }}
+              onTowRecover={() => {
+                ctrl?.towRecover();
+                setRecoveryOpen(false);
+              }}
+              onClose={() => setRecoveryOpen(false)}
+            />
           )}
 
           <DevInspectorDrawer

@@ -1,14 +1,12 @@
 /**
- * Service-worker registration with immediate update takeover.
+ * Service-worker registration with safe-checkpoint update takeover.
  *
- * Round-1 mobile fix shipped but the phone kept running the old cached
- * build: the generated registerSW.js only registered the worker, so even
- * though the new worker skipWaiting()+clientsClaim()s, the already-loaded
- * page kept executing the old JS until a manual close/reopen. Here we
- * reload exactly once when a *new* worker takes control of a page that
- * was already controlled (first install never reloads), guard against
- * reload loops via sessionStorage, and poll for updates periodically so
- * a long session still picks up a new deploy.
+ * When a new worker takes control of a page that was already controlled:
+ *   - If the player is at a safe checkpoint (menu or paused, or when no
+ *     checkpoint predicate is supplied), reload once (loop-guarded).
+ *   - If the player is actively driving, defer reload (never reload silently
+ *     mid-cliff-drive per V2.0 §9), notify the UI, and flush the reload as
+ *     soon as the player enters menu/pause via `flushPendingSwReload()`.
  */
 export interface ServiceWorkerUpdateDeps {
   serviceWorker: {
@@ -23,12 +21,38 @@ export interface ServiceWorkerUpdateDeps {
   sessionSet(key: string, value: string): void;
   setIntervalFn(fn: () => void, ms: number): unknown;
   now(): number;
+  /** Returns true when reloading will not interrupt active driving. */
+  isSafeToReload?: () => boolean;
+  /** Called when a new worker is ready but deferred until menu/pause. */
+  onUpdateDeferred?: () => void;
 }
 
 export const SW_RELOAD_GUARD_KEY = 'dr-sw-reloaded-at';
 export const SW_UPDATE_POLL_MS = 60_000;
 /** Never auto-reload more than once per this window (loop guard). */
 export const SW_RELOAD_MIN_INTERVAL_MS = 30_000;
+
+let safeCheckpointFn: () => boolean = () => true;
+let deferredReloadAction: (() => void) | null = null;
+let updatePendingFlag = false;
+
+export function setSwSafeCheckpointPredicate(fn: () => boolean): void {
+  safeCheckpointFn = fn;
+}
+
+export function isSwUpdatePending(): boolean {
+  return updatePendingFlag;
+}
+
+export function flushPendingSwReload(): boolean {
+  if (!deferredReloadAction) return false;
+  if (!safeCheckpointFn()) return false;
+  const action = deferredReloadAction;
+  deferredReloadAction = null;
+  updatePendingFlag = false;
+  action();
+  return true;
+}
 
 export function shouldReloadForNewWorker(args: {
   hadControllerAtLoad: boolean;
@@ -52,7 +76,7 @@ export async function registerServiceWorkerWithAutoUpdate(
 ): Promise<boolean> {
   const hadControllerAtLoad = deps.serviceWorker.controller != null;
   let reloaded = false;
-  deps.serviceWorker.addEventListener('controllerchange', () => {
+  const performReload = () => {
     if (reloaded) return;
     const raw = deps.sessionGet(SW_RELOAD_GUARD_KEY);
     const last = raw === null ? null : Number(raw);
@@ -68,6 +92,20 @@ export async function registerServiceWorkerWithAutoUpdate(
     reloaded = true;
     deps.sessionSet(SW_RELOAD_GUARD_KEY, String(deps.now()));
     deps.reload();
+  };
+
+  deps.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return;
+    if (deps.isSafeToReload && !deps.isSafeToReload()) {
+      updatePendingFlag = true;
+      deferredReloadAction = performReload;
+      deps.onUpdateDeferred?.();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('dr-sw-update-pending'));
+      }
+      return;
+    }
+    performReload();
   });
   try {
     const registration = await deps.serviceWorker.register(scriptUrl, { scope });
@@ -88,6 +126,7 @@ export function initServiceWorkerAutoUpdate(): void {
   void registerServiceWorkerWithAutoUpdate(`${base}sw.js`, base, {
     serviceWorker: navigator.serviceWorker,
     reload: () => window.location.reload(),
+    isSafeToReload: () => safeCheckpointFn(),
     sessionGet: (key) => {
       try {
         return window.sessionStorage.getItem(key);

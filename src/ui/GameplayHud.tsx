@@ -1,20 +1,44 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type {
   AccessibilitySettings,
   CameraMode,
   DeadlyRoadsDebugSnapshot,
   GraphicsPreset,
+  LevelSpec,
   MissionSpec,
   PanicLevel,
   VehicleSpec,
   WeatherId,
 } from '../schemas/index.ts';
-import type { MinimapData } from '../game/GameController.ts';
+import type { ActionFeedbackNotice, MinimapData } from '../game/GameController.ts';
+import { getActionCapability } from '../engine/InputActionRegistry.ts';
+import { APP_VERSION } from '../version.ts';
 import { Minimap } from './Minimap.tsx';
+import {
+  formatDistanceByUnit,
+  formatSpeedValue,
+  getBlockedDrivingNotice,
+  loadHudPreferences,
+  resolveMissionDisplayForLevel,
+  type HudPreferences,
+} from './hudPreferences.ts';
+import {
+  IconAudio,
+  IconCamera,
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconChevronUp,
+  IconGarage,
+  IconHazard,
+  IconMenu,
+  IconSettings,
+} from './Icons.tsx';
 
 export interface GameplayHudProps {
   snapshot: DeadlyRoadsDebugSnapshot;
   activeMission: MissionSpec | null;
+  activeLevel?: LevelSpec | null;
   vehicleSpec?: VehicleSpec | null;
   nextStopName?: string | null;
   nextStopDistanceM?: number | null;
@@ -24,6 +48,8 @@ export interface GameplayHudProps {
   devInspectorOpen: boolean;
   audioMuted: boolean;
   accessibility: AccessibilitySettings;
+  actionFeedback?: ActionFeedbackNotice | null;
+  swUpdatePending?: boolean;
   onCycleCamera: () => void;
   onToggleHudHidden: () => void;
   onToggleDevInspector: () => void;
@@ -41,6 +67,11 @@ export interface GameplayHudProps {
   onToggleWipers: () => void;
   onToggleDoors: () => void;
   onToggleDriveHand: () => void;
+  onSignalLeft?: () => void;
+  onSignalRight?: () => void;
+  onToggleHazards?: () => void;
+  onGearUp?: () => void;
+  onGearDown?: () => void;
   onDismissMissionToMenu?: () => void;
   onRestartMission?: () => void;
   minimap?: MinimapData | null;
@@ -79,15 +110,6 @@ function formatClock24h(hoursFloat: number): string {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-function formatDistance(distanceM: number | null | undefined): string {
-  if (distanceM == null || !Number.isFinite(distanceM)) return '—';
-  const clamped = Math.max(0, distanceM);
-  if (clamped >= 1000) {
-    return `${(clamped / 1000).toFixed(2)} km`;
-  }
-  return `${Math.round(clamped)} m`;
-}
-
 function formatGear(gear: number): string {
   if (gear < 0) return 'R';
   if (gear === 0) return 'N';
@@ -101,9 +123,10 @@ function formatDuration(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
-export const GameplayHud: React.FC<GameplayHudProps> = ({
+export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   snapshot,
   activeMission,
+  activeLevel,
   vehicleSpec,
   nextStopName,
   nextStopDistanceM,
@@ -113,6 +136,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
   devInspectorOpen,
   audioMuted,
   accessibility,
+  actionFeedback = null,
+  swUpdatePending = false,
   onCycleCamera,
   onToggleHudHidden,
   onToggleDevInspector,
@@ -130,6 +155,11 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
   onToggleWipers,
   onToggleDoors,
   onToggleDriveHand,
+  onSignalLeft,
+  onSignalRight,
+  onToggleHazards,
+  onGearUp,
+  onGearDown,
   onDismissMissionToMenu,
   onRestartMission,
   minimap,
@@ -138,6 +168,14 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
   onCycleGraphicsPreset,
   gamepadConnected = false,
 }) => {
+  const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
+
+  useEffect(() => {
+    const sync = () => setHudPrefs(loadHudPreferences());
+    window.addEventListener('dr-hud-prefs-changed', sync);
+    return () => window.removeEventListener('dr-hud-prefs-changed', sync);
+  }, []);
+
   const uiScaleStyle = {
     '--dr-ui-scale': String(accessibility.uiScale),
   } as React.CSSProperties;
@@ -174,27 +212,49 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
 
   const redlineRpm = vehicleSpec?.redlineRpm ?? 2500;
   const rpmPct = Math.max(0, Math.min(100, (vehicle.rpm / redlineRpm) * 100));
-  const speedDisplay = Math.round(Math.abs(vehicle.speedKmh));
+  const speedDisplay = formatSpeedValue(vehicle.speedKmh, hudPrefs.speedUnit);
+  const speedUnitLabel = hudPrefs.speedUnit === 'mph' ? 'mph' : 'km/h';
   const isCab = snapshot.cameraMode === 'cab';
+  const isMinimal = hudPrefs.profile === 'minimal';
+  const isDetailed = hudPrefs.profile === 'detailed';
   const InstrumentPanel = isCab ? 'details' : 'div';
 
   const visibleAlerts = recentAlerts.slice(-2).reverse();
 
+  const resolvedMission =
+    activeMission && activeLevel
+      ? resolveMissionDisplayForLevel(activeMission, activeLevel)
+      : null;
+
   const missionTitle =
+    resolvedMission?.title ??
     activeMission?.title ??
     (missionState.type === 'cargo'
       ? 'Cargo Delivery'
       : missionState.type === 'passenger'
         ? 'Passenger Service'
-        : 'Himalayan Free Roam');
+        : 'Free Roam');
+
+  const blockedNotice = getBlockedDrivingNotice({
+    handbrake: vehicle.handbrake,
+    doorsOpen: vehicle.doorsOpen,
+    gear: vehicle.gear,
+    fuelPct: vehicle.fuelPct,
+    speedKmh: vehicle.speedKmh,
+    throttle: vehicle.throttle,
+  });
+
+  const awdCap = getActionCapability('toggle_awd', vehicleSpec ?? null, vehicle.speedKmh);
+  const doorsCap = getActionCapability('toggle_doors', vehicleSpec ?? null, vehicle.speedKmh);
+  const isBus = vehicleSpec?.category === 'bus';
 
   return (
     <div
-      className={`dr-hud-layer ${rootClass} ${isCab ? `dr-hud-cab dr-hud-cab-${vehicle.driveHand.toLowerCase()}` : ''}`}
+      className={`dr-hud-layer dr-hud-profile-${hudPrefs.profile} ${rootClass} ${isCab ? `dr-hud-cab dr-hud-cab-${vehicle.driveHand.toLowerCase()}` : ''}`}
       style={uiScaleStyle}
       data-testid="gameplay-hud"
     >
-      {/* Top Row: Telemetry Bar & Quick Action Buttons */}
+      {/* Top Row: Compact Route Telemetry (left) + Streamlined Actions (right) */}
       <div className="dr-hud-top-row">
         <div className="dr-hud-telemetry-bar" aria-label="Route and Hazard Telemetry">
           <div className="dr-hud-metric">
@@ -209,34 +269,35 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
           <div className="dr-hud-metric">
             <span className="dr-hud-metric-label">Next Stop</span>
             <span className="dr-hud-metric-value dr-mono" data-testid="hud-next-stop">
-              {nextStopName ?? 'Corridor'} · {formatDistance(nextStopDistanceM)}
+              {nextStopName ?? 'Corridor'} · {formatDistanceByUnit(nextStopDistanceM, hudPrefs.speedUnit)}
             </span>
           </div>
 
-          <div className="dr-hud-divider" />
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Altitude</span>
-            <span className="dr-hud-metric-value dr-mono" data-testid="hud-altitude">
-              {Math.round(resolvedAltitudeM).toLocaleString()} m
-            </span>
-          </div>
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Grade</span>
-            <span className="dr-hud-metric-value dr-mono" data-testid="hud-gradient">
-              {gradientPct >= 0 ? `+${gradientPct.toFixed(1)}` : gradientPct.toFixed(1)}%
-            </span>
-          </div>
-
-          <div className="dr-hud-divider" />
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Weather &amp; Time</span>
-            <span className="dr-hud-metric-value dr-mono" data-testid="hud-weather-time">
-              {WEATHER_LABELS[weather.id]} {weather.temperatureC?.toFixed(0)}°C · {formatClock24h(weather.timeOfDayHours)}
-            </span>
-          </div>
+          {!isMinimal && (
+            <>
+              <div className="dr-hud-divider dr-hud-secondary" />
+              <div className="dr-hud-metric dr-hud-secondary">
+                <span className="dr-hud-metric-label">Elevation</span>
+                <span className="dr-hud-metric-value dr-mono" data-testid="hud-altitude">
+                  {Math.round(resolvedAltitudeM).toLocaleString()} m
+                </span>
+              </div>
+              <div className="dr-hud-metric dr-hud-secondary">
+                <span className="dr-hud-metric-label">Grade</span>
+                <span className="dr-hud-metric-value dr-mono" data-testid="hud-gradient">
+                  {gradientPct >= 0 ? `+${gradientPct.toFixed(1)}` : gradientPct.toFixed(1)}%
+                </span>
+              </div>
+              <div className="dr-hud-divider dr-hud-secondary" />
+              <div className="dr-hud-metric dr-hud-secondary">
+                <span className="dr-hud-metric-label">Conditions</span>
+                <span className="dr-hud-metric-value dr-mono" data-testid="hud-weather-time">
+                  {WEATHER_LABELS[weather.id]}
+                  {weather.temperatureC !== undefined ? ` ${weather.temperatureC.toFixed(0)}°C` : ''} · {formatClock24h(weather.timeOfDayHours)}
+                </span>
+              </div>
+            </>
+          )}
 
           <div className="dr-hud-divider" />
 
@@ -263,16 +324,20 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             </div>
           </div>
 
-          <div className="dr-hud-divider" />
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Engine</span>
-            <span className="dr-hud-fps" data-testid="hud-fps-badge">
-              {performance.frameGeneration?.active
-                ? `${performance.frameGeneration.presentedFps.toFixed(performance.frameGeneration.presentedFps < 10 ? 1 : 0)} FPS (${performance.frameGeneration.renderedFps.toFixed(performance.frameGeneration.renderedFps < 10 ? 1 : 0)} rendered + FG)`
-                : `${performance.fps.toFixed(performance.fps < 10 ? 1 : 0)} FPS`} · {backendLabel}
-            </span>
-          </div>
+          {hudPrefs.showFps && (
+            <>
+              <div className="dr-hud-divider" />
+              <div className="dr-hud-metric">
+                <span className="dr-hud-metric-label">Telemetry · {APP_VERSION}</span>
+                <span className="dr-hud-fps" data-testid="hud-fps-badge">
+                  {performance.frameGeneration?.active
+                    ? `${performance.frameGeneration.presentedFps.toFixed(performance.frameGeneration.presentedFps < 10 ? 1 : 0)} pres · ${performance.frameGeneration.renderedFps.toFixed(performance.frameGeneration.renderedFps < 10 ? 1 : 0)} ren`
+                    : `${performance.fps.toFixed(performance.fps < 10 ? 1 : 0)} FPS`} · {backendLabel}
+                  {isDetailed ? ` · ${performance.drawCalls} dc` : ''}
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="dr-hud-quick-actions" aria-label="HUD Quick Actions">
@@ -283,8 +348,62 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             onClick={onCycleCamera}
             title="Cycle Camera (C)"
           >
-            {CAMERA_LABELS[snapshot.cameraMode]}
+            <IconCamera size={14} />
+            <span>{CAMERA_LABELS[snapshot.cameraMode]}</span>
           </button>
+          <button
+            type="button"
+            className="dr-hud-icon-btn"
+            data-testid="hud-garage-btn"
+            onClick={onOpenGarage}
+            title="Fleet Garage"
+          >
+            <IconGarage size={14} />
+            <span>Garage</span>
+          </button>
+          <button
+            type="button"
+            className="dr-hud-icon-btn"
+            data-testid="hud-settings-btn"
+            onClick={onOpenSettings}
+            title="Settings"
+          >
+            <IconSettings size={14} />
+            <span>Settings</span>
+          </button>
+          {onOpenPhotoMode && (
+            <button
+              type="button"
+              className="dr-hud-icon-btn"
+              data-testid="hud-photo-btn"
+              onClick={onOpenPhotoMode}
+              title="Photo mode (P)"
+            >
+              Photo
+            </button>
+          )}
+          <button
+            type="button"
+            className={`dr-hud-icon-btn ${audioMuted ? 'active' : ''}`}
+            data-testid="hud-mute-btn"
+            aria-pressed={audioMuted}
+            onClick={onToggleAudioMute}
+            title="Toggle Audio Mute"
+          >
+            <IconAudio muted={audioMuted} size={14} />
+            <span>{audioMuted ? 'Muted' : 'Audio'}</span>
+          </button>
+          {graphicsPreset && onCycleGraphicsPreset && (
+            <button
+              type="button"
+              className="dr-hud-icon-btn"
+              data-testid="hud-quality-btn"
+              onClick={onCycleGraphicsPreset}
+              title="Cycle graphics quality preset"
+            >
+              {graphicsPreset}
+            </button>
+          )}
           <button
             type="button"
             className="dr-hud-icon-btn"
@@ -300,9 +419,9 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             data-testid="hud-inspector-btn"
             aria-pressed={devInspectorOpen}
             onClick={onToggleDevInspector}
-            title="AI & Engine Inspector (F9)"
+            title="Developer Inspector (F9)"
           >
-            AI
+            QA
           </button>
           {onOpenRecovery && (
             <button
@@ -317,88 +436,65 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
           )}
           <button
             type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-garage-btn"
-            onClick={onOpenGarage}
-          >
-            Garage
-          </button>
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-settings-btn"
-            onClick={onOpenSettings}
-          >
-            Settings
-          </button>
-          <button
-            type="button"
-            className={`dr-hud-icon-btn ${audioMuted ? 'active' : ''}`}
-            data-testid="hud-mute-btn"
-            aria-pressed={audioMuted}
-            onClick={onToggleAudioMute}
-            title="Toggle Audio Mute"
-          >
-            {audioMuted ? 'Muted' : 'Audio'}
-          </button>
-          {onOpenPhotoMode && (
-            <button
-              type="button"
-              className="dr-hud-icon-btn"
-              data-testid="hud-photo-btn"
-              onClick={onOpenPhotoMode}
-              title="Photo mode (P)"
-            >
-              Photo
-            </button>
-          )}
-          {graphicsPreset && onCycleGraphicsPreset && (
-            <button
-              type="button"
-              className="dr-hud-icon-btn"
-              data-testid="hud-quality-btn"
-              onClick={onCycleGraphicsPreset}
-              title="Cycle graphics quality preset"
-            >
-              {graphicsPreset}
-            </button>
-          )}
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
+            className="dr-hud-icon-btn dr-hud-menu-primary"
             data-testid="hud-menu-btn"
             onClick={onOpenMenu}
-            title="Pause / Menu"
+            title="Pause / Menu (Esc)"
           >
-            Menu
+            <IconMenu size={14} />
+            <span>Menu</span>
           </button>
         </div>
       </div>
 
-      {/* Cliff-fall emergency warning */}
-      {cliffFall && (
-        <div className="dr-cliff-fall-banner" role="alert" data-testid="hud-cliff-fall-warning">
-          WARNING: OFF CLIFF EDGE — ENGAGE BRAKES, STEER TOWARD MOUNTAIN WALL
-        </div>
-      )}
+      {/* Reserved Upper-Center Warning Band (never overlaps central vanishing point) */}
+      <div className="dr-hud-warning-band" aria-live="polite">
+        {cliffFall && (
+          <div className="dr-cliff-fall-banner" role="alert" data-testid="hud-cliff-fall-warning">
+            <IconHazard size={16} />
+            <span>OFF CLIFF EDGE — BRAKE AND STEER TOWARD MOUNTAIN WALL</span>
+          </div>
+        )}
+        {!cliffFall && blockedNotice && (
+          <div className="dr-notice-pill is-warn" role="status" data-testid="hud-blocked-notice">
+            <IconHazard size={14} />
+            <span>{blockedNotice.message}</span>
+          </div>
+        )}
+        {actionFeedback && (
+          <div
+            key={actionFeedback.id}
+            className={`dr-notice-pill ${actionFeedback.severity === 'warn' ? 'is-warn' : 'is-info'}`}
+            role="status"
+            data-testid="hud-action-feedback"
+          >
+            <span>{actionFeedback.message}</span>
+          </div>
+        )}
+        {swUpdatePending && (
+          <div className="dr-notice-pill is-info" role="status" data-testid="hud-update-pending">
+            <span>New build ready — updates cleanly when you pause</span>
+          </div>
+        )}
+      </div>
 
-      {/* Middle Row: Left Feed (Mission Integrity / Comfort, Alerts, Completion Banner) */}
+      {/* Middle Row: Left Mission / Radio Feed */}
       <div className="dr-hud-middle-row">
         <div className="dr-hud-left-feed">
-          {minimap && (
+          {!isMinimal && minimap && (
             <Minimap
               minimap={minimap}
               vehicleWorldPos={playerPose.worldPos}
               nextStopName={nextStopName}
             />
           )}
-          {gamepadConnected && (
+          {gamepadConnected && !isMinimal && (
             <div className="dr-gamepad-prompts" data-testid="hud-gamepad-prompts">
               <span className="dr-badge dr-badge-success">Gamepad</span>
-              <span>Stick steer · RT throttle · LT brake · B park · Y camera · LB/RB gears · A horn</span>
+              <span>Stick steer · RT gas · LT brake · B park · Y cam · LB/RB gear · D-pad lights/signals</span>
             </div>
           )}
-          {/* Cargo or Passenger Mission Status */}
+
           {missionState.type === 'cargo' && (
             <div className="dr-hud-card" data-testid="hud-cargo-card">
               <div className="dr-row-between">
@@ -432,7 +528,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <div className="dr-hud-card" data-testid="hud-passenger-card">
               <div className="dr-row-between">
                 <span className="dr-hud-metric-label">
-                  Passengers ({missionState.aboardPassengers}) · G for doors
+                  Passengers ({missionState.aboardPassengers}) · {doorsCap.available ? 'G for doors' : 'Stop to board'}
                 </span>
                 <span
                   className={PANIC_BADGE_CLASSES[missionState.panicLevel]}
@@ -469,7 +565,6 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             </div>
           )}
 
-          {/* Mission Completed / Failed Overlay Banner */}
           {missionState.status === 'completed' && (
             <div
               className="dr-mission-banner"
@@ -558,8 +653,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             </div>
           )}
 
-          {/* Dispatcher & Co-Driver Radio Feed */}
-          {visibleAlerts.length > 0 && (
+          {!isMinimal && visibleAlerts.length > 0 && (
             <div className="dr-alert-list" aria-label="Dispatcher and Co-Driver Alerts" aria-live="polite">
               {visibleAlerts.map((alert) => (
                 <div
@@ -576,7 +670,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
         </div>
       </div>
 
-      {/* Bottom Row: Instrument Cluster */}
+      {/* Bottom Row: Desktop Instrument Cluster (hidden on coarse touch where MobileTouchControls renders the centered compact cluster) */}
       <div className="dr-hud-bottom-row">
         <InstrumentPanel
           key={isCab ? 'cab-controls' : 'driving-controls'}
@@ -587,15 +681,18 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
           <div className="dr-cluster" aria-label="Vehicle Instrument Cluster">
             <div className="dr-cluster-vehicle">
               <span>{vehicleSpec ? `${vehicleSpec.brand} ${vehicleSpec.name}` : vehicle.vehicleId}</span>
-              <span>{vehicle.driveHand} · {vehicle.category.toUpperCase()}
-              {vehicleSpec ? ` · ${vehicleSpec.drivetrain}` : ''}</span>
+              <span>
+                {vehicle.driveHand} · {vehicle.category.toUpperCase()}
+                {vehicleSpec ? ` · ${vehicleSpec.drivetrain}` : ''}
+              </span>
             </div>
+
             <div className="dr-cluster-primary">
               <div className="dr-speed-block">
                 <span className="dr-speed-num dr-mono" data-testid="hud-speed-value">
                   {speedDisplay}
                 </span>
-                <span className="dr-speed-unit">km/h</span>
+                <span className="dr-speed-unit">{speedUnitLabel}</span>
               </div>
 
               <div className="dr-rpm-wrap">
@@ -618,151 +715,224 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
                 </div>
               </div>
 
-              <div className="dr-gear-box dr-mono" data-testid="hud-gear-value" title="Current Gear">
-                {formatGear(vehicle.gear)}
+              <div className="dr-gear-group">
+                {onGearDown && (
+                  <button
+                    type="button"
+                    className="dr-gear-step-btn"
+                    data-testid="hud-gear-down"
+                    aria-label="Shift gear down"
+                    title="Shift down (,)"
+                    onClick={onGearDown}
+                  >
+                    <IconChevronDown size={12} />
+                  </button>
+                )}
+                <div className="dr-gear-box dr-mono" data-testid="hud-gear-value" title="Current Gear">
+                  {formatGear(vehicle.gear)}
+                </div>
+                {onGearUp && (
+                  <button
+                    type="button"
+                    className="dr-gear-step-btn"
+                    data-testid="hud-gear-up"
+                    aria-label="Shift gear up"
+                    title="Shift up (.)"
+                    onClick={onGearUp}
+                  >
+                    <IconChevronUp size={12} />
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="dr-cluster-gauges">
-              <div className="dr-mini-gauge">
-                <span className="dr-mini-gauge-label">Fuel</span>
-                <span
-                  className={`dr-mini-gauge-val dr-mono${vehicle.fuelPct < 15 ? ' is-danger' : ''}`}
-                >
-                  {Math.round(vehicle.fuelPct)}%
-                </span>
+            {!isMinimal && (
+              <div className="dr-cluster-gauges">
+                <div className="dr-mini-gauge">
+                  <span className="dr-mini-gauge-label">Fuel</span>
+                  <span
+                    className={`dr-mini-gauge-val dr-mono${vehicle.fuelPct < 15 ? ' is-danger' : ''}`}
+                  >
+                    {Math.round(vehicle.fuelPct)}%
+                  </span>
+                </div>
+                <div className="dr-mini-gauge">
+                  <span className="dr-mini-gauge-label">Brake</span>
+                  <span
+                    className={`dr-mini-gauge-val dr-mono${
+                      vehicle.brakeHeatPct > 80 ? ' is-danger' : vehicle.brakeHeatPct > 55 ? ' is-warn' : ''
+                    }`}
+                  >
+                    {Math.round(vehicle.brakeHeatPct)}%
+                  </span>
+                </div>
+                <div className="dr-mini-gauge">
+                  <span className="dr-mini-gauge-label">Air PSI</span>
+                  <span
+                    className={`dr-mini-gauge-val dr-mono${vehicle.airPressurePsi < 65 ? ' is-danger' : ''}`}
+                  >
+                    {Math.round(vehicle.airPressurePsi)}
+                  </span>
+                </div>
+                <div className="dr-mini-gauge">
+                  <span className="dr-mini-gauge-label">Body</span>
+                  <span
+                    className={`dr-mini-gauge-val dr-mono${vehicle.damage.overallPct < 45 ? ' is-danger' : ''}`}
+                  >
+                    {Math.round(vehicle.damage.overallPct)}%
+                  </span>
+                </div>
               </div>
-              <div className="dr-mini-gauge">
-                <span className="dr-mini-gauge-label">Brake</span>
-                <span
-                  className={`dr-mini-gauge-val dr-mono${
-                    vehicle.brakeHeatPct > 80 ? ' is-danger' : vehicle.brakeHeatPct > 55 ? ' is-warn' : ''
-                  }`}
-                >
-                  {Math.round(vehicle.brakeHeatPct)}%
-                </span>
-              </div>
-              <div className="dr-mini-gauge">
-                <span className="dr-mini-gauge-label">Air PSI</span>
-                <span
-                  className={`dr-mini-gauge-val dr-mono${vehicle.airPressurePsi < 65 ? ' is-danger' : ''}`}
-                >
-                  {Math.round(vehicle.airPressurePsi)}
-                </span>
-              </div>
-              <div className="dr-mini-gauge">
-                <span className="dr-mini-gauge-label">Body</span>
-                <span
-                  className={`dr-mini-gauge-val dr-mono${vehicle.damage.overallPct < 45 ? ' is-danger' : ''}`}
-                >
-                  {Math.round(vehicle.damage.overallPct)}%
-                </span>
-              </div>
-            </div>
+            )}
 
-            <div className="dr-pill-grid" aria-label="Drivetrain and Cabin Controls">
-              <button
-                type="button"
-                className={`dr-pill ${vehicle.lowRange ? 'on' : ''}`}
-                data-testid="pill-low-range"
-                aria-pressed={vehicle.lowRange}
-                aria-label="Low range 4L (L)"
-                title="Low range 4L (L)"
-                onClick={onToggleLowRange}
-              >
-                4L
-              </button>
-              <button
-                type="button"
-                className={`dr-pill ${vehicle.diffLock ? 'on' : ''}`}
-                data-testid="pill-diff-lock"
-                aria-pressed={vehicle.diffLock}
-                aria-label="Differential lock (X)"
-                title="Differential lock (X)"
-                onClick={onToggleDiffLock}
-              >
-                DIFF
-              </button>
-              <button
-                type="button"
-                className={`dr-pill ${vehicle.awdEngaged ? 'on' : ''}`}
-                data-testid="pill-awd"
-                aria-pressed={vehicle.awdEngaged}
-                aria-label="All-wheel drive (U)"
-                title="All-wheel drive (U)"
-                onClick={onToggleAwd}
-              >
-                AWD
-              </button>
-              <button
-                type="button"
-                className={`dr-pill ${vehicle.retarderActive ? 'on' : ''}`}
-                data-testid="pill-retarder"
-                aria-pressed={vehicle.retarderActive}
-                aria-label="Retarder (B)"
-                title="Retarder (B)"
-                onClick={onToggleRetarder}
-              >
-                RETARDER
-              </button>
-              <button
-                type="button"
-                className={`dr-pill ${vehicle.handbrake ? 'danger-on' : ''}`}
-                data-testid="pill-handbrake"
-                aria-pressed={vehicle.handbrake}
-                aria-label="Park brake (Space)"
-                title="Park brake (Space)"
-                onClick={onToggleHandbrake}
-              >
-                PARK
-              </button>
-              <button
-                type="button"
-                className={`dr-pill ${vehicle.headlights ? 'on' : ''}`}
-                data-testid="pill-lights"
-                aria-pressed={vehicle.headlights}
-                aria-label="Headlights (F)"
-                title="Headlights (F)"
-                onClick={onToggleHeadlights}
-              >
-                LIGHTS
-              </button>
-              <button
-                type="button"
-                className={`dr-pill ${vehicle.wipersActive ? 'on' : ''}`}
-                data-testid="pill-wipers"
-                aria-pressed={vehicle.wipersActive}
-                aria-label="Wipers (V)"
-                title="Wipers (V)"
-                onClick={onToggleWipers}
-              >
-                WIPERS
-              </button>
-              <button
-                type="button"
-                className={`dr-pill ${vehicle.doorsOpen ? 'on' : ''}`}
-                data-testid="pill-doors"
-                aria-pressed={vehicle.doorsOpen}
-                aria-label="Doors (G)"
-                title="Doors (G)"
-                onClick={onToggleDoors}
-              >
-                DOORS
-              </button>
-              <button
-                type="button"
-                className="dr-pill on"
-                data-testid="pill-drive-hand"
-                aria-label={`Drive hand ${vehicle.driveHand}, toggle (T)`}
-                title="Toggle drive hand (T)"
-                onClick={onToggleDriveHand}
-              >
-                {vehicle.driveHand}
-              </button>
-            </div>
+            {!isMinimal && (
+              <div className="dr-pill-grid" aria-label="Drivetrain and Cabin Controls">
+                <button
+                  type="button"
+                  className={`dr-pill ${vehicle.lowRange ? 'on' : ''}`}
+                  data-testid="pill-low-range"
+                  aria-pressed={vehicle.lowRange}
+                  aria-label="Low range 4L (L)"
+                  title="Low range 4L (L)"
+                  onClick={onToggleLowRange}
+                >
+                  4L
+                </button>
+                <button
+                  type="button"
+                  className={`dr-pill ${vehicle.diffLock ? 'on' : ''}`}
+                  data-testid="pill-diff-lock"
+                  aria-pressed={vehicle.diffLock}
+                  aria-label="Differential lock (X)"
+                  title="Differential lock (X)"
+                  onClick={onToggleDiffLock}
+                >
+                  DIFF
+                </button>
+                <button
+                  type="button"
+                  className={`dr-pill ${vehicle.awdEngaged ? 'on' : ''}`}
+                  data-testid="pill-awd"
+                  aria-pressed={vehicle.awdEngaged}
+                  disabled={!awdCap.available}
+                  aria-label="All-wheel drive (U)"
+                  title={awdCap.available ? 'All-wheel drive (U)' : awdCap.reason}
+                  onClick={onToggleAwd}
+                >
+                  AWD
+                </button>
+                <button
+                  type="button"
+                  className={`dr-pill ${vehicle.retarderActive ? 'on' : ''}`}
+                  data-testid="pill-retarder"
+                  aria-pressed={vehicle.retarderActive}
+                  aria-label="Retarder (B)"
+                  title="Retarder (B)"
+                  onClick={onToggleRetarder}
+                >
+                  RET
+                </button>
+                <button
+                  type="button"
+                  className={`dr-pill ${vehicle.handbrake ? 'danger-on' : ''}`}
+                  data-testid="pill-handbrake"
+                  aria-pressed={vehicle.handbrake}
+                  aria-label="Park brake (Space)"
+                  title="Park brake (Space)"
+                  onClick={onToggleHandbrake}
+                >
+                  PARK
+                </button>
+                <button
+                  type="button"
+                  className={`dr-pill ${vehicle.headlights ? 'on' : ''}`}
+                  data-testid="pill-lights"
+                  aria-pressed={vehicle.headlights}
+                  aria-label="Headlights (F)"
+                  title="Headlights (F)"
+                  onClick={onToggleHeadlights}
+                >
+                  LIGHTS
+                </button>
+                <button
+                  type="button"
+                  className={`dr-pill ${vehicle.wipersActive ? 'on' : ''}`}
+                  data-testid="pill-wipers"
+                  aria-pressed={vehicle.wipersActive}
+                  aria-label="Wipers (V)"
+                  title="Wipers (V)"
+                  onClick={onToggleWipers}
+                >
+                  WIPERS
+                </button>
+                {onSignalLeft && (
+                  <button
+                    type="button"
+                    className={`dr-pill ${vehicle.turnSignal === 'left' ? 'on' : ''}`}
+                    data-testid="pill-signal-left"
+                    aria-pressed={vehicle.turnSignal === 'left'}
+                    aria-label="Left indicator (Q)"
+                    title="Left turn signal (Q)"
+                    onClick={onSignalLeft}
+                  >
+                    <IconChevronLeft size={12} />
+                  </button>
+                )}
+                {onSignalRight && (
+                  <button
+                    type="button"
+                    className={`dr-pill ${vehicle.turnSignal === 'right' ? 'on' : ''}`}
+                    data-testid="pill-signal-right"
+                    aria-pressed={vehicle.turnSignal === 'right'}
+                    aria-label="Right indicator (E)"
+                    title="Right turn signal (E)"
+                    onClick={onSignalRight}
+                  >
+                    <IconChevronRight size={12} />
+                  </button>
+                )}
+                {onToggleHazards && (
+                  <button
+                    type="button"
+                    className={`dr-pill ${vehicle.hazardLights ? 'danger-on' : ''}`}
+                    data-testid="pill-hazards"
+                    aria-pressed={vehicle.hazardLights}
+                    aria-label="Hazard flashers (Z)"
+                    title="Hazard flashers (Z)"
+                    onClick={onToggleHazards}
+                  >
+                    HAZ
+                  </button>
+                )}
+                {isBus && (
+                  <button
+                    type="button"
+                    className={`dr-pill ${vehicle.doorsOpen ? 'on' : ''}`}
+                    data-testid="pill-doors"
+                    aria-pressed={vehicle.doorsOpen}
+                    disabled={!doorsCap.available}
+                    aria-label="Bus doors (G)"
+                    title={doorsCap.available ? 'Toggle bus doors (G)' : doorsCap.reason}
+                    onClick={onToggleDoors}
+                  >
+                    DOORS
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="dr-pill on"
+                  data-testid="pill-drive-hand"
+                  aria-label={`Drive hand ${vehicle.driveHand}, toggle (T)`}
+                  title="Toggle drive hand (T)"
+                  onClick={onToggleDriveHand}
+                >
+                  {vehicle.driveHand}
+                </button>
+              </div>
+            )}
           </div>
         </InstrumentPanel>
       </div>
     </div>
   );
-};
+});

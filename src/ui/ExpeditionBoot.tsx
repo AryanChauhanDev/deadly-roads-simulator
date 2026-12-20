@@ -1,53 +1,94 @@
 import { BOOT_STAGES, type BootStage } from '../game/bootStages.ts';
-import graph from '../schemas/data/himalayan_route.json';
+import { resolveSelectedLevel } from '../world/LevelCatalog.ts';
+import { generateLevelRoadGraph } from '../world/LevelRouteGenerator.ts';
+import { APP_VERSION } from '../version.ts';
 import './expeditionBoot.css';
 
-// Draw the field sheet from authored route nodes and segment chainage, not a
-// fictional mountain silhouette. Alternate tracks do not extend the main route.
-const legs = graph.segments.filter(s => !s.isAlternateRoute);
-const totalM = legs.reduce((sum, s) => sum + s.lengthM, 0);
-const nodes = [legs[0].fromNodeId, ...legs.map(s => s.toNodeId)].map(id => graph.nodes.find(n => n.id === id)!);
-const altitudes = nodes.map(n => n.elevationM);
-const low = Math.min(...altitudes), high = Math.max(...altitudes);
+const formatM = (metres: number) => Math.round(metres).toLocaleString('en-US') + ' m';
+
+// Compute the active route's real elevation profile once at module load
+// (matches the level GameController builds at boot).
+const activeLevel = resolveSelectedLevel();
+const graph = generateLevelRoadGraph(activeLevel);
+const legs = graph.segments.filter((s) => !s.isAlternateRoute);
+const totalM = Math.max(1, legs.reduce((sum, s) => sum + s.lengthM, 0));
+const nodes = [legs[0].fromNodeId, ...legs.map((s) => s.toNodeId)]
+  .map((id) => graph.nodes.find((n) => n.id === id))
+  .filter((n): n is NonNullable<typeof n> => Boolean(n));
+const altitudes = nodes.map((n) => n.elevationM);
+const low = Math.min(...altitudes);
+const high = Math.max(...altitudes);
 let chainage = 0;
 const profile = nodes.map((n, i) => {
   if (i > 0) chainage += legs[i - 1].lengthM;
-  return [8 + 584 * (chainage / totalM), 111 - 96 * ((n.elevationM - low) / Math.max(1, high - low))] as const;
+  return [
+    8 + 584 * (chainage / totalM),
+    111 - 96 * ((n.elevationM - low) / Math.max(1, high - low)),
+  ] as const;
 });
-const line = profile.map(([x,y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
-const formatM = (metres: number) => Math.round(metres).toLocaleString('en-US') + ' m';
+const line = profile.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
-export function ExpeditionBoot({stage, error}: { stage: BootStage; error: string | null }) {
-  const index = BOOT_STAGES.findIndex(s => s.id === stage);
-  const step = BOOT_STAGES[index];
+export function ExpeditionBoot({ stage, error }: { stage: BootStage; error: string | null }) {
+  const index = BOOT_STAGES.findIndex((s) => s.id === stage);
+  const step = BOOT_STAGES[Math.max(0, index)];
+  const headingPrimary = activeLevel.id === 'himalayan-pass' ? 'Himalayan' : activeLevel.name;
   return (
     <main className="dr-expedition-boot" data-testid={error !== null ? 'init-error-screen' : 'loading-screen'}>
       <div className="dr-expedition-sheet">
-        <p className="dr-expedition-kicker">DEADLY ROADS <span>/ FIELD OPERATIONS</span></p>
-        <h1>Himalayan<br /><em>dispatch</em></h1>
-        <p className="dr-expedition-region">{graph.name} <span>· {(graph.totalMainLengthM / 1000).toFixed(1)} km</span></p>
+        <p className="dr-expedition-kicker">
+          DEADLY ROADS <span>/ FIELD OPERATIONS · {APP_VERSION}</span>
+        </p>
+        <h1>
+          {headingPrimary}
+          <br />
+          <em>dispatch</em>
+        </h1>
+        <p className="dr-expedition-region">
+          {graph.name} <span>· {(graph.totalMainLengthM / 1000).toFixed(1)} km</span>
+        </p>
         <figure className="dr-expedition-profile" aria-label="Main route elevation profile">
-          <figcaption>ROUTE PROFILE <span>{formatM(nodes[0].elevationM)} → {formatM(nodes[nodes.length - 1].elevationM)}</span></figcaption>
+          <figcaption>
+            ROUTE PROFILE{' '}
+            <span>
+              {formatM(nodes[0].elevationM)} → {formatM(nodes[nodes.length - 1].elevationM)}
+            </span>
+          </figcaption>
           <svg viewBox="0 0 600 126" aria-hidden="true" focusable="false">
             <polygon points={'8,124 ' + line + ' 592,124'} fill="currentColor" opacity=".10" />
             <polyline points={line} stroke="currentColor" strokeWidth="2" fill="none" />
-            {profile.map(([x,y], i) => <circle key={nodes[i].id} cx={x} cy={y} r="4" fill="currentColor" />)}
+            {profile.map(([x, y], i) => (
+              <circle key={nodes[i].id} cx={x} cy={y} r="4" fill="currentColor" />
+            ))}
           </svg>
-          <div className="dr-expedition-ends"><span>{nodes[0].name}</span><span>{nodes[nodes.length - 1].name}</span></div>
+          <div className="dr-expedition-ends">
+            <span>{nodes[0].name}</span>
+            <span>{nodes[nodes.length - 1].name}</span>
+          </div>
         </figure>
         {error !== null ? (
           <div role="alert" className="dr-expedition-failure">
             <strong>Couldn’t start the expedition: {step.label.toLowerCase()}</strong>
             <p>{error}</p>
-            <button type="button" className="dr-btn" onClick={() => window.location.reload()}>Retry startup</button>
+            <button type="button" className="dr-btn" onClick={() => window.location.reload()}>
+              Retry startup
+            </button>
           </div>
         ) : (
           <>
             <ol className="dr-expedition-stages" aria-label="Startup stages">
-              {BOOT_STAGES.map((s,i) => <li key={s.id} aria-current={i === index ? 'step' : undefined}
-                data-state={i < index ? 'complete' : i === index ? 'active' : 'waiting'}>{s.label}</li>)}
+              {BOOT_STAGES.map((s, i) => (
+                <li
+                  key={s.id}
+                  aria-current={i === index ? 'step' : undefined}
+                  data-state={i < index ? 'complete' : i === index ? 'active' : 'waiting'}
+                >
+                  {s.label}
+                </li>
+              ))}
             </ol>
-            <p className="dr-expedition-activity" role="status" aria-live="polite">{step.activity}…</p>
+            <p className="dr-expedition-activity" role="status" aria-live="polite">
+              {step.activity}…
+            </p>
           </>
         )}
       </div>

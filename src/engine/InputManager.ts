@@ -1,4 +1,10 @@
 import type { AccessibilitySettings, CameraMode } from '../schemas/index.ts';
+import {
+  createDefaultKeyBindings,
+  loadKeyBindings,
+  type KeyBindingMap,
+  type RegisteredActionId,
+} from './InputActionRegistry.ts';
 
 export type DiscreteInputAction =
   | 'toggle_handbrake'
@@ -20,6 +26,8 @@ export type DiscreteInputAction =
   | 'toggle_pause'
   | 'toggle_dev_inspector';
 
+export type InputContext = 'driving' | 'menu' | 'modal';
+
 export interface TouchInputState {
   throttle: number;
   brake: number;
@@ -37,49 +45,85 @@ export interface VehicleInputSnapshot {
 
 export const CAMERA_ORDER: readonly CameraMode[] = ['chase', 'cab', 'hood', 'orbit'] as const;
 
-const KEY_TO_ACTION: Readonly<Record<string, DiscreteInputAction>> = {
-  Space: 'toggle_handbrake',
-  KeyL: 'toggle_low_range',
-  KeyX: 'toggle_diff_lock',
-  KeyU: 'toggle_awd',
-  KeyB: 'toggle_retarder',
-  Comma: 'gear_down',
-  Period: 'gear_up',
-  KeyF: 'toggle_headlights',
-  KeyZ: 'toggle_hazards',
-  KeyQ: 'signal_left',
-  KeyE: 'signal_right',
-  KeyV: 'toggle_wipers',
-  KeyG: 'toggle_doors',
-  KeyC: 'cycle_camera',
-  KeyT: 'toggle_drive_hand',
-  KeyR: 'open_recovery',
-  Escape: 'toggle_pause',
-  F9: 'toggle_dev_inspector',
-};
+const DISCRETE_ACTION_IDS: readonly DiscreteInputAction[] = [
+  'toggle_handbrake',
+  'toggle_low_range',
+  'toggle_diff_lock',
+  'toggle_awd',
+  'toggle_retarder',
+  'gear_down',
+  'gear_up',
+  'toggle_headlights',
+  'toggle_hazards',
+  'signal_left',
+  'signal_right',
+  'toggle_wipers',
+  'toggle_doors',
+  'cycle_camera',
+  'toggle_drive_hand',
+  'open_recovery',
+  'toggle_pause',
+  'toggle_dev_inspector',
+];
+
+const ZERO_TOUCH: TouchInputState = { throttle: 0, brake: 0, steer: 0, horn: false };
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!target || typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return true;
+  if (
+    target.isContentEditable ||
+    target.contentEditable === 'true' ||
+    target.contentEditable === 'plaintext-only'
+  ) {
+    return true;
+  }
+  const ce = target.getAttribute('contenteditable');
+  return ce === '' || ce === 'true' || ce === 'plaintext-only';
+}
 
 export class InputManager {
   private readonly pressedCodes = new Set<string>();
   private readonly pendingActions: DiscreteInputAction[] = [];
-  private touchState: TouchInputState = { throttle: 0, brake: 0, steer: 0, horn: false };
+  private touchState: TouchInputState = { ...ZERO_TOUCH };
   private tiltSteer = 0;
+  private tiltZeroOffset = 0;
+  private lastRawTiltAngle = 0;
   private tiltListening = false;
   private prevGamepadButtons: boolean[] = [];
+  private activeGamepadIndex: number | null = null;
+  private inputContext: InputContext = 'driving';
+  private brakePriority = true;
+  private bindings: KeyBindingMap = createDefaultKeyBindings();
+  private codeToDiscreteAction = new Map<string, DiscreteInputAction>();
 
   private readonly onKeyDownBound: (ev: KeyboardEvent) => void;
   private readonly onKeyUpBound: (ev: KeyboardEvent) => void;
   private readonly onBlurBound: () => void;
+  private readonly onVisibilityChangeBound: () => void;
   private readonly onDeviceOrientationBound: (ev: DeviceOrientationEvent) => void;
+  private readonly onKeyBindingsChangedBound: () => void;
 
   constructor() {
+    this.setKeyBindings(loadKeyBindings());
+
     this.onKeyDownBound = (ev) => {
+      if (isEditableTarget(ev.target)) return;
+      // Never leak driving keys or queued vehicle actions while menus/modals own focus.
+      if (this.inputContext !== 'driving') return;
       if (ev.repeat) return;
+
       this.pressedCodes.add(ev.code);
-      const action = KEY_TO_ACTION[ev.code];
+
+      if (ev.code === 'Space' || ev.code.startsWith('Arrow')) {
+        ev.preventDefault();
+      }
+
+      const action = this.codeToDiscreteAction.get(ev.code);
       if (action) {
-        if (ev.code === 'Space' || ev.code.startsWith('Arrow')) {
-          ev.preventDefault();
-        }
         this.pendingActions.push(action);
       }
     };
@@ -89,7 +133,13 @@ export class InputManager {
     };
 
     this.onBlurBound = () => {
-      this.pressedCodes.clear();
+      this.clearAllInputs();
+    };
+
+    this.onVisibilityChangeBound = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        this.clearAllInputs();
+      }
     };
 
     this.onDeviceOrientationBound = (ev) => {
@@ -98,14 +148,75 @@ export class InputManager {
       const isLandscape =
         typeof window !== 'undefined' && window.innerWidth > window.innerHeight;
       const rawAngle = isLandscape ? beta : gamma;
-      this.tiltSteer = Math.max(-1, Math.min(1, rawAngle / 28));
+      this.lastRawTiltAngle = rawAngle;
+      const centered = rawAngle - this.tiltZeroOffset;
+      const target = Math.max(-1, Math.min(1, centered / 28));
+      // Mild low-pass filter to damp hand jitter while keeping response crisp.
+      this.tiltSteer += (target - this.tiltSteer) * 0.35;
+    };
+
+    this.onKeyBindingsChangedBound = () => {
+      this.setKeyBindings(loadKeyBindings());
     };
 
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', this.onKeyDownBound);
       window.addEventListener('keyup', this.onKeyUpBound);
       window.addEventListener('blur', this.onBlurBound);
+      window.addEventListener('dr-keybindings-changed', this.onKeyBindingsChangedBound);
     }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibilityChangeBound);
+    }
+  }
+
+  public setKeyBindings(next: KeyBindingMap): void {
+    this.bindings = { ...next };
+    const map = new Map<string, DiscreteInputAction>();
+    for (const action of DISCRETE_ACTION_IDS) {
+      const codes = next[action as RegisteredActionId];
+      if (!codes) continue;
+      for (const code of codes) {
+        if (code) map.set(code, action);
+      }
+    }
+    this.codeToDiscreteAction = map;
+  }
+
+  public getKeyBindings(): KeyBindingMap {
+    return this.bindings;
+  }
+
+  public setInputContext(context: InputContext): void {
+    if (this.inputContext === context) return;
+    this.inputContext = context;
+    if (context !== 'driving') {
+      this.clearAllInputs();
+    }
+  }
+
+  public getInputContext(): InputContext {
+    return this.inputContext;
+  }
+
+  public setBrakePriority(enabled: boolean): void {
+    this.brakePriority = enabled;
+  }
+
+  /**
+   * Immediately clear all held keyboard, touch and queued edge actions so
+   * blur / visibility-loss / pause / modal open never leaves stuck throttle.
+   */
+  public clearAllInputs(): void {
+    this.pressedCodes.clear();
+    this.pendingActions.length = 0;
+    this.touchState = { ...ZERO_TOUCH };
+    this.prevGamepadButtons.length = 0;
+  }
+
+  public recenterTilt(): void {
+    this.tiltZeroOffset = this.lastRawTiltAngle;
+    this.tiltSteer = 0;
   }
 
   public async enableTiltSteering(): Promise<boolean> {
@@ -138,6 +249,7 @@ export class InputManager {
       this.tiltListening = false;
     }
     this.tiltSteer = 0;
+    this.tiltZeroOffset = 0;
   }
 
   public setTouchInput(partial: Partial<TouchInputState>): void {
@@ -151,16 +263,53 @@ export class InputManager {
     this.pendingActions.push(action);
   }
 
+  private isActionHeld(actionId: RegisteredActionId): boolean {
+    const codes = this.bindings[actionId];
+    if (!codes) return false;
+    for (let i = 0; i < codes.length; i++) {
+      if (this.pressedCodes.has(codes[i])) return true;
+    }
+    return false;
+  }
+
+  private findConnectedGamepad(): Gamepad | null {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      return null;
+    }
+    const pads = navigator.getGamepads();
+    if (!pads) return null;
+    if (this.activeGamepadIndex !== null) {
+      const current = pads[this.activeGamepadIndex];
+      if (current && current.connected) return current;
+      // Previously active gamepad disconnected: clear edge latch so reconnect starts clean.
+      this.activeGamepadIndex = null;
+      this.prevGamepadButtons.length = 0;
+    }
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i];
+      if (pad && pad.connected) {
+        this.activeGamepadIndex = i;
+        return pad;
+      }
+    }
+    return null;
+  }
+
   public poll(settings: AccessibilitySettings): VehicleInputSnapshot {
+    if (this.inputContext !== 'driving') {
+      this.pendingActions.length = 0;
+      return { throttle: 0, brake: 0, steer: 0, horn: false, actions: [] };
+    }
+
     let throttle = 0;
     let brake = 0;
     let steer = 0;
-    let horn = this.pressedCodes.has('KeyH') || this.touchState.horn;
+    let horn = this.isActionHeld('horn') || this.touchState.horn;
 
-    if (this.pressedCodes.has('KeyW') || this.pressedCodes.has('ArrowUp')) throttle = 1;
-    if (this.pressedCodes.has('KeyS') || this.pressedCodes.has('ArrowDown')) brake = 1;
-    if (this.pressedCodes.has('KeyA') || this.pressedCodes.has('ArrowLeft')) steer -= 1;
-    if (this.pressedCodes.has('KeyD') || this.pressedCodes.has('ArrowRight')) steer += 1;
+    if (this.isActionHeld('throttle')) throttle = 1;
+    if (this.isActionHeld('brake')) brake = 1;
+    if (this.isActionHeld('steer_left')) steer -= 1;
+    if (this.isActionHeld('steer_right')) steer += 1;
 
     throttle = Math.max(throttle, Math.max(0, Math.min(1, this.touchState.throttle)));
     brake = Math.max(brake, Math.max(0, Math.min(1, this.touchState.brake)));
@@ -172,30 +321,38 @@ export class InputManager {
       steer = this.tiltSteer;
     }
 
-    // Gamepad API polling
-    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
-      const pads = navigator.getGamepads();
-      const pad = pads?.[0];
-      if (pad && pad.connected) {
-        const axisSteer = pad.axes[0] ?? 0;
-        const rt = pad.buttons[7]?.value ?? 0;
-        const lt = pad.buttons[6]?.value ?? 0;
-        if (Math.abs(axisSteer) > Math.abs(steer)) steer = axisSteer;
-        throttle = Math.max(throttle, rt);
-        brake = Math.max(brake, lt);
-        if (pad.buttons[0]?.pressed) horn = true;
+    // Gamepad API polling (standard mapping across any connected slot)
+    const pad = this.findConnectedGamepad();
+    if (pad) {
+      const axisSteer = pad.axes[0] ?? 0;
+      const rt = pad.buttons[7]?.value ?? 0;
+      const lt = pad.buttons[6]?.value ?? 0;
+      if (Math.abs(axisSteer) > Math.abs(steer)) steer = Math.max(-1, Math.min(1, axisSteer));
+      throttle = Math.max(throttle, Math.max(0, Math.min(1, rt)));
+      brake = Math.max(brake, Math.max(0, Math.min(1, lt)));
+      if (pad.buttons[0]?.pressed) horn = true;
 
-        const padEdge = (idx: number, action: DiscreteInputAction) => {
-          const cur = Boolean(pad.buttons[idx]?.pressed);
-          const prev = Boolean(this.prevGamepadButtons[idx]);
-          if (cur && !prev) this.pendingActions.push(action);
-          this.prevGamepadButtons[idx] = cur;
-        };
-        padEdge(1, 'toggle_handbrake');
-        padEdge(3, 'cycle_camera');
-        padEdge(4, 'gear_down');
-        padEdge(5, 'gear_up');
-      }
+      const padEdge = (idx: number, action: DiscreteInputAction) => {
+        const cur = Boolean(pad.buttons[idx]?.pressed);
+        const prev = Boolean(this.prevGamepadButtons[idx]);
+        if (cur && !prev) this.pendingActions.push(action);
+        this.prevGamepadButtons[idx] = cur;
+      };
+      padEdge(1, 'toggle_handbrake');
+      padEdge(3, 'cycle_camera');
+      padEdge(4, 'gear_down');
+      padEdge(5, 'gear_up');
+      padEdge(9, 'toggle_pause');
+      padEdge(12, 'toggle_headlights');
+      padEdge(13, 'toggle_wipers');
+      padEdge(14, 'signal_left');
+      padEdge(15, 'signal_right');
+    }
+
+    // Deterministic simultaneous gas + brake conflict arbitration (§24.8):
+    // Brake takes priority by default so emergency stopping always wins.
+    if (this.brakePriority && brake > 0.05 && throttle > 0.05) {
+      throttle = 0;
     }
 
     // Apply deadzone and sensitivity to steering
@@ -217,9 +374,12 @@ export class InputManager {
       window.removeEventListener('keydown', this.onKeyDownBound);
       window.removeEventListener('keyup', this.onKeyUpBound);
       window.removeEventListener('blur', this.onBlurBound);
+      window.removeEventListener('dr-keybindings-changed', this.onKeyBindingsChangedBound);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChangeBound);
     }
     this.disableTiltSteering();
-    this.pressedCodes.clear();
-    this.pendingActions.length = 0;
+    this.clearAllInputs();
   }
 }

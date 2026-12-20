@@ -10,7 +10,7 @@
 - `npm run test:e2e` — NOT RUN: Playwright Chromium download failed
   (CDN closed connection). Screenshots used chrome-headless-shell instead.
 
-- Push to `origin/muse/graphics-ui-overhaul`: initially blocked (no GitHub credentials), then completed 2026-12-17 after Aryan authorized `gh auth login` as AryanChauhan4547 and `gh auth setup-git`. Remote branch verified at `5eb5175` before this documentation update.
+- Push to `origin/muse/graphics-ui-overhaul`: initially blocked (no GitHub credentials), then completed 2026-12-17 after Aryan authorized `gh auth login` (account later renamed from `AryanChauhan4547` to `AryanChauhanDev` on 2026-12-19) and `gh auth setup-git`. Remote branch verified at `5eb5175` before this documentation update.
 
 ## 2026-12-17 — Milestone 2 graphical fidelity overhaul
 - `npm run typecheck` — PASS
@@ -68,3 +68,15 @@ M6 (2026-12-18): graphics/environment only — lighting/sky/fog, terrain splat s
 
 ## M7 defect fixes (2026-12-18)
 See docs/graphics-overhaul/MILESTONE7_REPORT.md. Typecheck clean, 97/97 tests, build pass, browser QA zero errors, FPS badge real changing number. SwiftShader ≠ Mac GPU.
+
+## 2026-12-20 — Milestone 9 V2.2 Cross-Platform Input & AAA UI Overhaul (`v0.9.5`, `muse/graphics-ui-overhaul`)
+- `npm run typecheck` — PASS (0 errors)
+- `npm run test:unit` — PASS, **28 files / 1,080 tests** (up from 24 files / 454 tests; +626 real tests across `inputActionRegistry.test.ts` incl. 152-vehicle fleet capability matrix, `inputManagerHardening.test.ts`, `mobileControlsErgonomics.test.ts`, and `uiArtDirectionAndHud.test.ts`)
+- `npm run build` — PASS (Vite + PWA precache 183 entries, `8,565.46 KiB`)
+- `node scripts/validate-fleet.mjs` — PASS (`150/150` GLBs valid, `48.89 MB`, 1 existing size warning on 5 models > 400 KB)
+- `node scripts/v22-visual-qa.mjs` (Playwright Chromium `1259` + SwiftShader WebGL2, preview build): **0 console errors, 0 page errors, 0 bounding-box overlaps** across Desktop `1280×720` & `1920×1080`, Mobile Landscape `844×390` (normal driving, `VEH` drawer open, left-handed mirror), and Mobile Portrait `390×844`; all touch targets `>= 44×44px`; 15 screenshots visually inspected (`docs/graphics-overhaul/screenshots/v22-*.png`, metrics in `docs/graphics-overhaul/v22-qa-metrics.json`)
+- `npx playwright test tests/e2e/expedition-boot.spec.ts --project=desktop-chromium` — **PASS (2/2, 1.4m)**
+- `npx playwright test tests/e2e/deadly-roads.spec.ts --project=desktop-chromium` — **FAIL (0/2, honestly recorded without weakening tests)**:
+  - Test 1 passed boot, driving, cameras, weather & day/night, timed out at `150s` during `waitRenderFrames(page, 18)` in the `Low/High/Ultra` preset loop under CPU SwiftShader WebGL2.
+  - Test 2 timed out waiting for legacy pre-M3 selector `[data-testid="garage-select-himachal-sherpa-420"]` (replaced by `fleet-item-*` in M3; also asserts legacy `recovery-modal` gated OFF by `RECOVERY_DIALOG_ENABLED = false`).
+- Physical Mac & iPhone 17 GPU FPS and touch feel: **NOT RUN** (owner hardware verification required).
