@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="DEADLY ROADS logo" width="128" />
+<img src="assets/logo.png" alt="DEADLY ROADS logo" width="160" />
 
 # DEADLY ROADS
 
