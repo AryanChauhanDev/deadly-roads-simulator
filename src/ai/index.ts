@@ -5,3 +5,5 @@ export * from './TrafficAISystem.ts';
 export * from './PedestrianAndWildlifeAI.ts';
 export * from './ScriptedDispatcherSystem.ts';
 export * from './LivingWorldEngine.ts';
+export * from './AiCliffTumble.ts';
+export * from './AiGlbAdapter.ts';

@@ -5,9 +5,19 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import type { FleetVehicle } from '../fleet/catalog.ts';
+import type { GlbInstance } from '../fleet/GlbVehicleLoader.ts';
 import type { AIConfigSpec, WildlifeSpecies } from '../schemas/index.ts';
 
 export type AIFleetTemplate = AIConfigSpec['fleetTemplates'][number];
+
+export interface IAiGlbVisualAdapter {
+  requestSwapForBundle(
+    agentId: string,
+    template: AIFleetTemplate,
+    bundle: AIVehicleMeshBundle,
+  ): Promise<boolean>;
+}
 
 export interface AIVehicleMeshBundle {
   root: TransformNode;
@@ -20,6 +30,14 @@ export interface AIVehicleMeshBundle {
   hazardLightMaterials: PBRMaterial[];
   meshes: Mesh[];
   materials: PBRMaterial[];
+  visualMode: 'procedural' | 'glb';
+  glbFleetId: string | null;
+  isDisposed(): boolean;
+  swapToGlb(
+    glb: GlbInstance,
+    fleet: FleetVehicle,
+    options?: { forwardYawOffsetRad?: number },
+  ): boolean;
   dispose(): void;
 }
 
@@ -193,9 +211,18 @@ function buildWheelAssembly(
 
 export class AIMeshFactory {
   private readonly scene: Scene;
+  private glbAdapter: IAiGlbVisualAdapter | null = null;
 
   constructor(scene: Scene) {
     this.scene = scene;
+  }
+
+  public attachGlbAdapter(adapter: IAiGlbVisualAdapter | null): void {
+    this.glbAdapter = adapter;
+  }
+
+  public getGlbAdapter(): IAiGlbVisualAdapter | null {
+    return this.glbAdapter;
   }
 
   public createVehicleMesh(id: string, template: AIFleetTemplate): AIVehicleMeshBundle {
@@ -420,7 +447,11 @@ export class AIMeshFactory {
       );
     }
 
-    return {
+    let disposed = false;
+    let activeGlb: GlbInstance | null = null;
+    let activeGlbHost: TransformNode | null = null;
+
+    const bundle: AIVehicleMeshBundle = {
       root,
       wheelPivots,
       frontSteerPivots,
@@ -431,7 +462,156 @@ export class AIMeshFactory {
       hazardLightMaterials,
       meshes,
       materials,
+      visualMode: 'procedural',
+      glbFleetId: null,
+      isDisposed: () => disposed,
+      swapToGlb: (
+        glb: GlbInstance,
+        fleet: FleetVehicle,
+        options?: { forwardYawOffsetRad?: number },
+      ): boolean => {
+        if (disposed) {
+          glb.dispose();
+          return false;
+        }
+        if (activeGlb) {
+          activeGlb.dispose();
+          activeGlb = null;
+        }
+        if (activeGlbHost) {
+          activeGlbHost.dispose();
+          activeGlbHost = null;
+        }
+
+        const forwardYawOffsetRad =
+          typeof options?.forwardYawOffsetRad === 'number' &&
+          Number.isFinite(options.forwardYawOffsetRad)
+            ? options.forwardYawOffsetRad
+            : 0;
+
+        // Uniform scale keeps wheels circular while matching the AI template hull footprint.
+        const widthScale = template.widthM / Math.max(0.5, fleet.widthM);
+        const lengthScale = template.lengthM / Math.max(1.0, fleet.lengthM);
+        const rawScale = Math.min(widthScale, lengthScale);
+        const scale = Number.isFinite(rawScale)
+          ? Math.max(0.68, Math.min(1.15, rawScale))
+          : 1;
+
+        // Measure local ground contact before parenting to the world-positioned agent root.
+        const glbHost = new TransformNode(`ai-glb-host-${id}`, this.scene);
+        glbHost.position.set(0, 0, 0);
+        glbHost.rotationQuaternion = null;
+        glbHost.rotation.set(0, forwardYawOffsetRad, 0);
+        glbHost.scaling.set(scale, scale, scale);
+
+        glb.root.parent = glbHost;
+        glb.root.position.set(0, 0, 0);
+        glb.root.rotationQuaternion = null;
+        glb.root.rotation.set(0, 0, 0);
+        glb.root.scaling.set(1, 1, 1);
+
+        glbHost.computeWorldMatrix(true);
+        glb.root.computeWorldMatrix(true);
+        let minLocalY = Infinity;
+        for (const m of glb.meshes) {
+          if (m.getTotalVertices() <= 0) continue;
+          m.computeWorldMatrix(true);
+          const minY = m.getBoundingInfo().boundingBox.minimumWorld.y;
+          if (Number.isFinite(minY)) {
+            minLocalY = Math.min(minLocalY, minY);
+          }
+        }
+        if (Number.isFinite(minLocalY) && Math.abs(minLocalY) < 10) {
+          glbHost.position.y = -minLocalY;
+        } else {
+          glbHost.position.y = 0;
+        }
+
+        // Attach grounded GLB under the agent root (which Havok and TrafficAISystem drive).
+        glbHost.parent = root;
+
+        // Hide procedural fallback geometry while retaining root & disposal ownership.
+        for (const m of meshes) {
+          m.isVisible = false;
+        }
+
+        // Bind GLB wheel nodes into clean steer/spin pivots for live rolling & steering.
+        const glbWheelPivots: TransformNode[] = [];
+        const glbFrontSteerPivots: TransformNode[] = [];
+        const axleCount = Math.max(2, fleet.axles.length);
+        for (let i = 0; i < axleCount; i++) {
+          const steerable = fleet.axles[i]?.steerable ?? i === 0;
+          for (const side of ['L', 'R'] as const) {
+            const wheelNode = glb.nodesByName.get(`wheel_a${i}_${side}`);
+            if (!wheelNode) continue;
+            const origPos = wheelNode.position.clone();
+            const origParent = (wheelNode.parent as TransformNode | null) ?? glb.root;
+            const steerPivot = new TransformNode(
+              `${id}-glb-steer-a${i}-${side}`,
+              this.scene,
+            );
+            steerPivot.parent = origParent;
+            steerPivot.position.copyFrom(origPos);
+
+            const spinPivot = new TransformNode(
+              `${id}-glb-spin-a${i}-${side}`,
+              this.scene,
+            );
+            spinPivot.parent = steerPivot;
+            spinPivot.position.set(0, 0, 0);
+
+            wheelNode.parent = spinPivot;
+            wheelNode.position.set(0, 0, 0);
+
+            glbWheelPivots.push(spinPivot);
+            if (steerable) {
+              glbFrontSteerPivots.push(steerPivot);
+            }
+          }
+        }
+        if (glbWheelPivots.length > 0) {
+          wheelPivots.length = 0;
+          wheelPivots.push(...glbWheelPivots);
+          frontSteerPivots.length = 0;
+          frontSteerPivots.push(...glbFrontSteerPivots);
+          const firstAxleRadius = fleet.axles[0]?.wheelRadiusM ?? wheelRadius;
+          bundle.wheelRadiusM = Math.max(0.25, firstAxleRadius * scale);
+        }
+
+        // Bind GLB emissive light materials so headlights/brakes/hazards keep animating.
+        const glbHead = glb.materialsByName.get('light_head');
+        if (glbHead) {
+          headlightMaterials.length = 0;
+          headlightMaterials.push(glbHead);
+        }
+        const glbTail = glb.materialsByName.get('light_tail');
+        if (glbTail) {
+          brakeLightMaterials.length = 0;
+          brakeLightMaterials.push(glbTail);
+        }
+        const glbAmber = glb.materialsByName.get('light_amber');
+        if (glbAmber) {
+          hazardLightMaterials.length = 0;
+          hazardLightMaterials.push(glbAmber);
+        }
+
+        activeGlb = glb;
+        activeGlbHost = glbHost;
+        bundle.visualMode = 'glb';
+        bundle.glbFleetId = fleet.id;
+        return true;
+      },
       dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        if (activeGlb) {
+          activeGlb.dispose();
+          activeGlb = null;
+        }
+        if (activeGlbHost) {
+          activeGlbHost.dispose();
+          activeGlbHost = null;
+        }
         for (const m of meshes) {
           m.dispose(false, true);
         }
@@ -441,6 +621,12 @@ export class AIMeshFactory {
         root.dispose();
       },
     };
+
+    if (this.glbAdapter) {
+      void this.glbAdapter.requestSwapForBundle(id, template, bundle).catch(() => false);
+    }
+
+    return bundle;
   }
 
   private buildTruck(
