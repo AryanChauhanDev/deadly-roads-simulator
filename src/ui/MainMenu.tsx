@@ -62,7 +62,7 @@ export interface MainMenuProps {
 type MenuTab = 'drive' | 'contracts' | 'controls';
 
 function getRatingClass(rating: MissionRating | undefined): string {
-  if (!rating) return 'dr-rating-pill';
+  if (!rating) return 'dr-rating-pill dr-rating-pill-status';
   return `dr-rating-pill rating-${rating}`;
 }
 
@@ -274,11 +274,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   </span>
                   <span
                     className={getRatingClass(cargoRating)}
-                    title={cargoRating ? `Best Rating: ${cargoRating}` : 'Not completed yet'}
-                    aria-label={cargoRating ? `Best rating ${cargoRating}` : 'Not completed yet'}
+                    title={cargoRating ? `Best Rating: ${cargoRating}` : 'Contract ready'}
+                    aria-label={cargoRating ? `Best rating ${cargoRating}` : 'Contract ready'}
                     data-testid="rating-cargo"
                   >
-                    {cargoRating ?? '—'}
+                    {cargoRating ?? 'READY'}
                   </span>
                 </button>
 
@@ -307,11 +307,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   </span>
                   <span
                     className={getRatingClass(passengerRating)}
-                    title={passengerRating ? `Best Rating: ${passengerRating}` : 'Not completed yet'}
-                    aria-label={passengerRating ? `Best rating ${passengerRating}` : 'Not completed yet'}
+                    title={passengerRating ? `Best Rating: ${passengerRating}` : 'Contract ready'}
+                    aria-label={passengerRating ? `Best rating ${passengerRating}` : 'Contract ready'}
                     data-testid="rating-passenger"
                   >
-                    {passengerRating ?? '—'}
+                    {passengerRating ?? 'READY'}
                   </span>
                 </button>
 
@@ -462,7 +462,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       </span>
                       <span className="dr-contract-side dr-mono">
                         +{mission.rewardCredits.toLocaleString()} CR
-                        <span className={getRatingClass(rating)}>{rating ?? (done ? 'OK' : '—')}</span>
+                        <span className={getRatingClass(rating)}>
+                          {rating ?? (done ? 'CLEARED' : 'READY')}
+                        </span>
                       </span>
                     </button>
                   );
@@ -522,13 +524,13 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           </div>
 
           <footer className="dr-menu-footer">
-            <span>
+            <span className="dr-menu-footer-kbd">
               <span className="dr-kbd">Esc</span> {isPausedInGame ? 'Resume' : 'Drive'}
             </span>
-            <span>
+            <span className="dr-menu-footer-kbd">
               <span className="dr-kbd">F9</span> QA Inspector
             </span>
-            <span>Local IndexedDB save · {APP_VERSION}</span>
+            <span className="dr-menu-footer-save">Local IndexedDB save · {APP_VERSION}</span>
           </footer>
         </div>
       </div>

@@ -516,6 +516,17 @@ body {
   color: var(--dr-color-text-muted);
   flex: none;
 }
+.dr-rating-pill-status {
+  min-width: auto;
+  height: auto;
+  padding: 2px var(--dr-space-2);
+  font-size: var(--dr-text-2xs);
+  letter-spacing: var(--dr-tracking-label);
+  text-transform: uppercase;
+  background: rgba(16, 23, 25, 0.65);
+  color: var(--dr-color-text-secondary);
+  white-space: nowrap;
+}
 .dr-rating-pill.rating-S { border-color: var(--dr-color-accent); background: var(--dr-color-accent-subtle); color: var(--dr-color-accent-strong); }
 .dr-rating-pill.rating-A { border-color: var(--dr-color-success); background: var(--dr-color-success-subtle); color: var(--dr-color-success); }
 .dr-rating-pill.rating-B { border-color: var(--dr-color-alpine); color: var(--dr-color-alpine); }
@@ -648,6 +659,11 @@ body {
   font-size: var(--dr-text-xs);
   color: var(--dr-color-text-muted);
 }
+@media (pointer: coarse), (max-width: 900px) {
+  .dr-menu-footer-kbd {
+    display: none;
+  }
+}
 
 /* ==========================================================================
    GAMEPLAY HUD (§25.3 & §25.7) — compact, edge-anchored, <=15% desktop area.
@@ -694,20 +710,22 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px 10px;
+  gap: 2px 8px;
   background: var(--dr-color-surface-panel);
   border: var(--dr-border-width) solid var(--dr-color-border-subtle);
   border-left: var(--dr-rule-accent) solid var(--dr-color-accent);
   border-radius: var(--dr-radius-md);
-  padding: 5px 10px;
-  max-width: min(740px, 60vw);
+  padding: 4px 8px;
+  width: fit-content;
+  max-width: min(940px, 54vw);
 }
+.dr-hud-telemetry-bar .dr-hud-metric-label { line-height: 1.15; }
 .dr-hud-metric { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .dr-hud-metric-stop { min-width: 0; }
 .dr-hud-metric-value {
   font-size: var(--dr-text-xs);
   font-weight: var(--dr-weight-semibold);
-  line-height: 1.25;
+  line-height: 1.18;
   white-space: nowrap;
 }
 .dr-hud-stop-value {
@@ -728,28 +746,32 @@ body {
   white-space: nowrap;
   color: var(--dr-color-accent-strong);
 }
-.dr-hud-divider { width: 1px; height: 22px; background: var(--dr-color-border-subtle); flex: none; }
+.dr-hud-divider { width: 1px; height: 18px; background: var(--dr-color-border-subtle); flex: none; }
 .dr-hud-fps {
   font-family: var(--dr-font-mono);
   font-size: 11px;
+  line-height: 1.18;
   color: var(--dr-color-text-secondary);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.dr-cliff-box { display: flex; flex-direction: column; gap: 3px; min-width: 110px; }
+.dr-cliff-box { display: flex; flex-direction: column; gap: 2px; min-width: 108px; flex: none; }
 .dr-cliff-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--dr-space-2);
+  gap: 6px;
   font-size: 10px;
   font-weight: var(--dr-weight-bold);
   letter-spacing: var(--dr-tracking-label);
+  line-height: 1.15;
   text-transform: uppercase;
   color: var(--dr-color-text-muted);
+  white-space: nowrap;
 }
-.dr-cliff-header .dr-mono { font-size: var(--dr-text-xs); letter-spacing: 0; color: var(--dr-color-text-primary); }
+.dr-cliff-header > span { white-space: nowrap; }
+.dr-cliff-header .dr-mono { font-size: var(--dr-text-xs); letter-spacing: 0; color: var(--dr-color-text-primary); white-space: nowrap; }
 .dr-cliff-track { height: 4px; background: rgba(244, 242, 235, 0.16); border-radius: 2px; overflow: hidden; }
 .dr-cliff-fill { height: 100%; background: var(--dr-color-success); transition: width var(--dr-motion-fast) linear; }
 .dr-cliff-box.warn .dr-cliff-header, .dr-cliff-box.warn .dr-cliff-header .dr-mono { color: var(--dr-color-warning); }
@@ -834,8 +856,8 @@ body {
 .dr-hud-left-feed {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: min(220px, 34vw);
+  gap: 5px;
+  width: min(200px, 34vw);
   max-height: 100%;
   overflow: hidden;
 }
@@ -843,10 +865,10 @@ body {
   background: var(--dr-color-surface-panel);
   border: var(--dr-border-width) solid var(--dr-color-border-subtle);
   border-radius: var(--dr-radius-md);
-  padding: 8px 10px;
+  padding: 6px 8px;
 }
 .dr-hud-card-value { font-family: var(--dr-font-mono); font-weight: var(--dr-weight-semibold); font-size: var(--dr-text-sm); }
-.dr-hud-card-sub { margin-top: 4px; font-size: var(--dr-text-xs); color: var(--dr-color-text-muted); }
+.dr-hud-card-sub { margin-top: 3px; font-size: var(--dr-text-xs); line-height: 1.25; color: var(--dr-color-text-muted); }
 
 .dr-alert-list { display: flex; flex-direction: column; gap: 4px; }
 .dr-alert-item {
@@ -1029,11 +1051,11 @@ body {
   background: var(--dr-color-surface-panel);
   border: var(--dr-border-width) solid var(--dr-color-border-subtle);
   border-radius: var(--dr-radius-md);
-  padding: 6px;
+  padding: 5px;
   width: fit-content;
 }
 .dr-minimap canvas { display: block; width: 162px; height: auto; border-radius: 3px; }
-.dr-minimap-caption { font-size: 11px; color: var(--dr-color-text-secondary); padding-top: 4px; }
+.dr-minimap-caption { font-size: 11px; line-height: 1.2; color: var(--dr-color-text-secondary); padding-top: 3px; }
 .dr-gamepad-prompts {
   pointer-events: auto;
   display: flex;
@@ -1954,14 +1976,70 @@ body {
   .dr-mission-card-title { font-size: var(--dr-text-sm); }
   .dr-menu-footer { display: none; }
 
-  .dr-hud-telemetry-bar {
+  .dr-hud-telemetry-bar,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-telemetry-bar {
     flex-wrap: nowrap;
     overflow: hidden;
-    padding: 4px 8px;
-    gap: 6px;
+    padding: 3px 7px;
+    gap: 5px;
   }
-  .dr-hud-metric-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
-  .dr-hud-stop-value { max-width: 185px; overflow: hidden; }
+  .dr-hud-telemetry-bar .dr-hud-metric-label,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-metric-label {
+    font-size: 9.5px;
+    letter-spacing: 0.05em;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .dr-hud-telemetry-bar .dr-hud-metric-value,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-metric-value {
+    font-size: 11.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dr-hud-telemetry-bar .dr-hud-metric-route,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-metric-route {
+    flex: 0 1 auto;
+    max-width: 148px;
+  }
+  .dr-hud-telemetry-bar .dr-hud-metric-stop,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-metric-stop {
+    flex: 1 1 110px;
+    min-width: 96px;
+  }
+  .dr-hud-telemetry-bar .dr-hud-stop-value,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-stop-value {
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .dr-hud-telemetry-bar .dr-cliff-box,
+  .dr-hud-layer.dr-hud-touch-active .dr-cliff-box {
+    flex: none;
+    min-width: 104px;
+    gap: 2px;
+  }
+  .dr-hud-telemetry-bar .dr-cliff-header,
+  .dr-hud-layer.dr-hud-touch-active .dr-cliff-header {
+    font-size: 9.5px;
+    letter-spacing: 0.05em;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .dr-hud-telemetry-bar .dr-cliff-header .dr-mono,
+  .dr-hud-layer.dr-hud-touch-active .dr-cliff-header .dr-mono {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .dr-hud-telemetry-bar .dr-hud-metric-telemetry,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-metric-telemetry {
+    flex: none;
+  }
+  .dr-hud-telemetry-bar .dr-hud-fps,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-fps {
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
 
   .dr-touch-wheel {
     width: calc(116px * var(--dr-touch-scale));
@@ -1988,6 +2066,14 @@ body {
   .dr-showroom-header { padding: 6px 10px; }
   .dr-showroom-stage { grid-template-columns: 230px 1fr 250px; gap: 8px; }
   .dr-showroom-rail { padding: 8px; gap: 6px; }
+}
+
+@media (max-height: 500px) and (min-width: 760px) {
+  .dr-hud-telemetry-bar .dr-hud-metric-route,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-metric-route {
+    flex: 0 0 auto;
+    max-width: 148px;
+  }
 }
 
 /* Mobile Portrait (e.g., 390x844, 430x932) */
@@ -2077,7 +2163,8 @@ body {
     width: 44px;
     height: 44px;
   }
-  .dr-hud-telemetry-bar {
+  .dr-hud-telemetry-bar,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-telemetry-bar {
     max-width: calc(100vw - 188px - env(safe-area-inset-left) - env(safe-area-inset-right));
     padding: 4px 7px;
     gap: 2px 6px;
@@ -2085,7 +2172,8 @@ body {
   }
   .dr-hud-telemetry-bar .dr-hud-divider { display: none; }
   .dr-hud-telemetry-bar .dr-hud-metric { max-width: 100%; overflow: hidden; }
-  .dr-hud-metric-value {
+  .dr-hud-metric-value,
+  .dr-hud-layer.dr-hud-touch-active .dr-hud-metric-value {
     font-size: 11px;
     max-width: 100%;
     white-space: nowrap;

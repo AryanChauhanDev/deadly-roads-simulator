@@ -576,18 +576,9 @@ export class GameController {
       // here: a toggle queued in the menu plus one after respawn would
       // cancel out when both are consumed by the new physics body.
 
-      // Shader prewarm: compile materials/post during the boot screen so
-      // first-drive frames don't hitch on program compilation. Bounded so
-      // a stuck texture can never hang boot.
-      try {
-        await Promise.race([
-          scene.whenReadyAsync(),
-          new Promise<void>((done) => setTimeout(done, 6000)),
-        ]);
-      } catch { /* prewarm is best-effort; rendering compiles lazily */ }
-      if (this.disposed) return;
-      // Prime sky, camera, and one live frame BEFORE hiding ExpeditionBoot so
-      // Main Menu never flashes an unlit dark void on first paint (§6.2 / §25.5).
+      // Prime sky and camera BEFORE scene.whenReadyAsync() so frustum meshes,
+      // sky shader, and post-processing all compile while ExpeditionBoot is
+      // still up and Main Menu never flashes a dark void on first paint (§6.2 / §25.5).
       if (this.vehiclePhysics) {
         const lp = this.vehiclePhysics.getLocalPosition();
         const ws = this.weatherSystem.getWeatherState();
@@ -600,6 +591,19 @@ export class GameController {
           dtS: 0.016,
         });
       }
+      this.updateCamera(0.016, true);
+      scene.render();
+
+      // Shader prewarm: compile materials/post during the boot screen so
+      // first-drive frames don't hitch on program compilation. Bounded so
+      // a stuck texture can never hang boot.
+      try {
+        await Promise.race([
+          scene.whenReadyAsync(),
+          new Promise<void>((done) => setTimeout(done, 6000)),
+        ]);
+      } catch { /* prewarm is best-effort; rendering compiles lazily */ }
+      if (this.disposed) return;
       this.updateCamera(0.016, true);
       scene.render();
 
@@ -1144,25 +1148,34 @@ export class GameController {
 
     this.updateShadowAndStaticRegistry(this.msSinceRealRender / 1000);
     this.msSinceRealRender = 0;
-    if (fgActive && presenter && presenter.beginRealFrame()) {
-      this.engineManager.scene.render();
-      presenter.presentRealFrame();
-      this.frameGenLastRealPose = presenter.captureCameraPose();
+    if (fgActive && presenter) {
       const renderedIntervalMs = Math.max(frameMs, nowMs - this.frameGenLastRealAtMs);
       this.frameGenLastRealAtMs = nowMs;
+      // Record frame telemetry & apply any dynamic-resolution / post-ladder
+      // changes BEFORE scene.render() so canvas resize never wipes the
+      // just-rendered WebGL drawing buffer into a black flash frame.
       this.perfGovernor.recordFrame(
         frameMs,
         physicsMs,
         this.chunkStreamer.activeChunkCount,
         renderedIntervalMs,
       );
+      if (presenter.beginRealFrame()) {
+        this.engineManager.scene.render();
+        presenter.presentRealFrame();
+        this.frameGenLastRealPose = presenter.captureCameraPose();
+        return;
+      }
+      presenter.detach();
+      this.frameGenLastRealPose = null;
+      this.engineManager.scene.render();
       return;
     }
     presenter?.detach();
     this.frameGenLastRealPose = null;
     this.frameGenLastRealAtMs = nowMs;
-    this.engineManager.scene.render();
     this.perfGovernor.recordFrame(frameMs, physicsMs, this.chunkStreamer.activeChunkCount);
+    this.engineManager.scene.render();
   }
 
   /**

@@ -24,6 +24,7 @@ import {
 import { ExpeditionBoot } from '../../src/ui/ExpeditionBoot.tsx';
 import { GameplayHud, type GameplayHudProps } from '../../src/ui/GameplayHud.tsx';
 import { GarageModal } from '../../src/ui/GarageModal.tsx';
+import { MainMenu } from '../../src/ui/MainMenu.tsx';
 import {
   DEFAULT_HUD_PREFERENCES,
   formatDistanceByUnit,
@@ -613,6 +614,107 @@ describe('§25.2 Design System Token Contrast & UI Surface SSR Integrity', () =>
     });
     window.removeEventListener('keydown', onWinEsc);
     triggerBtn.remove();
+    container.remove();
+  });
+
+  it('MainMenu renders READY status pills for uncompleted contracts, preserves actual ratings once completed, and marks desktop keyboard footer hints for coarse/mobile hiding', () => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const noop = () => undefined;
+    const freshSave = createDefaultSaveGame();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(MainMenu, {
+          saveGame: freshSave,
+          vehicles: VEHICLES_CATALOG,
+          missions: MISSIONS_CATALOG,
+          activeLevelId: 'himalayan-pass',
+          onSelectLevel: noop,
+          onContinue: noop,
+          onStartMission: noop,
+          onOpenGarage: noop,
+          onOpenSettings: noop,
+        }),
+      );
+    });
+
+    const cargoPill = container.querySelector('[data-testid="rating-cargo"]') as HTMLElement;
+    const busPill = container.querySelector('[data-testid="rating-passenger"]') as HTMLElement;
+    expect(cargoPill?.textContent?.trim()).toBe('READY');
+    expect(busPill?.textContent?.trim()).toBe('READY');
+    expect(cargoPill?.className).toContain('dr-rating-pill-status');
+    expect(busPill?.className).toContain('dr-rating-pill-status');
+
+    // Footer separates desktop keyboard hints from IndexedDB save marker.
+    const kbdHints = container.querySelectorAll('.dr-menu-footer-kbd');
+    const saveNote = container.querySelector('.dr-menu-footer-save');
+    expect(kbdHints.length).toBe(2);
+    expect(saveNote?.textContent).toContain('Local IndexedDB save');
+
+    // Contracts tab also shows READY for uncompleted contracts (never bare dash).
+    act(() => {
+      (container.querySelector('[data-testid="menu-tab-contracts"]') as HTMLButtonElement).click();
+    });
+    const cargoContractRow = container.querySelector('[data-testid="contract-mission-baltal-supply-run"]') as HTMLElement;
+    expect(cargoContractRow?.textContent).toContain('READY');
+    expect(cargoContractRow?.textContent).not.toContain('—');
+
+    // Once completed with real ratings, preserve actual ratings (S/A/B/C) and drop status pill class.
+    const ratedSave = {
+      ...freshSave,
+      completedMissionIds: ['mission-baltal-supply-run', 'mission-zoji-ridge-express', 'mission-himalayan-free-roam'],
+      bestMissionRatings: {
+        'mission-baltal-supply-run': 'S' as const,
+        'mission-zoji-ridge-express': 'A' as const,
+      },
+    };
+    act(() => {
+      root.render(
+        React.createElement(MainMenu, {
+          saveGame: ratedSave,
+          vehicles: VEHICLES_CATALOG,
+          missions: MISSIONS_CATALOG,
+          activeLevelId: 'himalayan-pass',
+          onSelectLevel: noop,
+          onContinue: noop,
+          onStartMission: noop,
+          onOpenGarage: noop,
+          onOpenSettings: noop,
+        }),
+      );
+    });
+
+    // Still on Contracts tab: rated contracts show S/A, completed unrated Free Roam shows CLEARED.
+    expect(
+      container.querySelector('[data-testid="contract-mission-baltal-supply-run"] .dr-rating-pill')?.textContent?.trim(),
+    ).toBe('S');
+    expect(
+      container.querySelector('[data-testid="contract-mission-himalayan-free-roam"] .dr-rating-pill')?.textContent?.trim(),
+    ).toBe('CLEARED');
+
+    // Switch back to Expeditions & Routes tab: Cargo/Bus show S/A without status-pill fallback class.
+    act(() => {
+      (container.querySelector('[data-testid="menu-tab-drive"]') as HTMLButtonElement).click();
+    });
+    const ratedCargo = container.querySelector('[data-testid="rating-cargo"]') as HTMLElement;
+    const ratedBus = container.querySelector('[data-testid="rating-passenger"]') as HTMLElement;
+    expect(ratedCargo?.textContent?.trim()).toBe('S');
+    expect(ratedCargo?.className).toContain('rating-S');
+    expect(ratedCargo?.className).not.toContain('dr-rating-pill-status');
+    expect(ratedBus?.textContent?.trim()).toBe('A');
+    expect(ratedBus?.className).toContain('rating-A');
+
+    // Verify CSS hides .dr-menu-footer-kbd on coarse/mobile and keeps .dr-cliff-header single-line.
+    const css = readFileSync('src/ui/styles.css', 'utf8');
+    expect(css).toMatch(/@media\s*\(pointer:\s*coarse\),\s*\(max-width:\s*900px\)\s*\{[^}]*\.dr-menu-footer-kbd\s*\{\s*display:\s*none;/);
+    expect(css).toMatch(/\.dr-cliff-header\s*\{[^}]*white-space:\s*nowrap;/);
+
+    act(() => {
+      root.unmount();
+    });
     container.remove();
   });
 });

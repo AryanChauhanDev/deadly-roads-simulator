@@ -155,9 +155,13 @@ try {
       const btnGarage = document.querySelector('[data-testid="btn-open-garage"]')?.getBoundingClientRect();
       const btnSettings = document.querySelector('[data-testid="btn-open-settings"]')?.getBoundingClientRect();
       const version = document.querySelector('[data-testid="app-version"]')?.textContent?.trim();
+      const cargoBadgeText = document.querySelector('[data-testid="rating-cargo"]')?.textContent?.trim() ?? null;
+      const passengerBadgeText = document.querySelector('[data-testid="rating-passenger"]')?.textContent?.trim() ?? null;
       return {
         version,
         rawNodeIds,
+        cargoBadgeText,
+        passengerBadgeText,
         railWidthPct: rail ? Math.round((rail.width / window.innerWidth) * 1000) / 10 : null,
         continueAboveFold: btnContinue ? btnContinue.bottom <= window.innerHeight : false,
         cargoAboveFold: btnCargo ? btnCargo.bottom <= window.innerHeight : false,
@@ -426,8 +430,46 @@ try {
       desktopBottomCluster: '.dr-hud-bottom-row',
     };
 
+    const auditLandscapeTopBar = async () =>
+      page.evaluate(() => {
+        const bar = document.querySelector('.dr-hud-telemetry-bar');
+        const cliffHeader = document.querySelector('.dr-cliff-header');
+        const cliffLabel = document.querySelector('.dr-cliff-label');
+        const cliffValue = document.querySelector('.dr-cliff-value');
+        const routeVal = document.querySelector('[data-testid="hud-mission-title"]');
+        const fpsVal = document.querySelector('[data-testid="hud-fps-badge"]');
+        const countLines = (el) => {
+          if (!el) return 0;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0.5 && r.height > 0.5);
+          const distinctTops = [];
+          for (const r of rects) {
+            if (!distinctTops.some((t) => Math.abs(t - r.top) < 3)) distinctTops.push(r.top);
+          }
+          return distinctTops.length;
+        };
+        const cliffLabelLines = countLines(cliffLabel);
+        const cliffValueLines = countLines(cliffValue);
+        const cliffHeaderRect = cliffHeader?.getBoundingClientRect();
+        const cliffHeaderHeight = cliffHeaderRect ? Math.round(cliffHeaderRect.height * 10) / 10 : 0;
+        const routeNotTruncated = routeVal ? routeVal.scrollWidth <= routeVal.clientWidth + 1 : false;
+        const barOverflowPx = bar ? Math.max(0, Math.round(bar.scrollWidth - bar.clientWidth)) : 0;
+        return {
+          cliffLabelLines,
+          cliffValueLines,
+          cliffHeaderHeight,
+          cliffSingleLine: cliffLabelLines === 1 && cliffValueLines === 1 && cliffHeaderHeight <= 18,
+          routeText: routeVal?.textContent?.trim() ?? null,
+          routeNotTruncated,
+          fpsText: fpsVal?.textContent?.trim() ?? null,
+          barOverflowPx,
+        };
+      });
+
     const landscapeBoxes = await auditBoundingBoxes(page, touchSelectors);
     const landscapeOverlaps = findOverlaps(landscapeBoxes.boxes);
+    const landscapeTopBar = await auditLandscapeTopBar();
 
     // Verify simultaneous multi-touch wheel rotation + GAS + movement
     const beforeMob = await page.evaluate(() => {
@@ -484,6 +526,7 @@ try {
       vehDrawer: '[data-testid="touch-vehicle-drawer"]',
     });
     const drawerOverlaps = findOverlaps(drawerBoxes.boxes);
+    const drawerTopBar = await auditLandscapeTopBar();
     await page.screenshot({ path: `${SHOT_DIR}/v22-mobile-drawer-landscape.png`, timeout: 60000 });
 
     // Release pointers and close drawer
@@ -501,6 +544,7 @@ try {
     await wait(400);
     const lhBoxes = await auditBoundingBoxes(page, touchSelectors);
     const lhOverlaps = findOverlaps(lhBoxes.boxes);
+    const leftHandedTopBar = await auditLandscapeTopBar();
     await page.screenshot({ path: `${SHOT_DIR}/v22-mobile-lefthanded-landscape.png`, timeout: 60000 });
 
     // Restore default right-handed
@@ -522,6 +566,11 @@ try {
       drawerOverlaps,
       leftHandedOverlapCount: lhOverlaps.length,
       leftHandedOverlaps: lhOverlaps,
+      topBar: {
+        drive: landscapeTopBar,
+        drawer: drawerTopBar,
+        leftHanded: leftHandedTopBar,
+      },
       boxes: landscapeBoxes.boxes,
       movedM: movedMobM,
       speedKmh: afterMob.speedKmh,
@@ -548,6 +597,26 @@ try {
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid="btn-mission-cargo"]', { timeout: 120000 });
     await waitRenderFrames(page, 3);
+    const mobilePortraitMenu = await page.evaluate(() => {
+      const kbdEls = Array.from(document.querySelectorAll('.dr-menu-footer-kbd'));
+      const kbdHintsHidden =
+        kbdEls.length > 0 &&
+        kbdEls.every((el) => {
+          const cs = window.getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return cs.display === 'none' || (r.width === 0 && r.height === 0);
+        });
+      const saveEl = document.querySelector('.dr-menu-footer-save');
+      const saveRect = saveEl?.getBoundingClientRect();
+      const saveNoteVisible = Boolean(saveEl && saveRect && saveRect.width > 20 && saveRect.height > 8);
+      return {
+        kbdHintsHidden,
+        saveNoteVisible,
+        saveNoteText: saveEl?.textContent?.trim() ?? null,
+        cargoBadgeText: document.querySelector('[data-testid="rating-cargo"]')?.textContent?.trim() ?? null,
+      };
+    });
+    metrics.checks.mobilePortraitMenu = mobilePortraitMenu;
     await page.screenshot({ path: `${SHOT_DIR}/v22-mobile-menu-portrait.png`, timeout: 60000 });
 
     await page.click('[data-testid="btn-mission-cargo"]');
@@ -611,6 +680,40 @@ try {
   await browser.close();
   writeFileSync(REPORT_PATH, JSON.stringify(metrics, null, 2));
   console.log(JSON.stringify(metrics, null, 2));
+
+  // Hard QA assertions so regressions fail the script loudly.
+  const failures = [];
+  if (metrics.consoleErrors.length > 0) failures.push(`consoleErrors: ${metrics.consoleErrors.length}`);
+  if (metrics.pageErrors.length > 0) failures.push(`pageErrors: ${metrics.pageErrors.length}`);
+  if (metrics.checks.desktop1280Menu?.cargoBadgeText !== 'READY') {
+    failures.push(`desktop cargoBadgeText expected READY, got ${metrics.checks.desktop1280Menu?.cargoBadgeText}`);
+  }
+  if (metrics.checks.desktop1280Menu?.passengerBadgeText !== 'READY') {
+    failures.push(`desktop passengerBadgeText expected READY, got ${metrics.checks.desktop1280Menu?.passengerBadgeText}`);
+  }
+  if (!(metrics.checks.desktop1280ChaseTruck?.hudCoveragePct < 18.0)) {
+    failures.push(`desktop1280ChaseTruck.hudCoveragePct=${metrics.checks.desktop1280ChaseTruck?.hudCoveragePct}% (must be < 18.0%)`);
+  }
+  const ml = metrics.checks.mobileLandscapeDrive;
+  if (ml?.overlapCount !== 0 || ml?.drawerOverlapCount !== 0 || ml?.leftHandedOverlapCount !== 0) {
+    failures.push(`mobileLandscapeDrive overlaps detected`);
+  }
+  for (const [phase, tb] of Object.entries(ml?.topBar ?? {})) {
+    if (!tb?.cliffSingleLine) failures.push(`mobileLandscapeDrive.topBar.${phase}.cliffSingleLine=false (${JSON.stringify(tb)})`);
+    if (!tb?.routeNotTruncated) failures.push(`mobileLandscapeDrive.topBar.${phase}.routeNotTruncated=false (${JSON.stringify(tb)})`);
+  }
+  if (!metrics.checks.mobilePortraitMenu?.kbdHintsHidden) {
+    failures.push(`mobilePortraitMenu.kbdHintsHidden=false`);
+  }
+  if (!metrics.checks.mobilePortraitMenu?.saveNoteVisible) {
+    failures.push(`mobilePortraitMenu.saveNoteVisible=false`);
+  }
+  if (metrics.checks.mobilePortraitDrive?.overlapCount !== 0 || metrics.checks.mobilePortraitDrive?.portraitLeftHandedOverlapCount !== 0) {
+    failures.push(`mobilePortraitDrive overlaps detected`);
+  }
+  if (failures.length > 0) {
+    throw new Error(`v22-visual-qa assertions failed:\n- ${failures.join('\n- ')}`);
+  }
 } finally {
   server.kill();
 }

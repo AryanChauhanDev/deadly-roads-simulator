@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-20T07:06:52.485Z",
+  "timestamp": "2026-12-20T07:45:14.785Z",
   "note": "Headless Chromium + SwiftShader software WebGL2. FPS values reflect CPU rasterization, NOT real Mac/iPhone GPU performance.",
   "consoleErrors": [],
   "pageErrors": [],
@@ -7,6 +7,8 @@
     "desktop1280Menu": {
       "version": "v0.9.5",
       "rawNodeIds": [],
+      "cargoBadgeText": "READY",
+      "passengerBadgeText": "READY",
       "railWidthPct": 39.1,
       "continueAboveFold": true,
       "cargoAboveFold": true,
@@ -29,15 +31,15 @@
     "desktop1280ChaseTruck": {
       "pos": {
         "x": 2.560020923614502,
-        "y": 2841.5657708644867,
+        "y": 2841.5657707452774,
         "z": 40.71452522277832
       },
       "speedKmh": 32.7,
       "gear": 6,
-      "steerRad": -0.3051591312695632,
+      "steerRad": -0.3051591314596494,
       "doorsPillOnTruck": false,
-      "hudCoveragePct": 18.7,
-      "swiftShaderFps": 0.7,
+      "hudCoveragePct": 17.1,
+      "swiftShaderFps": 0.9,
       "drawCalls": 913,
       "movedM": 22.9,
       "narrowDesktopHudVisible": {
@@ -75,6 +77,38 @@
       "drawerOverlaps": [],
       "leftHandedOverlapCount": 0,
       "leftHandedOverlaps": [],
+      "topBar": {
+        "drive": {
+          "cliffLabelLines": 1,
+          "cliffValueLines": 1,
+          "cliffHeaderHeight": 12.6,
+          "cliffSingleLine": true,
+          "routeText": "Baltal Supply Run",
+          "routeNotTruncated": true,
+          "fpsText": "1.4 FPS · WebGL2",
+          "barOverflowPx": 0
+        },
+        "drawer": {
+          "cliffLabelLines": 1,
+          "cliffValueLines": 1,
+          "cliffHeaderHeight": 12.6,
+          "cliffSingleLine": true,
+          "routeText": "Baltal Supply Run",
+          "routeNotTruncated": true,
+          "fpsText": "4.8 pres · 4.8 ren · WebGL2",
+          "barOverflowPx": 0
+        },
+        "leftHanded": {
+          "cliffLabelLines": 1,
+          "cliffValueLines": 1,
+          "cliffHeaderHeight": 12.6,
+          "cliffSingleLine": true,
+          "routeText": "Baltal Supply Run",
+          "routeNotTruncated": true,
+          "fpsText": "4.4 pres · 4.4 ren · WebGL2",
+          "barOverflowPx": 0
+        }
+      },
       "boxes": {
         "steerWheel": {
           "left": 64,
@@ -159,17 +193,23 @@
         "topTelemetry": {
           "left": 12,
           "top": 10,
-          "right": 622.9,
-          "bottom": 53.9,
-          "width": 610.9,
-          "height": 43.9
+          "right": 572.5,
+          "bottom": 43.7,
+          "width": 560.5,
+          "height": 33.7
         },
         "desktopBottomCluster": null
       },
       "movedM": 12,
       "speedKmh": 27.8,
-      "steerRad": -0.037092692044629866,
+      "steerRad": -0.03706558226749125,
       "wheelTransform": "transform: rotate(-24.9deg);"
+    },
+    "mobilePortraitMenu": {
+      "kbdHintsHidden": true,
+      "saveNoteVisible": true,
+      "saveNoteText": "Local IndexedDB save · v0.9.5",
+      "cargoBadgeText": "READY"
     },
     "mobilePortraitDrive": {
       "desktopBottomHidden": true,
@@ -263,9 +303,9 @@
           "left": 12,
           "top": 10,
           "right": 214,
-          "bottom": 150.1,
+          "bottom": 123.6,
           "width": 202,
-          "height": 140.1
+          "height": 113.6
         },
         "rotateHint": {
           "left": 13,

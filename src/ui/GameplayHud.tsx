@@ -273,7 +273,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
       {/* Top Row: Compact Route Telemetry (left) + Streamlined Actions (right) */}
       <div className="dr-hud-top-row">
         <div className="dr-hud-telemetry-bar" aria-label="Route and Hazard Telemetry">
-          <div className="dr-hud-metric">
+          <div className="dr-hud-metric dr-hud-metric-route">
             <span className="dr-hud-metric-label">Route</span>
             <span className="dr-hud-metric-value" data-testid="hud-mission-title">
               {missionTitle}
@@ -326,8 +326,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             aria-label="Cliff Edge Distance"
           >
             <div className="dr-cliff-header">
-              <span>Cliff Edge</span>
-              <span className="dr-mono">
+              <span className="dr-cliff-label">Cliff Edge</span>
+              <span className="dr-cliff-value dr-mono">
                 {cliffFall ? 'OVER EDGE' : `${cliffDist.toFixed(2)} m`}
               </span>
             </div>
@@ -346,7 +346,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
           {hudPrefs.showFps && (
             <>
               <div className="dr-hud-divider" />
-              <div className="dr-hud-metric">
+              <div className="dr-hud-metric dr-hud-metric-telemetry">
                 <span className="dr-hud-metric-label">Telemetry · {APP_VERSION}</span>
                 <span className="dr-hud-fps" data-testid="hud-fps-badge">
                   {performance.frameGeneration?.active
