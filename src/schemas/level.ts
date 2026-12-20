@@ -19,7 +19,12 @@ export type LevelId =
   | 'snow-summit'
   | 'monsoon-valley'
   | 'autumn-forest'
-  | 'night-ridge';
+  | 'night-ridge'
+  | 'sach-pass'
+  | 'yungas-death-road'
+  | 'spiti-gorge'
+  | 'karakoram-glacier'
+  | 'siberia-mud-bog';
 
 export type SeasonId = 'spring' | 'summer' | 'monsoon' | 'autumn' | 'winter';
 
@@ -29,7 +34,19 @@ export type PropSetId = 'himalayan' | 'border' | 'desert' | 'snow' | 'monsoon' |
 
 export type PrecipitationKind = 'none' | 'rain' | 'snow' | 'dust';
 
-export type SurfaceSetId = 'himalayan' | 'border' | 'desert' | 'snow' | 'monsoon' | 'autumn' | 'night';
+export type SurfaceSetId =
+  | 'himalayan'
+  | 'border'
+  | 'desert'
+  | 'snow'
+  | 'monsoon'
+  | 'autumn'
+  | 'night'
+  | 'glacial'
+  | 'yungas'
+  | 'shale'
+  | 'karakoram'
+  | 'taiga';
 
 /** RGB triple, linear-ish 0..~1.6 (vertex/instance colors may exceed 1). */
 export type Rgb = readonly [number, number, number];

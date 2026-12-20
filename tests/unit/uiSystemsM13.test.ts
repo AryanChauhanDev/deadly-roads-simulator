@@ -99,7 +99,7 @@ function buildRealMinimapDataForLevel(levelIndex: number): MinimapData {
   };
 }
 
-describe('Minimap compass-clearance geometry across all 7 levels', () => {
+describe('Minimap compass-clearance geometry across all 12 levels', () => {
   it.each(LEVELS.map((l, idx) => [l.id, idx] as const))(
     'places every labeled node on %s with >= 6px clearance from the top-left N compass and within canvas bounds',
     (_levelId, idx) => {
@@ -152,39 +152,38 @@ describe('Minimap compass-clearance geometry across all 7 levels', () => {
   });
 });
 
-describe('i18n localization module (English & Hindi)', () => {
+describe('i18n localization module (English-only)', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it('provides non-empty English and natural Devanagari Hindi entries for every key', () => {
+  it('provides non-empty English entries for every key and zero Hindi languages', () => {
     const keys = getAllTranslationKeys();
     expect(keys.length).toBeGreaterThanOrEqual(80);
     const devanagariRegex = /[\u0900-\u097F]/;
 
     for (const key of keys) {
       const en = TRANSLATIONS.en[key];
-      const hi = TRANSLATIONS.hi[key];
       expect(en.trim().length, `Empty EN string for ${key}`).toBeGreaterThan(0);
-      expect(hi.trim().length, `Empty HI string for ${key}`).toBeGreaterThan(0);
-      if (key !== 'hud.awd') {
-        expect(devanagariRegex.test(hi), `Expected Devanagari script for ${key}: "${hi}"`).toBe(true);
-      }
+      expect(devanagariRegex.test(en), `Unexpected Devanagari script in ${key}: "${en}"`).toBe(false);
     }
   });
 
-  it('persists language choice, dispatches dr-language-changed, interpolates params, and recovers from invalid storage', () => {
+  it('persists English language choice, dispatches dr-language-changed, interpolates params, and normalizes legacy/invalid storage to en', () => {
     expect(loadLanguage()).toBe('en');
     const spy = vi.fn();
     window.addEventListener(LANGUAGE_CHANGED_EVENT, spy);
 
-    saveLanguage('hi');
-    expect(loadLanguage()).toBe('hi');
-    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('hi');
+    saveLanguage('en');
+    expect(loadLanguage()).toBe('en');
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(t('map.statusClosedCount', 'hi', { count: 2 })).toContain('2');
+    expect(t('map.statusClosedCount', 'en', { count: 2 })).toContain('2');
     expect(t('tutorial.stepCounter', 'en', { current: 2, total: 4 })).toBe('Step 2 of 4');
 
+    // Legacy 'hi' or unknown codes always normalize back to English.
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'hi');
+    expect(loadLanguage()).toBe('en');
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
     expect(loadLanguage()).toBe('en');
 
@@ -527,12 +526,10 @@ describe('TutorialModal — step navigation, live keybindings & Hindi toggle', (
     expect(container.querySelector('[data-testid="tutorial-step-0"]')).not.toBeNull();
     expect((container.querySelector('[data-testid="tutorial-prev"]') as HTMLButtonElement).disabled).toBe(true);
 
-    // Toggle Hindi language and verify Devanagari heading renders.
-    act(() => {
-      (container.querySelector('[data-testid="tutorial-lang-hi"]') as HTMLButtonElement).click();
-    });
-    expect(loadLanguage()).toBe('hi');
-    expect(container.querySelector('#tutorial-modal-title')?.textContent).toBe(t('tutorial.title', 'hi'));
+    // English-only survival guide: no Hindi language toggle or Devanagari text.
+    expect(container.querySelector('[data-testid="tutorial-lang-hi"]')).toBeNull();
+    expect(container.querySelector('#tutorial-modal-title')?.textContent).toBe(t('tutorial.title', 'en'));
+    expect(/[\u0900-\u097F]/.test(container.textContent ?? '')).toBe(false);
 
     // Advance to Step 4 (Live Controls & Mobile Multi-Touch).
     act(() => {

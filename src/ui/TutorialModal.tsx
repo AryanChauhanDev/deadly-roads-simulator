@@ -7,7 +7,7 @@ import {
   type KeyBindingMap,
   type RegisteredActionId,
 } from '../engine/InputActionRegistry.ts';
-import { SUPPORTED_LANGUAGES, t, useAppLanguage, type AppLanguage } from './i18n.ts';
+import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import {
   IconDoors,
   IconHazard,
@@ -44,10 +44,9 @@ const FEATURED_KEYBIND_ACTIONS: readonly RegisteredActionId[] = [
 export const TutorialModal: React.FC<TutorialModalProps> = ({
   isOpen,
   language,
-  onLanguageChange,
   onClose,
 }) => {
-  const [lang, setLang] = useAppLanguage(language);
+  const [lang] = useAppLanguage(language);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const [stepIdx, setStepIdx] = useState<number>(0);
   const [bindings, setBindings] = useState<KeyBindingMap>(() => loadKeyBindings());
@@ -77,12 +76,6 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
-
-  const handleSelectLanguage = (nextLang: AppLanguage) => {
-    setLang(nextLang);
-    onLanguageChange?.(nextLang);
-    playUiSound('click');
-  };
 
   const stepHeaders = [
     t('tutorial.step1Title', lang),
@@ -124,20 +117,6 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
           </div>
 
           <div className="dr-m13-header-actions">
-            <div className="dr-tut-lang-switch" role="group" aria-label={t('menu.language', lang)}>
-              {SUPPORTED_LANGUAGES.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`dr-btn dr-btn-sm ${lang === opt.id ? 'dr-btn-primary' : ''}`}
-                  data-testid={`tutorial-lang-${opt.id}`}
-                  aria-pressed={lang === opt.id}
-                  onClick={() => handleSelectLanguage(opt.id)}
-                >
-                  {opt.nativeLabel}
-                </button>
-              ))}
-            </div>
             <button
               type="button"
               className="dr-btn dr-btn-sm"

@@ -93,3 +93,14 @@ See docs/graphics-overhaul/MILESTONE7_REPORT.md. Typecheck clean, 97/97 tests, b
 - `node scripts/v22-level-shots.mjs` (`border-checkpoint`, `desert-canyon`, `snow-summit`): **PASS — 0 console/page errors**; visually confirmed `"Summit Border Post"` cleanly separated from `"N"` compass and visible falling snowflakes on `snow-summit`.
 - `node scripts/v23-full-qa.mjs` (7 genuine `1280×720` captures in `docs/graphics-overhaul/screenshots/v23-*.png`, metrics in `docs/graphics-overhaul/v23-qa-metrics.json`): **PASS — 0 console errors, 0 page errors, 7/7 assertions passed** (`v23-menu-hero-1280.png` 3/4 hero camera, `v23-world-map-1280.png` 6 segments + custom waypoint, `v23-touch-editor-1280.png` `0px` overflow, `v23-tutorial-hindi-1280.png` Devanagari `पहाड़ी ड्राइविंग गाइड` at `--dr-ui-scale: 1.5` / `21px` body / `0px` horizontal overflow, `v23-monsoon-waterfall-1280.png` rain + Twin Monsoon Falls, `v23-night-headlights-1280.png` `22:24` `headlightsOn: true`, `v23-bridge-tunnel-1280.png` Zoji Rock-Cut Gallery).
 - Physical Mac & iPhone 17 GPU FPS, physical USB/Bluetooth gamepad play, and VoiceOver/NVDA screen-reader checks: **NOT RUN** (owner hardware playtest required).
+
+
+## v0.9.7 Verification Run (2026-12-20)
+
+- **Typecheck (`npm run typecheck`):** PASS (0 errors).
+- **Unit & Integration (`npm run test:unit`):** **35/35 test files, 1,300/1,300 tests PASS** (includes new `photorealismPbr.test.ts`, `snowrunnerCockpit.test.ts`, `smooth60fps.test.ts`, `hardcoreMaps12.test.ts`, plus updated `driverView.test.ts`, `glitchFix.test.ts`, and English-only `uiSystemsM13.test.ts`).
+- **Production Build (`npm run build`):** PASS (`678 ms`, PWA precache `183` entries).
+- **Fleet GLB Validation (`node scripts/validate-fleet.mjs`):** **150/150** GLBs valid (`5` models slightly over 400 KB warning).
+- **Physics Guard (`git diff --name-only f40104a -- src/physics`):** EMPTY (zero edits to `src/physics/*`).
+- **Playwright E2E (`expedition-boot.spec.ts` + `deadly-roads.spec.ts`, desktop-chromium):** **4/4 PASS** (`7.7m`).
+- **Visual QA (`scripts/v097-visual-qa.mjs`, headless Chromium + SwiftShader WebGL2):** **12/12 screenshots captured**, **`consoleErrors: 0`**, **`pageErrors: 0`**, visually inspected via `read_file`. Note: headless SwiftShader FPS reflects CPU rasterization, **not** physical Mac/iPhone GPU.

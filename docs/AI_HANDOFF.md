@@ -100,3 +100,17 @@ Shipped:
 - **M14 E2E Modernization & Independent QA:** Modernized `tests/e2e/deadly-roads.spec.ts` to Fleet Garage UI & `RECOVERY_DIALOG_ENABLED = false` outer-only cliff-fall verification; added `scripts/v23-full-qa.mjs` 7-capture multi-weather/modal/A11Y sweep.
 Verified: `npm run typecheck` PASS (0 errors), **31 files / 1,149/1,149 unit & integration tests PASS**, `npm run build` PASS (183 precache entries), `node scripts/validate-fleet.mjs` **150/150 PASS**, Playwright E2E **4/4 PASS** (`expedition-boot.spec.ts` 2/2 + `deadly-roads.spec.ts` 2/2), `v22-visual-qa.mjs` (`16.9%` 720p HUD coverage, 0 mobile overlaps, 1-line `CLIFF EDGE`, 0 errors), `v22-level-shots.mjs` (0 errors, `border-checkpoint` clean compass, `snow-summit` visible snowfall), and `v23-full-qa.mjs` (7/7 captures + assertions PASS, 0 errors).
 Honest hardware caveats: Physical Mac & iPhone 17 GPU FPS, real iOS Safari thumb comfort, physical USB/Bluetooth gamepad play, and VoiceOver/NVDA screen-reader checks remain **UNVERIFIED** pending owner hardware playtest.
+
+
+## v0.9.7 Handoff Snapshot (2026-12-20)
+
+- **Branch:** `muse/graphics-ui-overhaul` (DO NOT merge code into `main`; `main` holds README-only updates).
+- **Live Pages URL:** `https://aryanchauhandev.github.io/deadly-roads-simulator/` (published via `gh-pages`).
+- **Delivered in `v0.9.7`:**
+  1. 21 Poly Haven CC0 512px textures (`public/textures/cc0/`) + botanical alpha-cutout conifer frond cards + lifted terrain splat exposure + CC0 bridges/tunnels/mud.
+  2. SnowRunner-inspired 6-dial binnacle, 8 live telltales, brushed-metal switches, yellow/red air-brake knobs, animated H-pattern gearstick, CB radio + coiled mic cord, A-pillar grab handles, unobstructed truck & bus cab camera framing.
+  3. Working headlights across truck, bus, and 150 GLB fleet (`Light.FALLOFF_STANDARD`, `maxSimultaneousLights = 6`, feathered axial-gradient beam cones).
+  4. Anti-jitter `PoseSmoother` + `CameraSpringSmoother` wired cleanly into `GameController.ts` with deterministic Havok physics restoration in `finally`.
+  5. 12 distinct hardcore maps (`sach-pass`, `yungas-death-road`, `spiti-gorge`, `karakoram-glacier` peak 4,080 m, `siberia-mud-bog` added with full bridges/tunnels/waterfalls/mud).
+  6. English-only tutorials & UI (Hindi toggle/strings removed).
+- **Verified:** `tsc --noEmit` 0 errors, `35/35` unit/integration suites (`1,300/1,300` PASS), `4/4` Playwright E2E PASS, `150/150` GLBs valid, `0` console/page errors across 12 fresh screenshots, `src/physics/*` untouched.

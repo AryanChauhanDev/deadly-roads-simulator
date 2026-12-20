@@ -304,7 +304,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
               <div className="dr-hud-divider dr-hud-secondary" />
               <div className="dr-hud-metric dr-hud-secondary">
                 <span className="dr-hud-metric-label">
-                  {lang === 'hi' ? t('hud.altitude', lang) : 'Elevation'}
+                  Elevation
                 </span>
                 <span className="dr-hud-metric-value dr-mono" data-testid="hud-altitude">
                   {Math.round(resolvedAltitudeM).toLocaleString()} m
@@ -810,7 +810,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                 </div>
                 <div className="dr-mini-gauge">
                   <span className="dr-mini-gauge-label">
-                    {lang === 'hi' ? t('hud.brakeHeat', lang) : 'Brake'}
+                    Brake
                   </span>
                   <span
                     className={`dr-mini-gauge-val dr-mono${

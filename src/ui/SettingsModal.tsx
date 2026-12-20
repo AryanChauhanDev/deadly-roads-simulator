@@ -19,7 +19,7 @@ import {
   type SpeedUnit,
 } from './hudPreferences.ts';
 import { useModalFocusTrap } from './useModalFocusTrap.ts';
-import { SUPPORTED_LANGUAGES, saveLanguage, useAppLanguage, type AppLanguage } from './i18n.ts';
+import { type AppLanguage } from './i18n.ts';
 import { playUiSound } from '../audio/UiAudioSystem.ts';
 import { GRAPHICS_PRESETS } from '../schemas/index.ts';
 import type {
@@ -125,10 +125,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleReducedMotion,
   onOpenTouchEditor,
   onOpenTutorial,
-  language,
-  onLanguageChange,
+  language: _language,
+  onLanguageChange: _onLanguageChange,
 }) => {
-  const [lang, setLang] = useAppLanguage(language);
   const [category, setCategory] = useState<SettingsCategory>('graphics');
   const [confirmReset, setConfirmReset] = useState(false);
   const [touchLayout, setTouchLayout] = useState(loadTouchLayout);
@@ -923,35 +922,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {category === 'accessibility' && (
               <>
                 <section className="dr-card">
-                  <div className="dr-menu-section-label">Language &amp; Guide</div>
-
-                  <div className="dr-toggle-row">
-                    <div>
-                      <div className="dr-setting-label">Display Language · भाषा</div>
-                      <div className="dr-setting-desc">
-                        Switch core menus, HUD labels, map, and survival guide between English and Hindi
-                      </div>
-                    </div>
-                    <div className="dr-settings-btn-row" role="group" aria-label="Language selection">
-                      {SUPPORTED_LANGUAGES.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          className={`dr-btn dr-btn-sm ${lang === opt.id ? 'dr-btn-primary' : ''}`}
-                          data-testid={`settings-lang-${opt.id}`}
-                          aria-pressed={lang === opt.id}
-                          onClick={() => {
-                            playUiSound('click');
-                            saveLanguage(opt.id);
-                            setLang(opt.id);
-                            onLanguageChange?.(opt.id);
-                          }}
-                        >
-                          {opt.nativeLabel}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <div className="dr-menu-section-label">Survival Guide</div>
 
                   {onOpenTutorial && (
                     <div className="dr-toggle-row">

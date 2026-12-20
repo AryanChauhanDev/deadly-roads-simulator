@@ -94,3 +94,16 @@ Per §25.12, unknown/unverified criteria are explicitly withheld and never award
 | Same design language across sizes & platforms? | **PASS (headless)** | Shared CSS tokens (`styles.css`) across `1920×1080`, `1280×720`, `820×680`, `844×390`, and `390×844`. |
 | Maps, status & screenshots real? | **PASS** | Real BabylonJS WebGL2 build captures, real minimap road graph, real telemetry, honest SwiftShader labels. |
 | Owner-device findings & remaining limitations explicit? | **PASS** | Explicitly separated above and in `M9_V22_UI_INPUT_REPORT.md` / `TEST_RESULTS.md`. |
+
+
+## v0.9.7 Update (2026-12-20)
+
+- **Visual defects verified fixed via `read_file`:**
+  - Wheel Saturn-ring torus rotation (`VehicleBuilderShared.ts` lines 2004/2008/2021 fixed to `[0, 0, Math.PI / 2]`).
+  - Dash shelf clipping across 6-dial binnacle fixed (`dashClusterPivot` raised/pulled back, dash shelf moved behind dials, knee bolster moved below dials).
+  - Headlight beams fixed (`Light.FALLOFF_STANDARD`, `range 140`, `intensity 14x`, `maxSimultaneousLights = 6` across world/bridge/tunnel/mud PBR materials, feathered axial-gradient volumetric glow cones).
+  - English-only `TutorialModal` & `SettingsModal` (`hasDevanagari: false`, `hasHindiBtn: false`, `hasHindiToggle: false`).
+  - Clean mobile landscape (`844×390`) & portrait (`390×844`) captures with zero overlaps.
+- **Minor polish deferred to `v0.9.8`:**
+  - Telltale indicator bar above LCD appears pale grey under night backlight; steering wheel hub sits slightly low in `cab` view; binnacle dark upper backing plane can be trimmed tighter to the arched eyebrow hood.
+  - Physical Mac/iPhone 17 GPU 60 FPS benchmarks and real touch/gamepad play remain owner-hardware pending.

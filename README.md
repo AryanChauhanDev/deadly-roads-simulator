@@ -7,9 +7,10 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.6-D5B278?style=for-the-badge" alt="Build v0.9.6" />
-<img src="https://img.shields.io/badge/tests-1%2C149%20passing-brightgreen?style=for-the-badge" alt="1,149 tests passing" />
+<img src="https://img.shields.io/badge/build-v0.9.7-D5B278?style=for-the-badge" alt="Build v0.9.7" />
+<img src="https://img.shields.io/badge/tests-1%2C300%20passing-brightgreen?style=for-the-badge" alt="1,300 tests passing" />
 <img src="https://img.shields.io/badge/E2E-4%2F4%20passing-brightgreen?style=for-the-badge" alt="4/4 E2E passing" />
+<img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
@@ -18,33 +19,33 @@
 
 </div>
 
-<img src="docs/graphics-overhaul/screenshots/v23-menu-hero-1280.png" alt="DEADLY ROADS v0.9.6 3/4 Hero Main Menu — Garuda K-650 Expedition 6x4" width="100%" />
+<img src="docs/graphics-overhaul/screenshots/v097-menu-1280.png" alt="DEADLY ROADS v0.9.7 3/4 Hero Main Menu — 12 Hardcore Maps & Garuda K-650 Expedition 6x4" width="100%" />
 
 ---
 
-## Screenshots (`v0.9.6` Genuine Gameplay Captures)
+## Screenshots (`v0.9.7` Genuine Gameplay Captures)
 
-Every screenshot below is captured directly from the live `v0.9.6` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
+Every screenshot below is captured directly from the live `v0.9.7` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
-| **Interactive Expedition World Map** | **Zoji Rock-Cut Half-Tunnel (Himalayan Pass)** |
+| **SnowRunner 6-Dial Truck Cockpit (Unobstructed)** | **SnowRunner 6-Dial Bus Cockpit (Unobstructed)** |
 | --- | --- |
-| ![Interactive World Map](docs/graphics-overhaul/screenshots/v23-world-map-1280.png) | ![Zoji Rock-Cut Half-Tunnel](docs/graphics-overhaul/screenshots/v23-bridge-tunnel-1280.png) |
-| **Monsoon Valley Rain & Cliffside Waterfall** | **Snow Summit (Active Snowfall & Fog)** |
-| ![Monsoon Valley Waterfall](docs/graphics-overhaul/screenshots/v23-monsoon-waterfall-1280.png) | ![Snow Summit](docs/graphics-overhaul/screenshots/v22-level-snow-summit.png) |
-| **Night Ridge (Headlights & Oncoming AI)** | **Border Checkpoint Pass** |
-| ![Night Ridge](docs/graphics-overhaul/screenshots/v23-night-headlights-1280.png) | ![Border Checkpoint Pass](docs/graphics-overhaul/screenshots/v22-level-border-checkpoint.png) |
-| **Desert Canyon** | **Fleet Garage & 3D Showroom (152 Vehicles)** |
-| ![Desert Canyon](docs/graphics-overhaul/screenshots/v22-level-desert-canyon.png) | ![Fleet Garage & 3D Showroom](docs/graphics-overhaul/screenshots/v22-desktop-garage-1280.png) |
-| **Touch Layout Editor (Drag, Snap & Presets)** | **Quick-Start Guide (`हिन्दी` Hindi at 150% UI Scale)** |
-| ![Touch Layout Editor](docs/graphics-overhaul/screenshots/v23-touch-editor-1280.png) | ![Quick-Start Guide in Hindi](docs/graphics-overhaul/screenshots/v23-tutorial-hindi-1280.png) |
-| **Driver-Seat Cab View (Truck)** | **Mobile Landscape Driving (`v0.9.6` Touch Wheel & Pedals)** |
-| ![Driver-Seat Cab View — Truck](docs/graphics-overhaul/screenshots/v22-desktop-cab-truck-1280.png) | ![Mobile Landscape Driving](docs/graphics-overhaul/screenshots/v22-mobile-drive-landscape.png) |
+| ![Truck 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v097-truck-cab-1280.png) | ![Bus 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v097-bus-cab-1280.png) |
+| **Night Ridge — Working Headlights (Cab View)** | **Night Ridge — Feathered Volumetric Headlight Beams** |
+| ![Night Ridge Headlights Cab](docs/graphics-overhaul/screenshots/v097-night-headlights-cab-1280.png) | ![Night Ridge Headlights Orbit](docs/graphics-overhaul/screenshots/v097-night-headlights-orbit-1280.png) |
+| **Sach Pass Glacial Cornice (NEW · 3,584 m Snowstorm)** | **Yungas Mist Abyss (NEW · 1,483 m Cliff Abyss)** |
+| ![Sach Pass Glacial Cornice](docs/graphics-overhaul/screenshots/v097-sach-pass-1280.png) | ![Yungas Mist Abyss](docs/graphics-overhaul/screenshots/v097-yungas-death-road-1280.png) |
+| **Himalayan Pass (CC0 Cliff PBR & Zero Guardrails)** | **Night Ridge — Chase View (Road Lit Ahead)** |
+| ![Himalayan Pass Chase](docs/graphics-overhaul/screenshots/v097-himalayan-chase-1280.png) | ![Night Ridge Chase](docs/graphics-overhaul/screenshots/v097-night-headlights-chase-1280.png) |
+| **Off-Road Survival Guide (English-Only)** | **Interactive Expedition World Map** |
+| ![English Survival Guide](docs/graphics-overhaul/screenshots/v097-tutorial-en-1280.png) | ![Interactive World Map](docs/graphics-overhaul/screenshots/v23-world-map-1280.png) |
+| **Mobile Landscape Driving (`v0.9.7` Touch Controls)** | **Mobile Portrait Driving (`v0.9.7` Responsive HUD)** |
+| ![Mobile Landscape Driving](docs/graphics-overhaul/screenshots/v097-mobile-land-844x390.png) | ![Mobile Portrait Driving](docs/graphics-overhaul/screenshots/v097-mobile-port-390x844.png) |
 
 ---
 
 ## Table of Contents
 
-1. [Project Vision & Current Status (`v0.9.6`)](#1-project-vision--current-status-v096)
+1. [Project Vision & Current Status (`v0.9.7`)](#1-project-vision--current-status-v097)
 2. [What Is Implemented Today](#2-what-is-implemented-today)
 3. [Technology Stack](#3-technology-stack)
 4. [Architecture & Core Subsystems](#4-architecture--core-subsystems)
@@ -64,19 +65,26 @@ Every screenshot below is captured directly from the live `v0.9.6` WebGL2 build 
 
 ---
 
-## 1. Project Vision & Current Status (`v0.9.6`)
+## 1. Project Vision & Current Status (`v0.9.7`)
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.6` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.7` marker).*
 - **Strict Authenticity Policy:** Zero guardrails, concrete safety barriers, or invisible cliff-edge walls on extreme routes; zero fabricated FPS claims; zero stolen/unlicensed brand assets.
-- **Honest Limits:** Visuals are still stylized/procedural (not AAA or SnowRunner parity). Physical Mac/iPhone 17 GPU FPS, real iOS Safari thumb comfort, physical USB/Bluetooth gamepad play, and VoiceOver/NVDA remain **unverified** pending owner hardware testing.
+- **What's New in `v0.9.7`:**
+  - **12 Distinct Hardcore Maps:** Added 5 new extreme passes (*Sach Pass Glacial Cornice*, *Yungas Mist Abyss*, *Spiti Shale Gorge*, *Karakoram Glacier Track*, *Siberian Taiga Mudway*) with full bridge/tunnel, waterfall, and mud/snow-rut coverage.
+  - **SnowRunner-Inspired 6-Dial Cockpit:** Recessed chrome-bezeled 6-dial binnacle (Air PSI, Coolant, Speedo, Gear/RPM LCD, Tach, Fuel, Boost), 8 live telltales, brushed-metal switch bank, yellow/red air-brake knobs, animated H-pattern gearstick, A-pillar grab handles, overhead CB radio + coiled mic cord, and unobstructed camera framing on both truck and bus.
+  - **Fixed Headlights ("Flash Light"):** Switched `SpotLight`s to `Light.FALLOFF_STANDARD`, boosted road throw (`range 140 m`, `intensity 14×`), set `maxSimultaneousLights = 6` across world/bridge/tunnel/mud PBR materials, and added feathered axial-gradient volumetric glow cones across procedural & GLB vehicles.
+  - **Anti-Jitter Smooth 60 FPS:** Added zero-allocation `PoseSmoother` (120→60 Hz physics-to-render interpolation) + frame-rate-independent `CameraSpringSmoother`, preserving deterministic Havok physics state.
+  - **Photogrammetry CC0 PBR & Botanical Foliage:** Integrated 21 self-hosted CC0 512px Poly Haven textures (`cliff`, `forest`, `leather`, `mud`, `snow`, `steel`, `timber`) with lifted natural rock exposure and alpha-cutout conifer needle-branch frond cards; fixed horizontal wheel-ring rotation bug.
+  - **English-Only Survival Guide:** Removed Hindi tutorials & language toggle per owner direction.
+- **Honest Limits:** Visuals are browser-native PBR (still below native PS5 SnowRunner parity). Physical Mac/iPhone 17 GPU FPS, real iOS Safari thumb comfort, physical USB/Bluetooth gamepad play, and VoiceOver/NVDA remain **unverified** pending owner hardware testing.
 
 ---
 
 ## 2. What Is Implemented Today
 
-- **7 Distinct Mountain & Canyon Levels:** *Himalayan Pass*, *Border Checkpoint Pass*, *Desert Canyon*, *Snow Summit*, *Monsoon Valley*, *Autumn Forest*, and *Night Ridge* — each with unique route layout, road width (`4.2–6.0 m` single-lane shelf with widened `6.8–8.4 m` passing bays), elevation, weather, season, vegetation, props, and lighting.
+- **12 Distinct Hardcore Mountain & Off-Road Levels:** *Himalayan Pass*, *Border Checkpoint Pass*, *Desert Canyon*, *Snow Summit*, *Monsoon Valley*, *Autumn Forest*, *Night Ridge*, *Sach Pass Glacial Cornice*, *Yungas Mist Abyss*, *Spiti Shale Gorge*, *Karakoram Glacier Track*, and *Siberian Taiga Mudway* — each with unique route layout, road width (`4.2–6.0 m` single-lane shelf with widened `6.8–8.4 m` passing bays), elevation, weather, season, vegetation, props, bridges/tunnels, waterfalls/mud, and lighting.
 - **152 Playable Vehicles (2 Original Procedural Heroes + 150 Distinct GLB Fleet Models):**
   - **Garuda K-650 Expedition 6x4** (440 HP, 2,150 Nm, 9-speed range gearbox, tandem rear dual-tire drive axles, cargo flatbed)
   - **Himachal Sherpa 420 Alpine Coach** (320 HP, 1,420 Nm, 4x4, passenger interior cabin, folding doors, roof luggage rack)

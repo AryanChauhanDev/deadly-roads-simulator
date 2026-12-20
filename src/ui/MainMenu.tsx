@@ -212,13 +212,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   onContinue();
                 }}
               >
-                {lang === 'hi'
-                  ? isPausedInGame
-                    ? t('menu.resume', lang)
-                    : t('menu.continue', lang)
-                  : isPausedInGame
-                    ? 'Resume Drive'
-                    : 'Continue Journey'}
+                {isPausedInGame ? 'Resume Drive' : 'Continue Journey'}
               </button>
               <button
                 type="button"
@@ -253,13 +247,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               [
                 {
                   id: 'drive',
-                  label:
-                    lang === 'hi'
-                      ? `${t('menu.drive', lang)} (${LEVELS.length})`
-                      : `Expeditions & Routes (${LEVELS.length})`,
+                  label: `Expeditions & Routes (${LEVELS.length})`,
                 },
                 { id: 'contracts', label: t('menu.contracts', lang) },
-                { id: 'controls', label: lang === 'hi' ? 'नियंत्रण' : 'Controls' },
+                { id: 'controls', label: 'Controls' },
               ] as const
             ).map((item) => (
               <button
@@ -582,7 +573,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       onOpenTutorial();
                     }}
                   >
-                    {lang === 'hi' ? t('menu.tutorial', lang) : 'Guide'}
+                    Guide
                   </button>
                 )}
               </div>

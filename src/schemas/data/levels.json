@@ -413,8 +413,8 @@
       "name": "Desert Canyon",
       "regionLabel": "Thar Escarpment",
       "environment": "Sandstone canyon \u00b7 heat haze",
-      "description": "Long fast sweepers through red sandstone: cactus scrub, dry washes, mesa walls and shimmering midday haze.",
-      "difficulty": 2,
+      "description": "Fast blind sweepers through red sandstone: cactus scrub, dry washes, sheer mesa drops and shimmering midday haze.",
+      "difficulty": 3,
       "weather": "clear",
       "season": "summer",
       "timeOfDayHours": 12.8,
@@ -1019,8 +1019,8 @@
       "name": "Autumn Forest",
       "regionLabel": "Kumaon Ridge Road",
       "environment": "Golden forest \u00b7 autumn light",
-      "description": "Copper and gold broadleaf forest in late-afternoon light: leaf-strewn tarmac, wooden fences, long shadows.",
-      "difficulty": 2,
+      "description": "Copper and gold broadleaf forest in late-afternoon glare: leaf-slick ridge switchbacks, steep drops and long shadows.",
+      "difficulty": 3,
       "weather": "clear",
       "season": "autumn",
       "timeOfDayHours": 16.9,
@@ -1415,6 +1415,1016 @@
         "fogDensityScale": 0.7
       },
       "props": "night"
+    },
+    {
+      "schemaVersion": 1,
+      "headlightsOnSpawn": true,
+      "id": "sach-pass",
+      "name": "Sach Pass Glacial Cornice",
+      "regionLabel": "Himachal \u00b7 Pangi Corridor",
+      "environment": "Glacial cornice \u00b7 blizzard hairpins",
+      "description": "4,420 m glacial cornice into Pangi Valley: ultra-tight icy hairpins, howling crosswinds, +14% climbs and sheer ice-wall drops.",
+      "difficulty": 5,
+      "weather": "storm",
+      "season": "winter",
+      "timeOfDayHours": 7.8,
+      "precipitation": "snow",
+      "precipitationIntensity": 0.92,
+      "accentHex": "#7cc7e8",
+      "cardGradient": [
+        "#1f465e",
+        "#091824"
+      ],
+      "route": {
+        "seed": 311,
+        "useAuthoredRoute": false,
+        "baseElevationM": 3580,
+        "totalClimbM": 840,
+        "lengthScale": 1.14,
+        "lateralAmplitudeM": 185,
+        "switchbackCycles": 6.5,
+        "wiggleAmplitudeM": 38,
+        "widthMinM": 4.3,
+        "widthMaxM": 5.4,
+        "surfaceSet": "glacial",
+        "cliffSides": [
+          "right",
+          "both",
+          "both",
+          "right",
+          "both",
+          "left"
+        ],
+        "nodeNames": [
+          "Bairagarh Base Depot",
+          "Satrundi Checkpost",
+          "Glacier Cut Rejoin",
+          "Kalaban Ice Shelter",
+          "Pangi Cornice Turnout",
+          "Sach Pass Summit"
+        ],
+        "segmentNames": [
+          "Bairagarh Ice Approach",
+          "Satrundi Cornice Shelf",
+          "Glacial Scree Bypass",
+          "Pangi Blizzard Hairpins",
+          "Ice-Wall Chokepoint",
+          "Sach Summit Ridge"
+        ]
+      },
+      "terrain": {
+        "reliefScale": 1.28,
+        "gorgeDepthM": 430,
+        "massifRisePerM": 0.72,
+        "seedOffset": 113.7,
+        "snowlineAboveBaseM": -320,
+        "grasslineAboveBaseM": -350,
+        "cliffDropScale": 1.28,
+        "cutWallScale": 1.2
+      },
+      "palette": {
+        "rockTint": [
+          0.74,
+          0.84,
+          1.06
+        ],
+        "grass": [
+          0.48,
+          0.56,
+          0.66
+        ],
+        "dryGrass": [
+          0.62,
+          0.68,
+          0.76
+        ],
+        "scrub": [
+          0.38,
+          0.48,
+          0.58
+        ],
+        "valleyFloor": [
+          0.56,
+          0.66,
+          0.78
+        ],
+        "riverBank": [
+          0.72,
+          0.8,
+          0.9
+        ],
+        "snow": [
+          0.94,
+          0.97,
+          1.0
+        ],
+        "roadGravel": [
+          0.74,
+          0.8,
+          0.88
+        ],
+        "roadTarmac": [
+          0.46,
+          0.54,
+          0.64
+        ],
+        "roadMud": [
+          0.52,
+          0.58,
+          0.66
+        ],
+        "shoulderInner": [
+          0.68,
+          0.76,
+          0.86
+        ],
+        "shoulderOuter": [
+          0.8,
+          0.86,
+          0.94
+        ],
+        "foliageAlbedo": [
+          0.16,
+          0.34,
+          0.32
+        ],
+        "shrubAlbedo": [
+          0.26,
+          0.36,
+          0.42
+        ],
+        "trunkAlbedo": [
+          0.28,
+          0.22,
+          0.18
+        ],
+        "boulderAlbedo": [
+          0.46,
+          0.52,
+          0.62
+        ],
+        "waterAlbedo": [
+          0.54,
+          0.78,
+          0.94
+        ]
+      },
+      "vegetation": {
+        "kind": "snow-pine",
+        "densityScale": 0.3,
+        "treeScale": 0.85,
+        "shrubScale": 0.72,
+        "treelineAboveBaseM": 120,
+        "foliageTint": [
+          0.8,
+          0.92,
+          1.08
+        ],
+        "shrubTint": [
+          0.85,
+          0.96,
+          1.12
+        ],
+        "tuftTint": [
+          1.15,
+          1.22,
+          1.32
+        ],
+        "deadTreeChance": 0.12
+      },
+      "sky": {
+        "dayZenith": [
+          0.12,
+          0.26,
+          0.48
+        ],
+        "dayHorizon": [
+          0.76,
+          0.84,
+          0.92
+        ],
+        "dayGround": [
+          0.58,
+          0.66,
+          0.76
+        ],
+        "sunTint": [
+          0.94,
+          0.96,
+          1.0
+        ],
+        "ridgeScaleY": 1.42,
+        "fogDensityScale": 1.15
+      },
+      "props": "snow"
+    },
+    {
+      "schemaVersion": 1,
+      "headlightsOnSpawn": true,
+      "id": "yungas-death-road",
+      "name": "Yungas Mist Abyss",
+      "regionLabel": "Andes \u00b7 Coroico Cliff Shelf",
+      "environment": "Cloud-forest abyss \u00b7 torrential rain",
+      "description": "Bolivia's infamous cliff shelf carved into vertical jungle rock: blind rain-swept hairpins, slippery red-clay mud and bottomless mist.",
+      "difficulty": 5,
+      "weather": "storm",
+      "season": "monsoon",
+      "timeOfDayHours": 15.2,
+      "precipitation": "rain",
+      "precipitationIntensity": 0.9,
+      "accentHex": "#2fb872",
+      "cardGradient": [
+        "#123d2a",
+        "#06140e"
+      ],
+      "route": {
+        "seed": 359,
+        "useAuthoredRoute": false,
+        "baseElevationM": 1480,
+        "totalClimbM": 670,
+        "lengthScale": 1.16,
+        "lateralAmplitudeM": 195,
+        "switchbackCycles": 6.0,
+        "wiggleAmplitudeM": 42,
+        "widthMinM": 4.3,
+        "widthMaxM": 5.4,
+        "surfaceSet": "yungas",
+        "cliffSides": [
+          "right",
+          "right",
+          "both",
+          "right",
+          "both",
+          "left"
+        ],
+        "nodeNames": [
+          "Yolosa Canyon Depot",
+          "San Juan Falls Junction",
+          "Devil's Bend Rejoin",
+          "Chuspipata Mist Shelter",
+          "Abyss Overhang Turnout",
+          "Coroico Cloud Crest"
+        ],
+        "segmentNames": [
+          "Yolosa Mud Ascent",
+          "Waterfall Abyss Shelf",
+          "Old Mule-Track Bypass",
+          "Blind Cloud Hairpins",
+          "Coroico Clay Chokepoint",
+          "La Cumbre Mist Causeway"
+        ]
+      },
+      "terrain": {
+        "reliefScale": 1.22,
+        "gorgeDepthM": 480,
+        "massifRisePerM": 0.68,
+        "seedOffset": 149.2,
+        "snowlineAboveBaseM": 2800,
+        "grasslineAboveBaseM": 1200,
+        "cliffDropScale": 1.38,
+        "cutWallScale": 1.22
+      },
+      "palette": {
+        "rockTint": [
+          0.66,
+          0.74,
+          0.62
+        ],
+        "grass": [
+          0.04,
+          0.34,
+          0.09
+        ],
+        "dryGrass": [
+          0.16,
+          0.38,
+          0.12
+        ],
+        "scrub": [
+          0.06,
+          0.32,
+          0.11
+        ],
+        "valleyFloor": [
+          0.03,
+          0.22,
+          0.08
+        ],
+        "riverBank": [
+          0.38,
+          0.3,
+          0.22
+        ],
+        "snow": [
+          0.92,
+          0.94,
+          0.98
+        ],
+        "roadGravel": [
+          0.48,
+          0.32,
+          0.2
+        ],
+        "roadTarmac": [
+          0.18,
+          0.17,
+          0.16
+        ],
+        "roadMud": [
+          0.34,
+          0.18,
+          0.1
+        ],
+        "shoulderInner": [
+          0.22,
+          0.22,
+          0.12
+        ],
+        "shoulderOuter": [
+          0.32,
+          0.24,
+          0.15
+        ],
+        "foliageAlbedo": [
+          0.12,
+          0.46,
+          0.18
+        ],
+        "shrubAlbedo": [
+          0.05,
+          0.26,
+          0.09
+        ],
+        "trunkAlbedo": [
+          0.22,
+          0.16,
+          0.1
+        ],
+        "boulderAlbedo": [
+          0.3,
+          0.34,
+          0.28
+        ],
+        "waterAlbedo": [
+          0.38,
+          0.64,
+          0.6
+        ]
+      },
+      "vegetation": {
+        "kind": "lush-broadleaf",
+        "densityScale": 1.65,
+        "treeScale": 1.28,
+        "shrubScale": 1.35,
+        "treelineAboveBaseM": 1300,
+        "foliageTint": [
+          0.62,
+          1.12,
+          0.66
+        ],
+        "shrubTint": [
+          0.64,
+          1.18,
+          0.64
+        ],
+        "tuftTint": [
+          0.68,
+          1.2,
+          0.66
+        ],
+        "deadTreeChance": 0.015
+      },
+      "sky": {
+        "dayZenith": [
+          0.16,
+          0.3,
+          0.34
+        ],
+        "dayHorizon": [
+          0.62,
+          0.7,
+          0.66
+        ],
+        "dayGround": [
+          0.16,
+          0.26,
+          0.18
+        ],
+        "sunTint": [
+          0.86,
+          0.92,
+          0.84
+        ],
+        "ridgeScaleY": 1.18,
+        "fogDensityScale": 1.45
+      },
+      "props": "monsoon"
+    },
+    {
+      "schemaVersion": 1,
+      "headlightsOnSpawn": false,
+      "id": "spiti-gorge",
+      "name": "Spiti Shale Gorge",
+      "regionLabel": "Spiti \u00b7 Kaza Shale Canyon",
+      "environment": "Loose shale gorge \u00b7 dust squalls",
+      "description": "High-altitude cold-desert canyon at 3,840 m: brittle loose-shale cliff ledges, twin icy river fords and tight switchback climbs.",
+      "difficulty": 4,
+      "weather": "clear",
+      "season": "autumn",
+      "timeOfDayHours": 11.4,
+      "precipitation": "dust",
+      "precipitationIntensity": 0.45,
+      "accentHex": "#d89c52",
+      "cardGradient": [
+        "#594226",
+        "#1f160c"
+      ],
+      "route": {
+        "seed": 409,
+        "useAuthoredRoute": false,
+        "baseElevationM": 3210,
+        "totalClimbM": 630,
+        "lengthScale": 1.1,
+        "lateralAmplitudeM": 170,
+        "switchbackCycles": 5.5,
+        "wiggleAmplitudeM": 36,
+        "widthMinM": 4.4,
+        "widthMaxM": 5.5,
+        "surfaceSet": "shale",
+        "cliffSides": [
+          "right",
+          "both",
+          "right",
+          "both",
+          "right",
+          "left"
+        ],
+        "nodeNames": [
+          "Sumdo Gorge Depot",
+          "Tabo Shale Junction",
+          "Dhankar Scree Rejoin",
+          "Poh River Shelter",
+          "Kaza Ledge Turnout",
+          "Key Gompa Ridge"
+        ],
+        "segmentNames": [
+          "Sumdo Ford Track",
+          "Shale Ledge Traverse",
+          "Old Scree Bypass",
+          "Kaza Canyon Switchbacks",
+          "Chasm Ford Chokepoint",
+          "Key Ridge Causeway"
+        ]
+      },
+      "terrain": {
+        "reliefScale": 1.18,
+        "gorgeDepthM": 390,
+        "massifRisePerM": 0.64,
+        "seedOffset": 173.8,
+        "snowlineAboveBaseM": 820,
+        "grasslineAboveBaseM": -120,
+        "cliffDropScale": 1.24,
+        "cutWallScale": 1.15
+      },
+      "palette": {
+        "rockTint": [
+          1.22,
+          1.06,
+          0.84
+        ],
+        "grass": [
+          0.36,
+          0.34,
+          0.18
+        ],
+        "dryGrass": [
+          0.56,
+          0.48,
+          0.3
+        ],
+        "scrub": [
+          0.32,
+          0.34,
+          0.22
+        ],
+        "valleyFloor": [
+          0.48,
+          0.44,
+          0.34
+        ],
+        "riverBank": [
+          0.6,
+          0.56,
+          0.48
+        ],
+        "snow": [
+          0.92,
+          0.95,
+          0.99
+        ],
+        "roadGravel": [
+          0.56,
+          0.5,
+          0.4
+        ],
+        "roadTarmac": [
+          0.28,
+          0.27,
+          0.26
+        ],
+        "roadMud": [
+          0.42,
+          0.36,
+          0.28
+        ],
+        "shoulderInner": [
+          0.46,
+          0.42,
+          0.34
+        ],
+        "shoulderOuter": [
+          0.58,
+          0.52,
+          0.42
+        ],
+        "foliageAlbedo": [
+          0.3,
+          0.44,
+          0.22
+        ],
+        "shrubAlbedo": [
+          0.34,
+          0.34,
+          0.2
+        ],
+        "trunkAlbedo": [
+          0.34,
+          0.28,
+          0.2
+        ],
+        "boulderAlbedo": [
+          0.52,
+          0.48,
+          0.4
+        ],
+        "waterAlbedo": [
+          0.52,
+          0.76,
+          0.84
+        ]
+      },
+      "vegetation": {
+        "kind": "cactus-scrub",
+        "densityScale": 0.25,
+        "treeScale": 0.58,
+        "shrubScale": 0.9,
+        "treelineAboveBaseM": 380,
+        "foliageTint": [
+          0.82,
+          0.95,
+          0.68
+        ],
+        "shrubTint": [
+          0.96,
+          0.88,
+          0.64
+        ],
+        "tuftTint": [
+          1.12,
+          0.92,
+          0.62
+        ],
+        "deadTreeChance": 0.16
+      },
+      "sky": {
+        "dayZenith": [
+          0.04,
+          0.2,
+          0.58
+        ],
+        "dayHorizon": [
+          0.84,
+          0.82,
+          0.74
+        ],
+        "dayGround": [
+          0.46,
+          0.4,
+          0.3
+        ],
+        "sunTint": [
+          1.0,
+          0.95,
+          0.85
+        ],
+        "ridgeScaleY": 1.24,
+        "fogDensityScale": 0.95
+      },
+      "props": "desert"
+    },
+    {
+      "schemaVersion": 1,
+      "headlightsOnSpawn": true,
+      "id": "karakoram-glacier",
+      "name": "Karakoram Glacier Track",
+      "regionLabel": "High Karakoram \u00b7 Baltoro Approach",
+      "environment": "Granite chasm \u00b7 glacial fog",
+      "description": "Relentless granite-chasm ascent to 4,080 m: razor-thin moraine shelves, steep alpine climbs, freezing glacier mist and unforgiving drops.",
+      "difficulty": 5,
+      "weather": "fog",
+      "season": "winter",
+      "timeOfDayHours": 6.9,
+      "precipitation": "snow",
+      "precipitationIntensity": 0.68,
+      "accentHex": "#8ea8cc",
+      "cardGradient": [
+        "#29384d",
+        "#0c121c"
+      ],
+      "route": {
+        "seed": 463,
+        "useAuthoredRoute": false,
+        "baseElevationM": 3320,
+        "totalClimbM": 760,
+        "lengthScale": 1.15,
+        "lateralAmplitudeM": 175,
+        "switchbackCycles": 5.8,
+        "wiggleAmplitudeM": 40,
+        "widthMinM": 4.3,
+        "widthMaxM": 5.4,
+        "surfaceSet": "karakoram",
+        "cliffSides": [
+          "both",
+          "right",
+          "both",
+          "both",
+          "both",
+          "left"
+        ],
+        "nodeNames": [
+          "Askole Moraine Depot",
+          "Braldu Chasm Junction",
+          "Jhola Glacier Rejoin",
+          "Paiju Granite Shelter",
+          "Baltoro Shelf Turnout",
+          "Concordia Outpost"
+        ],
+        "segmentNames": [
+          "Askole Moraine Climb",
+          "Braldu Granite Shelf",
+          "Glacier Wall Bypass",
+          "Baltoro Steep Hairpins",
+          "Granite Slot Chokepoint",
+          "Concordia Summit Causeway"
+        ]
+      },
+      "terrain": {
+        "reliefScale": 1.38,
+        "gorgeDepthM": 490,
+        "massifRisePerM": 0.78,
+        "seedOffset": 201.4,
+        "snowlineAboveBaseM": -180,
+        "grasslineAboveBaseM": -260,
+        "cliffDropScale": 1.34,
+        "cutWallScale": 1.28
+      },
+      "palette": {
+        "rockTint": [
+          0.78,
+          0.8,
+          0.88
+        ],
+        "grass": [
+          0.42,
+          0.46,
+          0.52
+        ],
+        "dryGrass": [
+          0.56,
+          0.58,
+          0.62
+        ],
+        "scrub": [
+          0.36,
+          0.4,
+          0.44
+        ],
+        "valleyFloor": [
+          0.44,
+          0.48,
+          0.56
+        ],
+        "riverBank": [
+          0.62,
+          0.66,
+          0.72
+        ],
+        "snow": [
+          0.9,
+          0.93,
+          0.98
+        ],
+        "roadGravel": [
+          0.54,
+          0.56,
+          0.62
+        ],
+        "roadTarmac": [
+          0.34,
+          0.37,
+          0.42
+        ],
+        "roadMud": [
+          0.4,
+          0.42,
+          0.46
+        ],
+        "shoulderInner": [
+          0.48,
+          0.52,
+          0.58
+        ],
+        "shoulderOuter": [
+          0.62,
+          0.66,
+          0.72
+        ],
+        "foliageAlbedo": [
+          0.18,
+          0.32,
+          0.28
+        ],
+        "shrubAlbedo": [
+          0.26,
+          0.32,
+          0.34
+        ],
+        "trunkAlbedo": [
+          0.26,
+          0.22,
+          0.18
+        ],
+        "boulderAlbedo": [
+          0.44,
+          0.46,
+          0.52
+        ],
+        "waterAlbedo": [
+          0.56,
+          0.72,
+          0.84
+        ]
+      },
+      "vegetation": {
+        "kind": "sparse-pine",
+        "densityScale": 0.22,
+        "treeScale": 0.8,
+        "shrubScale": 0.7,
+        "treelineAboveBaseM": 90,
+        "foliageTint": [
+          0.78,
+          0.88,
+          1.0
+        ],
+        "shrubTint": [
+          0.82,
+          0.9,
+          1.02
+        ],
+        "tuftTint": [
+          1.04,
+          1.1,
+          1.2
+        ],
+        "deadTreeChance": 0.14
+      },
+      "sky": {
+        "dayZenith": [
+          0.14,
+          0.22,
+          0.38
+        ],
+        "dayHorizon": [
+          0.72,
+          0.76,
+          0.84
+        ],
+        "dayGround": [
+          0.42,
+          0.46,
+          0.54
+        ],
+        "sunTint": [
+          0.96,
+          0.86,
+          0.74
+        ],
+        "ridgeScaleY": 1.55,
+        "fogDensityScale": 1.25
+      },
+      "props": "border"
+    },
+    {
+      "schemaVersion": 1,
+      "headlightsOnSpawn": true,
+      "id": "siberia-mud-bog",
+      "name": "Siberian Taiga Mudway",
+      "regionLabel": "Siberia \u00b7 Kolyma Timber Track",
+      "environment": "Waterlogged taiga \u00b7 twilight rain",
+      "description": "Kolyma permafrost timber road at twilight: deep waterlogged mud ruts, swollen river crossings and slick log-cut ridge bends.",
+      "difficulty": 4,
+      "weather": "rain",
+      "season": "autumn",
+      "timeOfDayHours": 18.6,
+      "precipitation": "rain",
+      "precipitationIntensity": 0.78,
+      "accentHex": "#9a6c44",
+      "cardGradient": [
+        "#3b2a1c",
+        "#120e0a"
+      ],
+      "route": {
+        "seed": 521,
+        "useAuthoredRoute": false,
+        "baseElevationM": 290,
+        "totalClimbM": 330,
+        "lengthScale": 1.2,
+        "lateralAmplitudeM": 165,
+        "switchbackCycles": 4.8,
+        "wiggleAmplitudeM": 44,
+        "widthMinM": 4.5,
+        "widthMaxM": 5.6,
+        "surfaceSet": "taiga",
+        "cliffSides": [
+          "right",
+          "none",
+          "right",
+          "right",
+          "both",
+          "left"
+        ],
+        "nodeNames": [
+          "Khandyga Timber Depot",
+          "Kolyma Bog Junction",
+          "Taiga Corduroy Rejoin",
+          "Kyubeme River Shelter",
+          "Permafrost Ridge Turnout",
+          "Oymyakon Timber Post"
+        ],
+        "segmentNames": [
+          "Khandyga Mud Trench",
+          "Timber Ridge Traverse",
+          "Corduroy Log Bypass",
+          "Permafrost Mire Bends",
+          "Kolyma Ford Chokepoint",
+          "Taiga Crest Causeway"
+        ]
+      },
+      "terrain": {
+        "reliefScale": 0.84,
+        "gorgeDepthM": 220,
+        "massifRisePerM": 0.46,
+        "seedOffset": 233.6,
+        "snowlineAboveBaseM": 480,
+        "grasslineAboveBaseM": 520,
+        "cliffDropScale": 0.92,
+        "cutWallScale": 0.95
+      },
+      "palette": {
+        "rockTint": [
+          0.74,
+          0.72,
+          0.68
+        ],
+        "grass": [
+          0.16,
+          0.26,
+          0.12
+        ],
+        "dryGrass": [
+          0.38,
+          0.32,
+          0.16
+        ],
+        "scrub": [
+          0.22,
+          0.24,
+          0.12
+        ],
+        "valleyFloor": [
+          0.14,
+          0.2,
+          0.11
+        ],
+        "riverBank": [
+          0.32,
+          0.28,
+          0.22
+        ],
+        "snow": [
+          0.88,
+          0.92,
+          0.96
+        ],
+        "roadGravel": [
+          0.36,
+          0.3,
+          0.22
+        ],
+        "roadTarmac": [
+          0.18,
+          0.18,
+          0.18
+        ],
+        "roadMud": [
+          0.22,
+          0.15,
+          0.1
+        ],
+        "shoulderInner": [
+          0.2,
+          0.18,
+          0.12
+        ],
+        "shoulderOuter": [
+          0.28,
+          0.24,
+          0.16
+        ],
+        "foliageAlbedo": [
+          0.24,
+          0.38,
+          0.18
+        ],
+        "shrubAlbedo": [
+          0.28,
+          0.24,
+          0.12
+        ],
+        "trunkAlbedo": [
+          0.24,
+          0.18,
+          0.13
+        ],
+        "boulderAlbedo": [
+          0.34,
+          0.34,
+          0.32
+        ],
+        "waterAlbedo": [
+          0.36,
+          0.48,
+          0.52
+        ]
+      },
+      "vegetation": {
+        "kind": "pine",
+        "densityScale": 1.5,
+        "treeScale": 1.15,
+        "shrubScale": 1.15,
+        "treelineAboveBaseM": 580,
+        "foliageTint": [
+          0.78,
+          0.92,
+          0.68
+        ],
+        "shrubTint": [
+          1.12,
+          0.86,
+          0.52
+        ],
+        "tuftTint": [
+          1.08,
+          0.88,
+          0.56
+        ],
+        "deadTreeChance": 0.09
+      },
+      "sky": {
+        "dayZenith": [
+          0.14,
+          0.2,
+          0.3
+        ],
+        "dayHorizon": [
+          0.58,
+          0.52,
+          0.46
+        ],
+        "dayGround": [
+          0.2,
+          0.18,
+          0.14
+        ],
+        "sunTint": [
+          0.92,
+          0.76,
+          0.58
+        ],
+        "ridgeScaleY": 0.78,
+        "fogDensityScale": 1.3
+      },
+      "props": "autumn"
     }
   ]
 }

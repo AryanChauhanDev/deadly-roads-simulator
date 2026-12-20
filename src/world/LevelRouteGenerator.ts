@@ -113,6 +113,59 @@ const SURFACE_SETS: Record<LevelSpec['route']['surfaceSet'], SurfaceBand[][]> = 
     [{ sStart: 0, sEnd: 0.18, surface: 'gravel' }, { sStart: 0.18, sEnd: 0.28, surface: 'water_crossing' }, { sStart: 0.28, sEnd: 1, surface: 'rock' }],
     [{ sStart: 0, sEnd: 1, surface: 'rock' }],
   ],
+  glacial: [
+    [{ sStart: 0, sEnd: 0.45, surface: 'gravel' }, { sStart: 0.45, sEnd: 0.78, surface: 'rock' }, { sStart: 0.78, sEnd: 1, surface: 'mud' }],
+    [{ sStart: 0, sEnd: 0.6, surface: 'rock' }, { sStart: 0.6, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.4, surface: 'rock' }, { sStart: 0.4, sEnd: 0.75, surface: 'mud' }, { sStart: 0.75, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 0.7, surface: 'rock' }, { sStart: 0.7, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.35, surface: 'rock' }, { sStart: 0.35, sEnd: 0.72, surface: 'mud' }, { sStart: 0.72, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 1, surface: 'rock' }],
+  ],
+  yungas: [
+    [{ sStart: 0, sEnd: 0.38, surface: 'mud' }, { sStart: 0.38, sEnd: 0.52, surface: 'water_crossing' }, { sStart: 0.52, sEnd: 1, surface: 'mud' }],
+    [{ sStart: 0, sEnd: 0.55, surface: 'mud' }, { sStart: 0.55, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 0.65, surface: 'mud' }, { sStart: 0.65, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.48, surface: 'rock' }, { sStart: 0.48, sEnd: 0.85, surface: 'mud' }, { sStart: 0.85, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.2, surface: 'mud' }, { sStart: 0.2, sEnd: 0.34, surface: 'water_crossing' }, { sStart: 0.34, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 0.6, surface: 'mud' }, { sStart: 0.6, sEnd: 1, surface: 'rock' }],
+  ],
+  shale: [
+    [{ sStart: 0, sEnd: 0.44, surface: 'gravel' }, { sStart: 0.44, sEnd: 0.56, surface: 'water_crossing' }, { sStart: 0.56, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 0.65, surface: 'rock' }, { sStart: 0.65, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.5, surface: 'gravel' }, { sStart: 0.5, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 0.58, surface: 'rock' }, { sStart: 0.58, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.22, surface: 'gravel' }, { sStart: 0.22, sEnd: 0.34, surface: 'water_crossing' }, { sStart: 0.34, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 0.5, surface: 'rock' }, { sStart: 0.5, sEnd: 1, surface: 'gravel' }],
+  ],
+  karakoram: [
+    [{ sStart: 0, sEnd: 0.5, surface: 'rock' }, { sStart: 0.5, sEnd: 0.6, surface: 'water_crossing' }, { sStart: 0.6, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 0.72, surface: 'rock' }, { sStart: 0.72, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.6, surface: 'rock' }, { sStart: 0.6, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.8, surface: 'rock' }, { sStart: 0.8, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.45, surface: 'rock' }, { sStart: 0.45, sEnd: 0.75, surface: 'gravel' }, { sStart: 0.75, sEnd: 1, surface: 'rock' }],
+    [{ sStart: 0, sEnd: 1, surface: 'rock' }],
+  ],
+  taiga: [
+    [{ sStart: 0, sEnd: 0.42, surface: 'mud' }, { sStart: 0.42, sEnd: 0.56, surface: 'water_crossing' }, { sStart: 0.56, sEnd: 1, surface: 'mud' }],
+    [{ sStart: 0, sEnd: 0.7, surface: 'mud' }, { sStart: 0.7, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.75, surface: 'mud' }, { sStart: 0.75, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.65, surface: 'mud' }, { sStart: 0.65, sEnd: 1, surface: 'gravel' }],
+    [{ sStart: 0, sEnd: 0.2, surface: 'mud' }, { sStart: 0.2, sEnd: 0.34, surface: 'water_crossing' }, { sStart: 0.34, sEnd: 1, surface: 'mud' }],
+    [{ sStart: 0, sEnd: 0.7, surface: 'mud' }, { sStart: 0.7, sEnd: 1, surface: 'gravel' }],
+  ],
+};
+
+/**
+ * Distinct climb profiles per surface set so each mountain pass has its own
+ * pacing (e.g. steep early granite wall, relentless mid-route switchbacks,
+ * or dramatic final summit push) while keeping local grades climbable (<23%).
+ */
+const SURFACE_CLIMB_PROFILES: Readonly<Partial<Record<LevelSpec['route']['surfaceSet'], readonly number[]>>> = {
+  glacial: [0, 0.22, 0.42, 0.56, 0.8, 1],
+  yungas: [0, 0.22, 0.44, 0.6, 0.82, 1],
+  shale: [0, 0.16, 0.38, 0.58, 0.78, 1],
+  karakoram: [0, 0.24, 0.44, 0.58, 0.82, 1],
+  taiga: [0, 0.14, 0.3, 0.52, 0.76, 1],
 };
 
 export function generateLevelRoadGraph(level: LevelSpec): RoadGraphSpec {
@@ -125,13 +178,19 @@ export function generateLevelRoadGraph(level: LevelSpec): RoadGraphSpec {
 
   // Lateral spine: switchback sine with a depot/summit envelope so the
   // route starts and ends near x=0 (pads, origin, minimap stay sane).
+  // Hardcore passes with higher switchbackCycles also add a third-harmonic
+  // gorge twist so hairpins bite sharper without clipping the corridor.
+  const twistScale = r.switchbackCycles >= 5 ? 0.18 : 0.0;
+  const twistPhase = rng() * Math.PI * 2;
   const spineX = (t: number): number => {
     const envelope = smoothstep(0, 0.07, t) * (1 - 0.6 * smoothstep(0.9, 1, t));
     return (
       Math.sin(t * Math.PI * 2 * r.switchbackCycles + phase) * r.lateralAmplitudeM * envelope +
-      Math.sin(t * Math.PI * 2 * r.switchbackCycles * 2.7 + wigglePhase) * r.wiggleAmplitudeM * envelope
+      Math.sin(t * Math.PI * 2 * r.switchbackCycles * 2.7 + wigglePhase) * r.wiggleAmplitudeM * envelope +
+      Math.cos(t * Math.PI * 2 * (r.switchbackCycles * 0.5 + 1.2) + twistPhase) * (r.lateralAmplitudeM * twistScale) * envelope
     );
   };
+  const climbProfile = SURFACE_CLIMB_PROFILES[r.surfaceSet] ?? NODE_CLIMB;
   const climbAt = (t: number): number => {
     for (let i = 0; i < NODE_T.length - 1; i++) {
       if (t <= NODE_T[i + 1]) {
@@ -139,7 +198,7 @@ export function generateLevelRoadGraph(level: LevelSpec): RoadGraphSpec {
         // Linear between nodes: constant segment grade. (Smoothstep peaked
         // at 1.5x segment grade — 26% local grades trucks could not climb;
         // the Catmull-Rom sampler smooths node joins on its own.)
-        return lerp(NODE_CLIMB[i], NODE_CLIMB[i + 1], u);
+        return lerp(climbProfile[i], climbProfile[i + 1], u);
       }
     }
     return 1;

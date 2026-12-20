@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-12-20T16:44:11.512Z",
+  "note": "Headless Chromium + SwiftShader CPU WebGL2. FPS/frame times reflect software rasterization, NOT physical Mac/iPhone GPU.",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "captures": {
+    "menu": {
+      "version": "v0.9.7",
+      "levelCount": 0,
+      "hasHindiToggle": false
+    },
+    "tutorialEn": {
+      "title": "Off-Road Survival Guide",
+      "hasDevanagari": false,
+      "hasHindiBtn": false
+    },
+    "himalayanChase": {
+      "cameraMode": "chase",
+      "drawCalls": null,
+      "activeChunks": null
+    }
+  }
+}

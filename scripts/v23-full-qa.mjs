@@ -177,13 +177,11 @@ try {
 
     await page.click('[data-testid="settings-tab-accessibility"]');
     await wait(200);
-    await page.click('[data-testid="settings-lang-hi"]');
-    await wait(200);
     await page.click('[data-testid="settings-open-tutorial"]');
     await page.waitForSelector('[data-testid="tutorial-modal"]', { timeout: 15000 });
     await wait(350);
 
-    const tutorialHindiInfo = await page.evaluate(() => {
+    const tutorialEnglishInfo = await page.evaluate(() => {
       const modal = document.querySelector('[data-testid="tutorial-modal"] .dr-m13-modal');
       const title = document.querySelector('#tutorial-modal-title')?.textContent?.trim() ?? '';
       const closeBtn = document.querySelector('[data-testid="tutorial-close"]')?.getBoundingClientRect();
@@ -193,7 +191,7 @@ try {
         : getComputedStyle(document.documentElement).getPropertyValue('--dr-ui-scale').trim();
       const listEl = document.querySelector('.dr-tut-list');
       const listFontPx = listEl ? Math.round(parseFloat(getComputedStyle(listEl).fontSize) * 10) / 10 : 0;
-      const hasDevanagari = /[\u0900-\u097F]/.test(title);
+      const hasDevanagari = /[\u0900-\u097F]/.test(document.querySelector('[data-testid="tutorial-modal"]')?.textContent ?? '');
       return {
         title,
         hasDevanagari,
@@ -204,9 +202,9 @@ try {
         horizontalOverflowPx: modal ? Math.max(0, Math.round(modal.scrollWidth - modal.clientWidth)) : -1,
       };
     });
-    await page.screenshot({ path: `${SHOT_DIR}/v23-tutorial-hindi-1280.png`, timeout: 60000 });
-    report.captures.tutorialHindi = tutorialHindiInfo;
-    console.log('Captured v23-tutorial-hindi-1280.png', JSON.stringify(tutorialHindiInfo));
+    await page.screenshot({ path: `${SHOT_DIR}/v23-tutorial-en-1280.png`, timeout: 60000 });
+    report.captures.tutorialEnglish = tutorialEnglishInfo;
+    console.log('Captured v23-tutorial-en-1280.png', JSON.stringify(tutorialEnglishInfo));
 
     await ctx.close();
   }

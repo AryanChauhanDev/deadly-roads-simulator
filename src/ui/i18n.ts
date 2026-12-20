@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type AppLanguage = 'en' | 'hi';
+export type AppLanguage = 'en';
 
 export const LANGUAGE_STORAGE_KEY = 'dr-language-v1';
 export const LANGUAGE_CHANGED_EVENT = 'dr-language-changed';
@@ -13,7 +13,6 @@ export interface LanguageOption {
 
 export const SUPPORTED_LANGUAGES: readonly LanguageOption[] = [
   { id: 'en', label: 'English', nativeLabel: 'English' },
-  { id: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी' },
 ] as const;
 
 const EN_TRANSLATIONS = {
@@ -157,152 +156,13 @@ const EN_TRANSLATIONS = {
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
 
-const HI_TRANSLATIONS: Record<TranslationKey, string> = {
-  // Core menu actions
-  'menu.continue': 'यात्रा जारी रखें',
-  'menu.drive': 'ड्राइव',
-  'menu.contracts': 'अनुबंध',
-  'menu.garage': 'गैराज',
-  'menu.settings': 'सेटिंग्स',
-  'menu.worldMap': 'मार्ग मानचित्र',
-  'menu.tutorial': 'पहाड़ी गाइड',
-  'menu.touchLayout': 'टच लेआउट',
-  'menu.language': 'भाषा',
-  'menu.resume': 'फिर शुरू करें',
-  'menu.mainMenu': 'मुख्य मेनू',
-  'menu.close': 'बंद करें',
-  'menu.cancel': 'रद्द करें',
-  'menu.apply': 'लागू करें',
-  'menu.reset': 'रीसेट',
-  'menu.confirm': 'पुष्टि करें',
-
-  // HUD telemetry labels
-  'hud.speed': 'गति',
-  'hud.rpm': 'आरपीएम',
-  'hud.gear': 'गियर',
-  'hud.fuel': 'ईंधन',
-  'hud.airPressure': 'एयर पीएसआई',
-  'hud.brakeHeat': 'ब्रेक ताप',
-  'hud.altitude': 'ऊंचाई',
-  'hud.grade': 'ढलान',
-  'hud.cliffDist': 'खाई दूरी',
-  'hud.nextStop': 'अगला पड़ाव',
-  'hud.lowRange': '4L लो',
-  'hud.diffLock': 'डिफ लॉक',
-  'hud.awd': 'AWD',
-  'hud.retarder': 'रिटार्डर',
-  'hud.parkBrake': 'पार्क ब्रेक',
-  'hud.lights': 'लाइट्स',
-  'hud.wipers': 'वाइपर',
-  'hud.doors': 'दरवाज़े',
-  'hud.horn': 'हॉर्न',
-  'hud.hazards': 'हैज़र्ड',
-  'hud.camera': 'कैमरा',
-  'hud.openMap': 'नक्शा',
-
-  // Critical warnings
-  'warn.cliffDanger': 'खाई करीब है — पहाड़ी दीवार की ओर रहें',
-  'warn.lowAir': 'एयर प्रेशर कम है — ब्रेक से पहले दबाव बनने दें',
-  'warn.brakeFade': 'ब्रेक गर्म हो रहे हैं — रिटार्डर चालू करें',
-  'warn.handbrakeOn': 'पार्किंग ब्रेक लगा है — चलने के लिए हटाएँ',
-  'warn.doorsOpen': 'दरवाज़े खुले हैं — चलने से पहले बंद करें',
-  'warn.neutralGear': 'न्यूट्रल में है — गियर लगाएँ',
-  'warn.fuelEmpty': 'ईंधन समाप्त — गैराज में ईंधन भरें',
-  'warn.rockfallBlocked': 'आगे मार्ग बंद — भूस्खलन खतरा',
-  'warn.steepGrade': 'तीखी चढ़ाई — 4L लो रेंज लगाएँ',
-
-  // World Map modal
-  'map.title': 'अभियान मार्ग मानचित्र',
-  'map.subtitle': 'वास्तविक मार्ग ज्यामिति, ऊंचाई प्रोफ़ाइल और लाइव स्थिति',
-  'map.closeMap': 'मानचित्र बंद करें',
-  'map.zoomIn': 'ज़ूम इन',
-  'map.zoomOut': 'ज़ूम आउट',
-  'map.recenter': 'केंद्रित करें',
-  'map.clearWaypoint': 'वेपॉइंट हटाएँ',
-  'map.customWaypoint': 'कस्टम वेपॉइंट',
-  'map.clickHint': 'वेपॉइंट हेतु क्लिक करें · खिसकाने हेतु ड्रैग या तीर कुंजी',
-  'map.legendTitle': 'मानचित्र संकेत',
-  'map.legendMain': 'मुख्य मार्ग',
-  'map.legendAlt': 'वैकल्पिक रिज',
-  'map.legendClosed': 'बंद · भूस्खलन',
-  'map.legendBay': 'पासिंग बे',
-  'map.legendNextStop': 'अगला पड़ाव',
-  'map.legendWaypoint': 'वेपॉइंट',
-  'map.legendPlayer': 'आपका वाहन',
-  'map.elevationProfile': 'ऊंचाई प्रोफ़ाइल',
-  'map.totalLength': 'मार्ग लंबाई',
-  'map.elevationSpan': 'ऊंचाई अंतर',
-  'map.waypointDist': 'वेपॉइंट दूरी',
-  'map.statusClear': 'सभी मार्ग खंड खुले हैं',
-  'map.statusClosedCount': '{count} मार्ग खंड बंद (भूस्खलन)',
-  'map.closedBadge': 'बंद',
-
-  // Touch Layout Editor modal
-  'touch.title': 'टच लेआउट संपादक',
-  'touch.subtitle': 'दिशा के अनुसार सुरक्षित स्थान, आकार और पारदर्शिता सेट करें',
-  'touch.landscape': 'लैंडस्केप',
-  'touch.portrait': 'पोर्ट्रेट',
-  'touch.presets': 'प्रीसेट',
-  'touch.presetStandard': 'मानक',
-  'touch.presetLeftHanded': 'बायाँ हाथ',
-  'touch.presetLargeAccessible': 'बड़ा सुलभ',
-  'touch.presetCompact': 'कॉम्पैक्ट',
-  'touch.groupWheel': 'स्टीयरिंग व्हील',
-  'touch.groupPedals': 'गैस व ब्रेक पेडल',
-  'touch.groupGears': 'गियर व पार्क ब्रेक',
-  'touch.groupVehDrawer': 'वाहन पैनल व हॉर्न',
-  'touch.groupCluster': 'गति / गियर मीटर',
-  'touch.selectedControl': 'चयनित नियंत्रण',
-  'touch.size': 'आकार',
-  'touch.opacity': 'पारदर्शिता',
-  'touch.position': 'स्थान',
-  'touch.snapGrid': '8px ग्रिड स्नैप',
-  'touch.nudge': 'हल्का खिसकाएँ',
-  'touch.undo': 'पूर्ववत',
-  'touch.redo': 'पुनः करें',
-  'touch.resetSelected': 'चयन रीसेट',
-  'touch.resetAll': 'सभी रीसेट',
-  'touch.apply': 'लेआउट लागू करें',
-  'touch.cancel': 'रद्द करें',
-  'touch.overlapWarning': 'नियंत्रण ओवरलैप मिला: {pairs}',
-  'touch.safeAreaNotice': 'स्क्रीन सुरक्षित क्षेत्र में समायोजित',
-  'touch.noOverlaps': 'कोई ओवरलैप नहीं है',
-
-  // Tutorial / Survival Guide modal
-  'tutorial.title': 'पहाड़ी ड्राइविंग गाइड',
-  'tutorial.subtitle': 'हिमालयी भारी वाहन संचालन निर्देश',
-  'tutorial.stepCounter': 'चरण {current} / {total}',
-  'tutorial.prev': 'पिछला',
-  'tutorial.next': 'अगला',
-  'tutorial.finish': 'गाइड समाप्त करें',
-  'tutorial.step1Title': 'खाई मार्ग और पासिंग बे',
-  'tutorial.step1Lead': 'पहाड़ी सड़कें 4.2 से 6.0 मीटर चौड़ी हैं और बाहर कोई रेलिंग नहीं है।',
-  'tutorial.step1Point1': 'अंधे मोड़ों पर पहाड़ी दीवार के करीब चलें और खाई दूरी मीटर पर नज़र रखें।',
-  'tutorial.step1Point2': 'तीखे मोड़ से पहले एयर हॉर्न बजाएँ ताकि सामने वाला वाहन समय पर रुक सके।',
-  'tutorial.step1Point3': 'सामने से बड़े ट्रक आने पर दीवार की ओर बने पासिंग बे में रुककर रास्ता दें।',
-  'tutorial.step2Title': 'हेवी ड्राइवट्रेन और पहाड़ी ब्रेक',
-  'tutorial.step2Lead': 'तीखी ढलान से पहले लो-रेंज गियर और एयर ब्रेक समझ लें।',
-  'tutorial.step2Point1': '10% से अधिक चढ़ाई पर 4L लो रेंज और कीचड़ या बजरी में DIFF लॉक लगाएँ।',
-  'tutorial.step2Point2': 'पिछले पहिए फिसलने पर गीले या ढीले मार्ग पर AWD चालू करें।',
-  'tutorial.step2Point3': 'उतराई में ब्रेक गर्म होने से बचाने और एयर PSI बनाए रखने हेतु रिटार्डर चलाएँ।',
-  'tutorial.step3Title': 'बस यात्री और माल अनुबंध',
-  'tutorial.step3Lead': 'क्रेडिट और अपग्रेड पाने के लिए अनुबंध सुरक्षित पूरा करें।',
-  'tutorial.step3Point1': 'बस मार्गों में पड़ाव पर दरवाज़े खोलने से पहले वाहन को पूर्णतः (0 km/h) रोकें।',
-  'tutorial.step3Point2': 'संतुलित स्टीयरिंग और कोमल ब्रेकिंग से माल सुरक्षित रहता है व S/A रेटिंग मिलती है।',
-  'tutorial.step3Point3': 'यात्राओं के बीच गैराज में ईंधन भरवाएँ, मरम्मत कराएँ और अपग्रेड लगाएँ।',
-  'tutorial.step4Title': 'लाइव नियंत्रण और मोबाइल मल्टी-टच',
-  'tutorial.step4Lead': 'नीचे दी गई कुंजियाँ आपकी वर्तमान सेटिंग्स से लाइव ली गई हैं।',
-  'tutorial.liveKeymap': 'वर्तमान कीबोर्ड नियंत्रण',
-  'tutorial.mobileNote': 'मल्टी-टच एक साथ स्टीयरिंग और ब्रेक/गैस पेडल संभालता है। टच लेआउट संपादक से बटन स्थान कभी भी बदलें।',
-};
 
 export const TRANSLATIONS: Readonly<Record<AppLanguage, Readonly<Record<TranslationKey, string>>>> = {
   en: EN_TRANSLATIONS,
-  hi: HI_TRANSLATIONS,
 };
 
 export function isAppLanguage(value: unknown): value is AppLanguage {
-  return value === 'en' || value === 'hi';
+  return value === 'en';
 }
 
 export function getAllTranslationKeys(): readonly TranslationKey[] {

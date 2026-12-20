@@ -149,6 +149,58 @@ export interface LevelMissionDisplay {
   routeLabel: string;
 }
 
+interface CustomLevelMissionCopy {
+  cargoTitle: string;
+  cargoSubtitle: (destName: string) => string;
+  passengerTitle: string;
+  passengerSubtitle: (startName: string, destName: string) => string;
+  freeRoamTitle: string;
+  freeRoamSubtitle: (regionLabel: string) => string;
+}
+
+const LEVEL_MISSION_COPY: Readonly<Partial<Record<LevelSpec['id'], CustomLevelMissionCopy>>> = {
+  'sach-pass': {
+    cargoTitle: 'Sach Pass Glacial Cornice Supply Run',
+    cargoSubtitle: (dest) => `High-altitude winter rations haul to ${dest}`,
+    passengerTitle: 'Sach Pass Glacial Cornice Express',
+    passengerSubtitle: (start, dest) => `Blizzard cornice coach · ${start} to ${dest}`,
+    freeRoamTitle: 'Sach Pass Glacial Cornice Free Roam',
+    freeRoamSubtitle: (region) => `Glacial hairpin expedition on ${region}`,
+  },
+  'yungas-death-road': {
+    cargoTitle: 'Yungas Mist Abyss Freight Run',
+    cargoSubtitle: (dest) => `Heavy wet-clay cliffside cargo to ${dest}`,
+    passengerTitle: 'Yungas Mist Abyss Express',
+    passengerSubtitle: (start, dest) => `Cloud-forest cliff coach · ${start} to ${dest}`,
+    freeRoamTitle: 'Yungas Mist Abyss Free Roam',
+    freeRoamSubtitle: (region) => `Andean abyss expedition on ${region}`,
+  },
+  'spiti-gorge': {
+    cargoTitle: 'Spiti Shale Gorge Supply Convoy',
+    cargoSubtitle: (dest) => `Loose-shale canyon haul across twin fords to ${dest}`,
+    passengerTitle: 'Spiti Shale Gorge Express',
+    passengerSubtitle: (start, dest) => `Cold-desert gorge shuttle · ${start} to ${dest}`,
+    freeRoamTitle: 'Spiti Shale Gorge Free Roam',
+    freeRoamSubtitle: (region) => `High-altitude shale canyon run on ${region}`,
+  },
+  'karakoram-glacier': {
+    cargoTitle: 'Karakoram Glacier Track Expedition',
+    cargoSubtitle: (dest) => `Extreme +16% granite-chasm freight to ${dest}`,
+    passengerTitle: 'Karakoram Glacier Track Express',
+    passengerSubtitle: (start, dest) => `Moraine & glacier coach · ${start} to ${dest}`,
+    freeRoamTitle: 'Karakoram Glacier Track Free Roam',
+    freeRoamSubtitle: (region) => `High Karakoram traverse along ${region}`,
+  },
+  'siberia-mud-bog': {
+    cargoTitle: 'Siberian Taiga Mudway Timber Haul',
+    cargoSubtitle: (dest) => `Deep mud-rut logistics convoy to ${dest}`,
+    passengerTitle: 'Siberian Taiga Mudway Express',
+    passengerSubtitle: (start, dest) => `Twilight taiga overland coach · ${start} to ${dest}`,
+    freeRoamTitle: 'Siberian Taiga Mudway Free Roam',
+    freeRoamSubtitle: (region) => `Permafrost timber-track run on ${region}`,
+  },
+};
+
 /**
  * Map a mission template to active-level-accurate titles and stop labels
  * while preserving the exact canonical titles on Himalayan Pass.
@@ -169,23 +221,26 @@ export function resolveMissionDisplayForLevel(
     };
   }
 
+  const custom = LEVEL_MISSION_COPY[level.id];
   if (mission.type === 'cargo') {
     return {
-      title: `${level.name} Supply Run`,
-      subtitle: `Heavy cargo convoy to ${destName}`,
+      title: custom?.cargoTitle ?? `${level.name} Supply Run`,
+      subtitle: custom?.cargoSubtitle(destName) ?? `Heavy cargo convoy to ${destName}`,
       routeLabel,
     };
   }
   if (mission.type === 'passenger') {
     return {
-      title: `${level.name} Express`,
-      subtitle: `Scheduled passenger coach · ${startName} to ${destName}`,
+      title: custom?.passengerTitle ?? `${level.name} Express`,
+      subtitle:
+        custom?.passengerSubtitle(startName, destName) ??
+        `Scheduled passenger coach · ${startName} to ${destName}`,
       routeLabel,
     };
   }
   return {
-    title: `${level.name} Free Roam`,
-    subtitle: `Open expedition on ${level.regionLabel}`,
+    title: custom?.freeRoamTitle ?? `${level.name} Free Roam`,
+    subtitle: custom?.freeRoamSubtitle(level.regionLabel) ?? `Open expedition on ${level.regionLabel}`,
     routeLabel,
   };
 }
