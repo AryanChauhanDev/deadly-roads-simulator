@@ -1,6 +1,10 @@
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Vec3 } from '../schemas/index.ts';
 
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
 // The first few turns get the sculpted batch; the rest of the route keeps the
 // existing silhouettes at every LOD. Distance is measured from the graph's
 // actual start, not a hardcoded scene position.
@@ -49,19 +53,23 @@ export function buildOpeningPineCanopy(seed: number): VertexData {
   const vertex = (
     x: number, y: number, z: number, shade: number,
     nx: number, ny: number, nz: number,
+    uCoord?: number, vCoord?: number,
   ) => {
     positions.push(x, y, z);
-    // Directional planar mapping keeps the procedural foliage normal
-    // usable without introducing a cylindrical UV seam.
-    uvs.push(0.5 + x * 0.23 + z * 0.16, (y + 2.7) / 6.0 + z * 0.11);
-    // Rich Himalayan deodar needle palette: cool shadowed cyan-pine depths,
-    // deep blue-green mid-boughs, and sunlit warm olive-emerald shelf tops.
+    // Map each drooping bough skirt radially onto the botanical conifer needle
+    // texture so the opening canopy reads as feathered deodar branches rather
+    // than flat stretched triangles.
+    const radialU = uCoord ?? clamp01(0.5 + x * 0.21 + z * 0.15);
+    const radialV = vCoord ?? clamp01((y + 2.84) / 6.2);
+    uvs.push(radialU, radialV);
+    // Natural Himalayan deodar needle shading: deep shadowed inner whorls
+    // contrasting with sunlit olive-spruce bough tips (no neon cartoon green).
     const warm = Math.max(0, shade - 0.58);
     const coolDepth = Math.max(0, 0.45 - shade);
     colors.push(
-      shade * (0.60 + warm * 0.62 - coolDepth * 0.14),
-      shade * (0.98 + warm * 0.06),
-      shade * (0.76 + coolDepth * 0.22 - warm * 0.32),
+      shade * (0.76 + warm * 0.34 - coolDepth * 0.1),
+      shade * (0.92 + warm * 0.08),
+      shade * (0.74 + coolDepth * 0.16 - warm * 0.22),
       1,
     );
     const inv = 1 / Math.max(1e-5, Math.hypot(nx, ny, nz));

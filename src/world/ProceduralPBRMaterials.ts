@@ -323,6 +323,8 @@ interface TexturePair {
   albedo: Texture;
   /** Tangent-space normal map. */
   bump: Texture;
+  /** Optional dedicated CC0 roughness map (grayscale in green channel). */
+  rough?: Texture;
 }
 
 export type SurfaceMaterialKey =
@@ -767,34 +769,51 @@ float drRoughRatio = 1.0;
   vec4 drSnowTex = texture2D(drSnowAlbedoSampler, ${uv(L.snow)});
   vec4 drAsphaltTex = texture2D(drAsphaltAlbedoSampler, ${uv(L.asphalt)});
 
-  vec4 drDetail = drGravelTex * wGravel + drRockTex * wRock + drScreeTex * wScree
-    + drMudTex * wMud + drGrassTex * wGrass + drSnowTex * wSnow + drAsphaltTex * wAsphalt;
-  drDetail.rgb *= 0.92 + drBreak * 0.55;
-  // Saturation lift on the detail layer only (vertex colors carry identity;
-  // this stops mip-averaged detail greying the whole mountainside).
-  float drDetailLum = dot(drDetail.rgb, vec3(0.299, 0.587, 0.114));
-  drDetail.rgb = mix(vec3(drDetailLum), drDetail.rgb, 1.22);
+  // Re-expose dark CC0 photogrammetry JPG carriers so cliffs, forest turf,
+  // and gravel roads read bright, crisp, and sunlit instead of muddy brown.
+  vec3 drGravelLift = clamp(drGravelTex.rgb * 1.24 + vec3(0.04, 0.038, 0.034), 0.0, 1.0);
+  vec3 drRockLift = clamp(drRockTex.rgb * 1.95 + vec3(0.095, 0.10, 0.115), 0.0, 1.0);
+  vec3 drMudLift = clamp(drMudTex.rgb * 1.42 + vec3(0.03, 0.024, 0.018), 0.0, 1.0);
+  vec3 drGrassLift = clamp(drGrassTex.rgb * 1.62 + vec3(0.04, 0.058, 0.036), 0.0, 1.0);
 
-  // Puddles: reflective patches grow on flat road (gravel/mud) with wetness.
-  float drFlat = 1.0 - smoothstep(0.03, 0.14, drSlope);
-  float drPuddle = smoothstep(0.45, 0.85, drWetness) * drFlat * (wGravel + wMud + wAsphalt)
-    * smoothstep(0.3, 0.62, (0.92 - drMacro) * 1.9 + wMud * 0.45);
-  drDetail.rgb *= 1.0 - drPuddle * 0.28;
-  drDetail.a = mix(drDetail.a, 0.055, drPuddle * 0.92);
+  vec4 drDetail = vec4(drGravelLift, drGravelTex.a) * wGravel
+    + vec4(drRockLift, drRockTex.a) * wRock
+    + drScreeTex * wScree
+    + vec4(drMudLift, drMudTex.a) * wMud
+    + vec4(drGrassLift, drGrassTex.a) * wGrass
+    + drSnowTex * wSnow
+    + drAsphaltTex * wAsphalt;
+  drDetail.rgb *= 0.96 + drBreak * 0.44;
+  // Photorealistic cliff schist/granite lift: crisp sunlit ridge highlights.
+  float drRockSun = clamp(geometricNormalW.y * 0.65 + 0.35, 0.40, 1.0);
+  drDetail.rgb = mix(drDetail.rgb, drDetail.rgb * (1.14 + drRockSun * 0.16) + vec3(0.04, 0.044, 0.052), wRock * 0.72);
+  // Crisp sunlit alpine snow: keep snow luminous with cool blue-white micro-sheen.
+  drDetail.rgb = mix(drDetail.rgb, max(drDetail.rgb * 1.15, vec3(0.84, 0.89, 0.96)), wSnow * 0.62);
+  drDetail.a = mix(drDetail.a, 0.48, wSnow * 0.55);
+  // Natural desaturated micro-contrast (avoids cartoon oversaturation while
+  // keeping photogrammetry detail crisp at driving distance).
+  float drDetailLum = dot(drDetail.rgb, vec3(0.299, 0.587, 0.114));
+  drDetail.rgb = mix(vec3(drDetailLum), drDetail.rgb, 1.08);
+
+  // Puddles & wet-road sheen: reflective patches grow on flat road with wetness.
+  float drFlat = 1.0 - smoothstep(0.03, 0.15, drSlope);
+  float drPuddle = smoothstep(0.32, 0.82, drWetness) * drFlat * (wGravel + wMud + wAsphalt)
+    * smoothstep(0.26, 0.58, (0.94 - drMacro) * 1.95 + wMud * 0.48);
+  drDetail.rgb *= 1.0 - drPuddle * 0.26;
+  drDetail.a = mix(drDetail.a, 0.045, drPuddle * 0.94);
 
   vec2 drNormalXY = vec2(0.0);
   #ifdef BUMP
     drNormalXY = (texture2D(bumpSampler, drUv).xy * 2.0 - 1.0) * wGravel
-      + (texture2D(drRockNormalSampler, ${uv(L.rock)}).xy * 2.0 - 1.0) * wRock
+      + (texture2D(drRockNormalSampler, ${uv(L.rock)}).xy * 2.0 - 1.0) * wRock * 1.18
       + (texture2D(drScreeNormalSampler, ${uv(L.scree)}).xy * 2.0 - 1.0) * wScree
-      + (texture2D(drMudNormalSampler, ${uv(L.mud)}).xy * 2.0 - 1.0) * wMud
+      + (texture2D(drMudNormalSampler, ${uv(L.mud)}).xy * 2.0 - 1.0) * wMud * 1.12
       + (texture2D(drGrassNormalSampler, ${uv(L.grass)}).xy * 2.0 - 1.0) * wGrass
       + (texture2D(drAsphaltNormalSampler, ${uv(L.asphalt)}).xy * 2.0 - 1.0) * wAsphalt;
-    drNormalXY *= mix(1.05, 0.22, drPuddle);
+    drNormalXY *= mix(1.08, 0.18, drPuddle);
   #endif
-  // Cavity shading: crevices/joints darken even where the sun is diffuse,
-  // which is what makes relief read at distance. Fades in puddles.
-  drDetail.rgb *= 1.0 - clamp(length(drNormalXY), 0.0, 1.0) * 0.22 * (1.0 - drPuddle);
+  // Crisp crevice AO: darken tight fractures without muddying sunlit rock faces.
+  drDetail.rgb *= 1.0 - clamp(length(drNormalXY), 0.0, 1.0) * 0.16 * (1.0 - drPuddle);
 
   surfaceAlbedo *= drDetail.rgb / max(drGravelTex.rgb, vec3(0.25));
   drRoughRatio = drDetail.a / max(drGravelTex.a, 0.2);
@@ -919,6 +938,8 @@ export class ProceduralPBRMaterials {
   public readonly pineFoliageMaterial: PBRMaterial;
   public readonly shrubMaterial: PBRMaterial;
   public readonly boulderMaterial: PBRMaterial;
+  public readonly timberMaterial: PBRMaterial;
+  public readonly steelMaterial: PBRMaterial;
   /** Wall-clock time spent generating all procedural textures (ms). */
   public readonly generationTimeMs: number;
 
@@ -938,14 +959,24 @@ export class ProceduralPBRMaterials {
     for (const kind of Object.keys(SURFACE_SETS) as SurfaceMaterialKey[]) {
       sets[kind] = this.createSurfaceTexturePair(scene, kind, bank);
     }
-    // CC0 photographic PBR (Poly Haven, CC0 — see docs/OPEN_SOURCE_REFERENCES.md):
-    // real rock/gravel/bark detail replaces procedural painters where the
-    // Minecraft/blocky look was worst. Downscaled to 512px, ~430 KB total.
-    const cc0Rock = this.createCc0TexturePair(scene, 'rock_face', SURFACE_SETS.schistRock.uvScale);
+    // CC0 photogrammetry PBR (Poly Haven, CC0 — see docs/OPEN_SOURCE_REFERENCES.md Entry 247):
+    // real cliff rock, mud, alpine snow, forest floor, weathered timber, rusted steel,
+    // gravel, and tree bark replace flat procedural textures. Self-hosted 512px JPEGs
+    // with automatic procedural fallback if loading is unavailable.
+    const cc0Cliff = this.createCc0TexturePair512(scene, 'cliff', SURFACE_SETS.schistRock.uvScale, sets.schistRock);
+    const cc0Mud = this.createCc0TexturePair512(scene, 'mud', SURFACE_SETS.wetMud.uvScale, sets.wetMud);
+    const cc0Snow = this.createCc0TexturePair512(scene, 'snow', SURFACE_SETS.snow.uvScale, sets.snow);
+    const cc0Forest = this.createCc0TexturePair512(scene, 'forest', SURFACE_SETS.alpineGrass.uvScale, sets.alpineGrass);
+    const cc0Timber = this.createCc0TexturePair512(scene, 'timber', 2.4, sets.schistRock);
+    const cc0Steel = this.createCc0TexturePair512(scene, 'steel', 2.4, sets.asphalt);
     const cc0Gravel = this.createCc0TexturePair(scene, 'gravelly_sand', SURFACE_SETS.gravel.uvScale);
     const cc0Bark = this.createCc0TexturePair(scene, 'tree_bark_03', 2.2);
-    sets.schistRock = cc0Rock;
+    sets.schistRock = cc0Cliff;
+    sets.wetMud = cc0Mud;
+    sets.snow = cc0Snow;
+    sets.alpineGrass = cc0Forest;
     sets.gravel = cc0Gravel;
+    const botanicalConifer = this.createBotanicalConiferTextures(scene);
     const waterTextures = this.createWaterCrossingTextures(scene, bank);
     this.waterAlbedo = waterTextures.albedo;
     this.waterBump = waterTextures.bump;
@@ -980,7 +1011,7 @@ export class ProceduralPBRMaterials {
 
     this.schistRockMaterial = this.buildPbrMaterial(
       scene, 'mat-schist-rock', sets.schistRock,
-      new Color3(0.42, 0.4, 0.37), 0.92, 0.9, 0.42,
+      new Color3(0.56, 0.55, 0.53), 0.9, 0.95, 0.44,
     );
 
     this.gravelMaterial = this.buildPbrMaterial(
@@ -1051,6 +1082,7 @@ export class ProceduralPBRMaterials {
     this.waterCrossingMaterial.roughness = 0.08;
     this.waterCrossingMaterial.specularIntensity = 1.15;
     this.waterCrossingMaterial.alpha = 0.74;
+    this.waterCrossingMaterial.maxSimultaneousLights = 6;
     this.waterCrossingMaterial.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     this.waterCrossingMaterial.backFaceCulling = false;
     this.materials.push(this.waterCrossingMaterial);
@@ -1071,44 +1103,69 @@ export class ProceduralPBRMaterials {
     this.pineTrunkMaterial.metallic = 0.0;
     this.pineTrunkMaterial.roughness = 0.98;
     this.pineTrunkMaterial.specularIntensity = 0.25;
+    this.pineTrunkMaterial.maxSimultaneousLights = 6;
     this.materials.push(this.pineTrunkMaterial);
 
+    // Botanical alpha-cutout conifer foliage (Himalayan deodar / spruce):
+    // 512x512 individual needle-branch alpha-cutout texture + tangent normal map
+    // kills flat solid-green polygon silhouettes while staying single-pass ALPHATEST.
     this.pineFoliageMaterial = new PBRMaterial('mat-pine-foliage', scene);
-    // M5: needle-speckle albedo so canopies stop reading as flat cones.
-    this.pineFoliageMaterial.albedoTexture = sets.alpineGrass.albedo;
-    this.pineFoliageMaterial.albedoColor = new Color3(0.34, 0.62, 0.34);
+    this.pineFoliageMaterial.albedoTexture = botanicalConifer.albedo;
+    this.pineFoliageMaterial.useAlphaFromAlbedoTexture = true;
+    this.pineFoliageMaterial.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    this.pineFoliageMaterial.alphaCutOff = 0.42;
+    this.pineFoliageMaterial.backFaceCulling = false;
+    this.pineFoliageMaterial.albedoColor = new Color3(0.88, 0.96, 0.82);
     // Canopy local Y spans roughly -3.3..3.3 (see pineCanopyMesh).
     this.windPlugins.push(new WindSwayPlugin(this.pineFoliageMaterial, 0.055, -3.3, 6.6));
-    this.pineFoliageMaterial.bumpTexture = sets.alpineGrass.bump;
+    this.pineFoliageMaterial.bumpTexture = botanicalConifer.bump;
+    this.pineFoliageMaterial.bumpTexture.level = 0.85;
     this.pineFoliageMaterial.metallic = 0.0;
-    this.pineFoliageMaterial.roughness = 0.88;
-    this.pineFoliageMaterial.specularIntensity = 0.35;
+    this.pineFoliageMaterial.roughness = 0.84;
+    this.pineFoliageMaterial.specularIntensity = 0.32;
     this.pineFoliageMaterial.sheen.isEnabled = true;
-    this.pineFoliageMaterial.sheen.intensity = 0.45;
-    this.pineFoliageMaterial.sheen.color = new Color3(0.35, 0.55, 0.3);
-    this.pineFoliageMaterial.sheen.roughness = 0.55;
+    this.pineFoliageMaterial.sheen.intensity = 0.38;
+    this.pineFoliageMaterial.sheen.color = new Color3(0.42, 0.54, 0.34);
+    this.pineFoliageMaterial.sheen.roughness = 0.58;
+    this.pineFoliageMaterial.maxSimultaneousLights = 6;
     this.materials.push(this.pineFoliageMaterial);
 
     this.shrubMaterial = new PBRMaterial('mat-alpine-shrub', scene);
-    this.shrubMaterial.albedoColor = new Color3(0.11, 0.19, 0.08);
-    this.shrubMaterial.bumpTexture = sets.alpineGrass.bump;
+    this.shrubMaterial.albedoTexture = botanicalConifer.albedo;
+    this.shrubMaterial.useAlphaFromAlbedoTexture = true;
+    this.shrubMaterial.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    this.shrubMaterial.alphaCutOff = 0.38;
+    this.shrubMaterial.albedoColor = new Color3(0.58, 0.66, 0.46);
+    this.shrubMaterial.bumpTexture = botanicalConifer.bump;
+    this.shrubMaterial.bumpTexture.level = 0.78;
     this.shrubMaterial.metallic = 0.0;
-    this.shrubMaterial.roughness = 0.9;
-    this.shrubMaterial.specularIntensity = 0.3;
+    this.shrubMaterial.roughness = 0.88;
+    this.shrubMaterial.specularIntensity = 0.28;
     this.shrubMaterial.sheen.isEnabled = true;
-    this.shrubMaterial.sheen.intensity = 0.3;
-    this.shrubMaterial.sheen.color = new Color3(0.45, 0.52, 0.28);
-    this.shrubMaterial.sheen.roughness = 0.6;
-    // Double-sided: grass-tuft blade cards share this material.
+    this.shrubMaterial.sheen.intensity = 0.28;
+    this.shrubMaterial.sheen.color = new Color3(0.45, 0.52, 0.3);
+    this.shrubMaterial.sheen.roughness = 0.62;
+    // Double-sided: grass-tuft & scrub bough cards share this material.
     this.shrubMaterial.backFaceCulling = false;
+    this.shrubMaterial.maxSimultaneousLights = 6;
     // Shrub/tuft local Y spans roughly -0.7..0.7 / 0..0.62.
     this.windPlugins.push(new WindSwayPlugin(this.shrubMaterial, 0.035, -0.4, 1.1));
     this.materials.push(this.shrubMaterial);
 
     this.boulderMaterial = this.buildPbrMaterial(
       scene, 'mat-rockfall-boulder', sets.schistRock,
-      new Color3(0.4, 0.38, 0.35), 0.9, 0.9, 0.42,
+      new Color3(0.54, 0.52, 0.49), 0.88, 0.95, 0.42,
     );
+
+    this.timberMaterial = this.buildPbrMaterial(
+      scene, 'mat-cc0-timber', cc0Timber,
+      new Color3(0.84, 0.78, 0.7), 0.86, 0.85, 0.28,
+    );
+    this.steelMaterial = this.buildPbrMaterial(
+      scene, 'mat-cc0-steel', cc0Steel,
+      new Color3(0.76, 0.72, 0.68), 0.68, 0.85, 0.62,
+    );
+    this.steelMaterial.metallic = 0.62;
   }
 
   public getWetness(): number {
@@ -1124,11 +1181,21 @@ export class ProceduralPBRMaterials {
   public applyLevelPalette(palette: LevelPalette): void {
     const set = (mat: PBRMaterial, rgb: readonly [number, number, number]) =>
       mat.albedoColor.set(rgb[0], rgb[1], rgb[2]);
-    set(this.pineFoliageMaterial, palette.foliageAlbedo);
+    // Lift botanical foliage tint gently so the rich needle branch texture
+    // retains natural olive/spruce depth without crushing to black or neon.
+    this.pineFoliageMaterial.albedoColor.set(
+      clamp(palette.foliageAlbedo[0] * 1.65 + 0.36, 0.38, 0.98),
+      clamp(palette.foliageAlbedo[1] * 1.52 + 0.34, 0.42, 0.98),
+      clamp(palette.foliageAlbedo[2] * 1.55 + 0.30, 0.32, 0.94),
+    );
     this.pineFoliageMaterial.sheen.color.set(
       palette.foliageAlbedo[0], palette.foliageAlbedo[1], palette.foliageAlbedo[2],
     );
-    set(this.shrubMaterial, palette.shrubAlbedo);
+    this.shrubMaterial.albedoColor.set(
+      clamp(palette.shrubAlbedo[0] * 1.45 + 0.24, 0.24, 0.92),
+      clamp(palette.shrubAlbedo[1] * 1.35 + 0.22, 0.26, 0.92),
+      clamp(palette.shrubAlbedo[2] * 1.4 + 0.2, 0.2, 0.88),
+    );
     set(this.pineTrunkMaterial, palette.trunkAlbedo);
     set(this.boulderMaterial, palette.boulderAlbedo);
     set(this.waterCrossingMaterial, palette.waterAlbedo);
@@ -1204,14 +1271,14 @@ export class ProceduralPBRMaterials {
     const bTone = 1 - w * 0.26;
     this.boulderMaterial.albedoColor.set(0.4 * bTone, 0.38 * bTone, 0.35 * bTone);
 
-    // Rain-darkened vegetation (foliage stays matte).
-    const vegTone = 1 - w * 0.18;
-    this.pineFoliageMaterial.albedoColor.set(0.16 * vegTone, 0.31 * vegTone, 0.17 * vegTone);
-    this.shrubMaterial.albedoColor.set(0.29 * vegTone, 0.35 * vegTone, 0.19 * vegTone);
+    // Rain-darkened vegetation (botanical needle texture stays crisp, matte-damp).
+    const vegTone = 1 - w * 0.2;
+    this.pineFoliageMaterial.albedoColor.set(0.68 * vegTone, 0.78 * vegTone, 0.64 * vegTone);
+    this.shrubMaterial.albedoColor.set(0.54 * vegTone, 0.62 * vegTone, 0.44 * vegTone);
     this.pineTrunkMaterial.albedoColor.set(
-      0.32 * (1 - w * 0.3), 0.23 * (1 - w * 0.3), 0.16 * (1 - w * 0.3),
+      0.56 * (1 - w * 0.28), 0.46 * (1 - w * 0.28), 0.38 * (1 - w * 0.28),
     );
-    this.pineTrunkMaterial.roughness = 0.98 - w * 0.3;
+    this.pineTrunkMaterial.roughness = 0.96 - w * 0.32;
 
     this.waterCrossingMaterial.roughness = 0.08 - w * 0.04;
     this.waterCrossingMaterial.alpha = 0.74 + w * 0.1;
@@ -1257,20 +1324,191 @@ export class ProceduralPBRMaterials {
     mat.albedoTexture = tex.albedo;
     mat.bumpTexture = tex.bump;
     mat.bumpTexture.level = bumpLevel;
-    // Roughness is packed in the albedo alpha; metallic factor 0 keeps the
-    // albedo red channel from leaking into metalness.
-    mat.metallicTexture = tex.albedo;
-    mat.useRoughnessFromMetallicTextureAlpha = true;
-    mat.useRoughnessFromMetallicTextureGreen = false;
-    mat.useMetallnessFromMetallicTextureBlue = false;
+    // Roughness: dedicated CC0 roughness map (green channel) when available,
+    // otherwise packed in procedural albedo alpha. Metallic factor stays 0 so
+    // color channels never leak into metalness.
+    if (tex.rough) {
+      mat.metallicTexture = tex.rough;
+      mat.useRoughnessFromMetallicTextureAlpha = false;
+      mat.useRoughnessFromMetallicTextureGreen = true;
+      mat.useMetallnessFromMetallicTextureBlue = false;
+    } else {
+      mat.metallicTexture = tex.albedo;
+      mat.useRoughnessFromMetallicTextureAlpha = true;
+      mat.useRoughnessFromMetallicTextureGreen = false;
+      mat.useMetallnessFromMetallicTextureBlue = false;
+    }
     mat.albedoColor = albedoColor;
     mat.metallic = 0.0;
     mat.roughness = roughness;
     mat.specularIntensity = specularIntensity;
+    mat.maxSimultaneousLights = 6;
     // Ready for the sky system's environment texture when present.
     mat.environmentIntensity = 0.85;
     this.materials.push(mat);
     return mat;
+  }
+
+  private createCc0TexturePair512(
+    scene: Scene,
+    prefix: string,
+    uvScale: number,
+    fallback: TexturePair,
+  ): TexturePair {
+    try {
+      const base = `${import.meta.env.BASE_URL}textures/cc0/`;
+      const albedo = new Texture(`${base}${prefix}_diff_512.jpg`, scene);
+      const bump = new Texture(`${base}${prefix}_nor_512.jpg`, scene);
+      const rough = new Texture(`${base}${prefix}_rough_512.jpg`, scene);
+      for (const tex of [albedo, bump, rough]) {
+        tex.wrapU = Texture.WRAP_ADDRESSMODE;
+        tex.wrapV = Texture.WRAP_ADDRESSMODE;
+        tex.uScale = uvScale;
+        tex.vScale = uvScale;
+        tex.anisotropicFilteringLevel = 16;
+        this.textures.push(tex);
+      }
+      return { albedo, bump, rough };
+    } catch {
+      return fallback;
+    }
+  }
+
+  /**
+   * Generates a 512x512 procedural botanical Himalayan deodar / spruce needle
+   * branch alpha-cutout texture + matching tangent-space normal map.
+   * Safe under Babylon NullEngine (returns alpha-flagged DynamicTextures).
+   */
+  private createBotanicalConiferTextures(scene: Scene): TexturePair {
+    const size = 512;
+    const albedo = new DynamicTexture('tex-botanical-conifer-albedo', { width: size, height: size }, scene, true);
+    const bump = new DynamicTexture('tex-botanical-conifer-bump', { width: size, height: size }, scene, true);
+    const aCtx = albedo.getContext() as unknown as CanvasRenderingContext2D | null;
+    const bCtx = bump.getContext() as unknown as CanvasRenderingContext2D | null;
+
+    if (aCtx && bCtx) {
+      aCtx.clearRect(0, 0, size, size);
+
+      // Deterministic PRNG for organic needle placement
+      let s = 48271;
+      const rand = (): number => {
+        s = (Math.imul(s, 1664525) + 1013904223) | 0;
+        return ((s >>> 0) % 100000) / 100000;
+      };
+
+      const drawNeedleCluster = (
+        x0: number,
+        y0: number,
+        x1: number,
+        y1: number,
+        needleCount: number,
+        maxLen: number,
+        depthShade: number,
+      ): void => {
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const baseAng = Math.atan2(dy, dx);
+
+        // Woody twig spine
+        aCtx.strokeStyle = `rgba(${Math.round(76 * depthShade)}, ${Math.round(54 * depthShade)}, ${Math.round(36 * depthShade)}, 0.96)`;
+        aCtx.lineWidth = Math.max(1.8, maxLen * 0.11);
+        aCtx.lineCap = 'round';
+        aCtx.beginPath();
+        aCtx.moveTo(x0, y0);
+        aCtx.lineTo(x1, y1);
+        aCtx.stroke();
+
+        // Radiating individual conifer needles along both sides of the twig
+        for (let i = 0; i < needleCount; i++) {
+          const t = 0.05 + (i / Math.max(1, needleCount - 1)) * 0.94;
+          const px = x0 + dx * t + (rand() - 0.5) * 3.5;
+          const py = y0 + dy * t + (rand() - 0.5) * 3.5;
+          const side = i % 2 === 0 ? 1 : -1;
+          // Taper needle length toward distal tip
+          const taper = 0.52 + 0.48 * Math.sin(t * Math.PI * 0.85 + 0.2);
+          const len = maxLen * taper * (0.72 + rand() * 0.52);
+          const spread = (0.48 + rand() * 0.58) * side;
+          const ang = baseAng + spread;
+          const nx = px + Math.cos(ang) * len;
+          const ny = py + Math.sin(ang) * len;
+          // Slight natural curve on each needle
+          const cx = (px + nx) * 0.5 + Math.cos(ang + side * 0.35) * len * 0.14;
+          const cy = (py + ny) * 0.5 + Math.sin(ang + side * 0.35) * len * 0.14;
+
+          // Natural Himalayan deodar palette: deep blue-spruce base -> olive-sage sunlit tips
+          const tipLift = t * 0.28 + rand() * 0.24;
+          const r = clamp(Math.round((34 + tipLift * 68) * depthShade), 18, 138);
+          const g = clamp(Math.round((62 + tipLift * 76) * depthShade), 34, 162);
+          const b = clamp(Math.round((42 + tipLift * 34 - t * 8) * depthShade), 22, 112);
+
+          aCtx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.98)`;
+          aCtx.lineWidth = 1.65 + rand() * 1.35;
+          aCtx.beginPath();
+          aCtx.moveTo(px, py);
+          aCtx.quadraticCurveTo(cx, cy, nx, ny);
+          aCtx.stroke();
+        }
+      };
+
+      // 1. Deep shadow back-layer lateral branchlets (gives volume & depth)
+      const pairs = 7;
+      for (let p = 0; p < pairs; p++) {
+        const t = 0.12 + (p / (pairs - 1)) * 0.76;
+        const cy = size * (0.92 - t * 0.78);
+        const span = size * (0.44 * (1 - t * 0.62));
+        for (const side of [-1, 1]) {
+          const bx1 = size * 0.5 + side * span * (0.85 + rand() * 0.24);
+          const by1 = cy - span * (0.28 + rand() * 0.22);
+          drawNeedleCluster(size * 0.5, cy, bx1, by1, 46, 36 * (1 - t * 0.32), 0.72);
+        }
+      }
+
+      // 2. Main central bough spine
+      drawNeedleCluster(size * 0.5, size * 0.96, size * 0.5, size * 0.08, 120, 40, 0.94);
+
+      // 3. Sunlit foreground lateral shoots + secondary sub-twigs
+      for (let p = 0; p < pairs; p++) {
+        const t = 0.1 + (p / (pairs - 1)) * 0.8;
+        const cy = size * (0.9 - t * 0.78);
+        const span = size * (0.46 * (1 - t * 0.64));
+        for (const side of [-1, 1]) {
+          const bx1 = size * 0.5 + side * span * (0.88 + rand() * 0.2);
+          const by1 = cy - span * (0.34 + rand() * 0.18);
+          drawNeedleCluster(size * 0.5, cy, bx1, by1, 58, 34 * (1 - t * 0.3), 1.04 + t * 0.12);
+          // Secondary forked shoot off each lower/mid bough
+          if (p < 5) {
+            const mx = size * 0.5 + (bx1 - size * 0.5) * 0.52;
+            const my = cy + (by1 - cy) * 0.52;
+            const fx = mx + side * span * 0.32;
+            const fy = my - span * 0.34;
+            drawNeedleCluster(mx, my, fx, fy, 30, 24, 1.08);
+          }
+        }
+      }
+
+      // Build tangent-space normal map from painted needle luminance + alpha relief
+      const aImg = aCtx.getImageData(0, 0, size, size);
+      const bImg = bCtx.createImageData(size, size);
+      const height = new Float32Array(size * size);
+      for (let i = 0; i < size * size; i++) {
+        const idx = i * 4;
+        const alpha = aImg.data[idx + 3] / 255;
+        const lum = (aImg.data[idx] * 0.299 + aImg.data[idx + 1] * 0.587 + aImg.data[idx + 2] * 0.114) / 255;
+        height[i] = alpha * (0.4 + lum * 0.9);
+      }
+      heightToNormalMap(height, bImg, size, 1.45);
+      bCtx.putImageData(bImg, 0, 0);
+    }
+
+    albedo.hasAlpha = true;
+    for (const tex of [albedo, bump]) {
+      tex.update(true);
+      tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+      tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+      tex.anisotropicFilteringLevel = 8;
+      this.textures.push(tex);
+    }
+    return { albedo, bump };
   }
 
   private createCc0TexturePair(scene: Scene, name: string, uvScale: number): TexturePair {

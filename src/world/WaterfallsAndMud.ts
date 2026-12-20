@@ -215,6 +215,20 @@ const LEVEL_WATERFALLS: Readonly<Partial<Record<LevelId, readonly WaterfallPlace
     { id: 'wf-him-02', name: 'Zoji Glacier Spill', segmentId: 'seg-main-02', sNorm: 0.66, heightM: 21, widthM: 3.2 },
     { id: 'wf-him-03', name: 'Chorten Spring Falls', segmentId: 'seg-main-03', sNorm: 0.54, heightM: 15, widthM: 2.6 },
   ],
+  'yungas-death-road': [
+    { id: 'wf-yun-01', name: 'San Juan Road-Shower Falls', segmentId: 'seg-main-01', sNorm: 0.48, heightM: 24, widthM: 4.4 },
+    { id: 'wf-yun-02', name: 'Cloud Abyss Curtain', segmentId: 'seg-main-02', sNorm: 0.62, heightM: 26, widthM: 4.8 },
+    { id: 'wf-yun-03', name: 'Yolosa Jungle Spillway', segmentId: 'seg-main-03', sNorm: 0.36, heightM: 20, widthM: 3.8 },
+    { id: 'wf-yun-04', name: 'Coroico Veil Cascade', segmentId: 'seg-main-04', sNorm: 0.58, heightM: 22, widthM: 4.0 },
+  ],
+  'sach-pass': [
+    { id: 'wf-sac-01', name: 'Satrundi Glacial Cascade', segmentId: 'seg-main-01', sNorm: 0.44, heightM: 18, widthM: 2.9 },
+    { id: 'wf-sac-02', name: 'Bagotu Meltwater Curtain', segmentId: 'seg-main-03', sNorm: 0.52, heightM: 21, widthM: 3.4 },
+  ],
+  'karakoram-glacier': [
+    { id: 'wf-kar-01', name: 'Passu Serac Runoff', segmentId: 'seg-main-02', sNorm: 0.38, heightM: 20, widthM: 3.1 },
+    { id: 'wf-kar-02', name: 'Khunjerab Ice-Melt Spill', segmentId: 'seg-main-04', sNorm: 0.64, heightM: 18, widthM: 2.8 },
+  ],
 };
 
 const LEVEL_MUD_ZONES: Readonly<Record<LevelId, readonly MudPlacementSpec[]>> = {
@@ -245,6 +259,31 @@ const LEVEL_MUD_ZONES: Readonly<Record<LevelId, readonly MudPlacementSpec[]>> = 
   ],
   'desert-canyon': [
     { id: 'mud-des-01', kind: 'mud_patch', name: 'Dry Wash Soft Silt', segmentId: 'seg-main-02', sNorm: 0.52, lengthM: 24, maxDepthM: 0.16, maxDragMultiplier: 1.48 },
+  ],
+  'sach-pass': [
+    { id: 'rut-sac-01', kind: 'snow_rut', name: 'Satrundi Melt Slush Trench', segmentId: 'seg-main-01', sNorm: 0.46, lengthM: 34, maxDepthM: 0.3, maxDragMultiplier: 2.02 },
+    { id: 'rut-sac-02', kind: 'snow_rut', name: 'Bagotu Cornice Ruts', segmentId: 'seg-main-03', sNorm: 0.5, lengthM: 38, maxDepthM: 0.33, maxDragMultiplier: 2.12 },
+    { id: 'rut-sac-03', kind: 'snow_rut', name: 'Pangi Black-Ice Slush', segmentId: 'seg-main-04', sNorm: 0.56, lengthM: 30, maxDepthM: 0.28, maxDragMultiplier: 1.98 },
+  ],
+  'yungas-death-road': [
+    { id: 'mud-yun-01', kind: 'mud_patch', name: 'San Juan Waterfall Washout', segmentId: 'seg-main-01', sNorm: 0.5, lengthM: 36, maxDepthM: 0.31, maxDragMultiplier: 2.06 },
+    { id: 'mud-yun-02', kind: 'mud_patch', name: 'Coroico Clay Rut Shelf', segmentId: 'seg-main-02', sNorm: 0.64, lengthM: 38, maxDepthM: 0.33, maxDragMultiplier: 2.14 },
+    { id: 'mud-yun-03', kind: 'mud_patch', name: 'Cloud-Mist Mud Trench', segmentId: 'seg-main-03', sNorm: 0.4, lengthM: 34, maxDepthM: 0.3, maxDragMultiplier: 2.0 },
+  ],
+  'spiti-gorge': [
+    { id: 'mud-spi-01', kind: 'mud_patch', name: 'Kaza Flash-Silt Crossing', segmentId: 'seg-main-02', sNorm: 0.44, lengthM: 28, maxDepthM: 0.22, maxDragMultiplier: 1.72 },
+    { id: 'mud-spi-02', kind: 'mud_patch', name: 'Losar Loose Shale Trench', segmentId: 'seg-main-04', sNorm: 0.52, lengthM: 30, maxDepthM: 0.24, maxDragMultiplier: 1.78 },
+  ],
+  'karakoram-glacier': [
+    { id: 'rut-kar-01', kind: 'snow_rut', name: 'Hunza Glacier Moraine Ruts', segmentId: 'seg-main-01', sNorm: 0.42, lengthM: 34, maxDepthM: 0.3, maxDragMultiplier: 2.04 },
+    { id: 'rut-kar-02', kind: 'snow_rut', name: 'Khunjerab Drift Trench', segmentId: 'seg-main-03', sNorm: 0.54, lengthM: 38, maxDepthM: 0.34, maxDragMultiplier: 2.15 },
+    { id: 'rut-kar-03', kind: 'snow_rut', name: 'Passu Ice-Slush Track', segmentId: 'seg-main-04', sNorm: 0.62, lengthM: 32, maxDepthM: 0.29, maxDragMultiplier: 1.96 },
+  ],
+  'siberia-mud-bog': [
+    { id: 'mud-sib-01', kind: 'mud_patch', name: 'Kolyma Deep Peat Mire', segmentId: 'seg-main-01', sNorm: 0.38, lengthM: 42, maxDepthM: 0.38, maxDragMultiplier: 2.28 },
+    { id: 'mud-sib-02', kind: 'mud_patch', name: 'Taiga Permafrost Trench', segmentId: 'seg-main-02', sNorm: 0.5, lengthM: 44, maxDepthM: 0.4, maxDragMultiplier: 2.34 },
+    { id: 'mud-sib-03', kind: 'mud_patch', name: 'Aldan Bog Axle-Trap', segmentId: 'seg-main-03', sNorm: 0.46, lengthM: 42, maxDepthM: 0.38, maxDragMultiplier: 2.3 },
+    { id: 'mud-sib-04', kind: 'mud_patch', name: 'Yakutsk Thaw Slurry', segmentId: 'seg-main-04', sNorm: 0.54, lengthM: 40, maxDepthM: 0.36, maxDragMultiplier: 2.24 },
   ],
 };
 
@@ -466,12 +505,13 @@ export class WaterfallsAndMudSystem {
     // 1. Batched waterfall ribbon mesh (1 draw call for all waterfalls)
     this.foamTexture = createWaterfallFoamTexture(scene);
     const waterfallMat = new PBRMaterial(`mat-m11-waterfalls-${levelId}`, scene);
-    waterfallMat.albedoColor = new Color3(0.86, 0.95, 0.99);
-    waterfallMat.emissiveColor = new Color3(0.08, 0.12, 0.14);
-    waterfallMat.roughness = 0.16;
-    waterfallMat.metallic = 0.02;
-    waterfallMat.specularIntensity = 0.9;
-    waterfallMat.alpha = 0.78;
+    waterfallMat.albedoColor = new Color3(0.76, 0.87, 0.94);
+    waterfallMat.emissiveColor = new Color3(0.05, 0.08, 0.11);
+    waterfallMat.roughness = 0.14;
+    waterfallMat.metallic = 0.04;
+    waterfallMat.specularIntensity = 0.95;
+    waterfallMat.alpha = 0.68;
+    waterfallMat.maxSimultaneousLights = 6;
     waterfallMat.backFaceCulling = false;
     waterfallMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     if (this.foamTexture) {
@@ -499,10 +539,11 @@ export class WaterfallsAndMudSystem {
     // 2. Foaming splash pools (1 draw call)
     if (poolMatrices.length > 0) {
       const poolMat = new PBRMaterial(`mat-m11-waterfall-pools-${levelId}`, scene);
-      poolMat.albedoColor = new Color3(0.74, 0.88, 0.92);
-      poolMat.roughness = 0.18;
-      poolMat.metallic = 0.04;
-      poolMat.alpha = 0.72;
+      poolMat.albedoColor = new Color3(0.58, 0.74, 0.8);
+      poolMat.roughness = 0.14;
+      poolMat.metallic = 0.06;
+      poolMat.alpha = 0.74;
+      poolMat.maxSimultaneousLights = 6;
       poolMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
       this.materials.push(poolMat);
 
@@ -525,11 +566,12 @@ export class WaterfallsAndMudSystem {
     if (mistMatrices.length > 0) {
       this.mistTexture = createMistSprayTexture(scene);
       const mistMat = new PBRMaterial(`mat-m11-waterfall-mist-${levelId}`, scene);
-      mistMat.albedoColor = new Color3(0.92, 0.97, 1.0);
-      mistMat.emissiveColor = new Color3(0.14, 0.17, 0.19);
+      mistMat.albedoColor = new Color3(0.86, 0.93, 0.97);
+      mistMat.emissiveColor = new Color3(0.08, 0.11, 0.13);
       mistMat.roughness = 0.95;
       mistMat.metallic = 0;
-      mistMat.alpha = 0.44;
+      mistMat.alpha = 0.36;
+      mistMat.maxSimultaneousLights = 6;
       mistMat.backFaceCulling = false;
       mistMat.disableDepthWrite = true;
       mistMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
@@ -649,12 +691,39 @@ export class WaterfallsAndMudSystem {
 
     if (patchMatrices.length === 0) return;
 
-    const isSnowLevel = levelId === 'snow-summit';
+    const isSnowLevel =
+      levelId === 'snow-summit' || levelId === 'sach-pass' || levelId === 'karakoram-glacier';
     const rutMat = new PBRMaterial(`mat-m11-mud-ruts-${levelId}`, scene);
-    rutMat.albedoColor = isSnowLevel ? new Color3(0.84, 0.89, 0.95) : new Color3(0.42, 0.3, 0.2);
+    rutMat.albedoColor = isSnowLevel ? new Color3(0.84, 0.89, 0.95) : new Color3(0.56, 0.44, 0.32);
     rutMat.roughness = isSnowLevel ? 0.42 : 0.24; // wet glistening mud sheen
     rutMat.metallic = 0.02;
     rutMat.specularIntensity = isSnowLevel ? 0.55 : 0.85;
+    rutMat.maxSimultaneousLights = 6;
+    if (!isNullEngineScene(scene)) {
+      try {
+        const prefix = isSnowLevel ? 'snow' : 'mud';
+        const base = `${import.meta.env.BASE_URL}textures/cc0/`;
+        const diff = new Texture(`${base}${prefix}_diff_512.jpg`, scene);
+        const nor = new Texture(`${base}${prefix}_nor_512.jpg`, scene);
+        const rough = new Texture(`${base}${prefix}_rough_512.jpg`, scene);
+        for (const tex of [diff, nor, rough]) {
+          tex.wrapU = Texture.WRAP_ADDRESSMODE;
+          tex.wrapV = Texture.WRAP_ADDRESSMODE;
+          tex.uScale = 2.0;
+          tex.vScale = 2.0;
+          tex.anisotropicFilteringLevel = 8;
+        }
+        rutMat.albedoTexture = diff;
+        rutMat.bumpTexture = nor;
+        rutMat.bumpTexture.level = isSnowLevel ? 0.72 : 0.9;
+        rutMat.metallicTexture = rough;
+        rutMat.useRoughnessFromMetallicTextureAlpha = false;
+        rutMat.useRoughnessFromMetallicTextureGreen = true;
+        rutMat.useMetallnessFromMetallicTextureBlue = false;
+      } catch {
+        // Fallback to tinted PBR without texture
+      }
+    }
     this.materials.push(rutMat);
 
     const rutMesh = MeshBuilder.CreateBox(`m11-mud-rut-patches-${levelId}`, { size: 1 }, scene);
@@ -785,7 +854,12 @@ export class WaterfallsAndMudSystem {
   private clearBuilt(): void {
     for (const m of this.meshes) m.dispose(false, false);
     this.meshes = [];
-    for (const mat of this.materials) mat.dispose();
+    for (const mat of this.materials) {
+      mat.albedoTexture?.dispose();
+      mat.bumpTexture?.dispose();
+      mat.metallicTexture?.dispose();
+      mat.dispose();
+    }
     this.materials = [];
     this.foamTexture?.dispose();
     this.foamTexture = null;

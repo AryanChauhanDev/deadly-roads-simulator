@@ -273,20 +273,19 @@ export class TerrainChunkBuilder {
           const scree = clamp01(1 - Math.abs(slope - 0.55) / 0.48);
           // Vertical gully streaks down steep faces (noise stretched in Y).
           const gully = clamp01((-fbm2D((wx + wz) * 0.016, wy * 0.0035, 2) - 0.06) * 1.9);
-          // M6: darker cool grey-brown cliff with saturated strata swing
-          // (warm ochre beds vs cool grey beds) so walls read as geology
-          // against the warm road instead of one pale beige mass.
+          // Photorealistic Himalayan granite/schist cliff tone: lifted mid-grey
+          // rock with sedimentary ochre/slate strata instead of dark muddy brown.
           const pal = this.level.palette;
           const rockLum =
-            0.345 + meso * 0.06 + macro * 0.05 - steep * 0.115 + scree * 0.1;
-          r = rockLum * (0.88 + band * 0.24 + bandFine * 0.09 + rust * 0.34) * pal.rockTint[0];
-          g = rockLum * (0.9 + band * 0.1 + bandFine * 0.05 + rust * 0.12) * pal.rockTint[1];
-          b = rockLum * (1.12 - band * 0.2 - bandFine * 0.07 - rust * 0.3) * pal.rockTint[2];
+            0.465 + meso * 0.075 + macro * 0.06 - steep * 0.075 + scree * 0.11;
+          r = rockLum * (0.93 + band * 0.18 + bandFine * 0.08 + rust * 0.24) * pal.rockTint[0];
+          g = rockLum * (0.95 + band * 0.1 + bandFine * 0.05 + rust * 0.09) * pal.rockTint[1];
+          b = rockLum * (1.06 - band * 0.14 - bandFine * 0.06 - rust * 0.2) * pal.rockTint[2];
           const gullyAmt = gully * clamp01((slope - 0.42) / 0.85);
-          const gullyDark = 1 - gullyAmt * 0.55;
+          const gullyDark = 1 - gullyAmt * 0.34;
           r *= gullyDark;
           g *= gullyDark;
-          b *= 1 - gullyAmt * 0.38;
+          b *= 1 - gullyAmt * 0.24;
 
           // Alpine grass / dry scrub on gentler ground, patchy by moisture,
           // yellowing and thinning toward the snowline.

@@ -1,5 +1,6 @@
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -146,18 +147,50 @@ function composeLocal(
   );
 }
 
+function isNullEngineScene(scene: Scene): boolean {
+  const engine = scene.getEngine();
+  return engine.name === 'NullEngine' || typeof document === 'undefined';
+}
+
 function createMat(
   scene: Scene,
   name: string,
   albedo: Rgb,
   roughness: number,
   metallic: number,
+  cc0Prefix?: 'timber' | 'steel' | 'cliff',
+  uvScale = 1.6,
 ): PBRMaterial {
   const mat = new PBRMaterial(name, scene);
   mat.albedoColor = new Color3(albedo[0], albedo[1], albedo[2]);
   mat.roughness = roughness;
   mat.metallic = metallic;
   mat.specularIntensity = metallic > 0.3 ? 0.65 : 0.22;
+  mat.maxSimultaneousLights = 6;
+  if (cc0Prefix && !isNullEngineScene(scene)) {
+    try {
+      const base = `${import.meta.env.BASE_URL}textures/cc0/`;
+      const diff = new Texture(`${base}${cc0Prefix}_diff_512.jpg`, scene);
+      const nor = new Texture(`${base}${cc0Prefix}_nor_512.jpg`, scene);
+      const rough = new Texture(`${base}${cc0Prefix}_rough_512.jpg`, scene);
+      for (const tex of [diff, nor, rough]) {
+        tex.wrapU = Texture.WRAP_ADDRESSMODE;
+        tex.wrapV = Texture.WRAP_ADDRESSMODE;
+        tex.uScale = uvScale;
+        tex.vScale = uvScale;
+        tex.anisotropicFilteringLevel = 8;
+      }
+      mat.albedoTexture = diff;
+      mat.bumpTexture = nor;
+      mat.bumpTexture.level = cc0Prefix === 'cliff' ? 0.92 : 0.72;
+      mat.metallicTexture = rough;
+      mat.useRoughnessFromMetallicTextureAlpha = false;
+      mat.useRoughnessFromMetallicTextureGreen = true;
+      mat.useMetallnessFromMetallicTextureBlue = false;
+    } catch {
+      // Headless or missing texture fallback: keep PBR solid tint.
+    }
+  }
   return mat;
 }
 
@@ -512,9 +545,9 @@ export function createTimberBridge(
     );
   }
 
-  const timberMat = createMat(scene, `mat-m11-bridge-timber-${options.id}`, [0.58, 0.44, 0.3], 0.88, 0.02);
-  const steelMat = createMat(scene, `mat-m11-bridge-steel-${options.id}`, [0.42, 0.36, 0.33], 0.58, 0.68);
-  const stoneMat = createMat(scene, `mat-m11-bridge-stone-${options.id}`, [0.56, 0.54, 0.5], 0.92, 0.0);
+  const timberMat = createMat(scene, `mat-m11-bridge-timber-${options.id}`, [0.78, 0.66, 0.52], 0.88, 0.02, 'timber', 1.5);
+  const steelMat = createMat(scene, `mat-m11-bridge-steel-${options.id}`, [0.64, 0.58, 0.54], 0.58, 0.68, 'steel', 1.8);
+  const stoneMat = createMat(scene, `mat-m11-bridge-stone-${options.id}`, [0.72, 0.7, 0.66], 0.92, 0.0, 'cliff', 1.4);
   const materials = [timberMat, steelMat, stoneMat];
 
   const meshes: Mesh[] = [];
@@ -555,7 +588,12 @@ export function createTimberBridge(
     materials,
     dispose: () => {
       for (const m of meshes) m.dispose(false, false);
-      for (const mat of materials) mat.dispose();
+      for (const mat of materials) {
+        mat.albedoTexture?.dispose();
+        mat.bumpTexture?.dispose();
+        mat.metallicTexture?.dispose();
+        mat.dispose();
+      }
       root.dispose(false, true);
     },
   };
@@ -767,8 +805,8 @@ export function createRockCutTunnel(
     );
   }
 
-  const rockMat = createMat(scene, `mat-m11-tunnel-rock-${options.id}`, [0.39, 0.37, 0.34], 0.94, 0.0);
-  const buttressMat = createMat(scene, `mat-m11-tunnel-buttress-${options.id}`, [0.5, 0.47, 0.42], 0.9, 0.0);
+  const rockMat = createMat(scene, `mat-m11-tunnel-rock-${options.id}`, [0.58, 0.56, 0.52], 0.94, 0.0, 'cliff', 1.35);
+  const buttressMat = createMat(scene, `mat-m11-tunnel-buttress-${options.id}`, [0.66, 0.63, 0.58], 0.9, 0.0, 'cliff', 1.6);
   const materials = [rockMat, buttressMat];
 
   const meshes: Mesh[] = [];
@@ -805,7 +843,12 @@ export function createRockCutTunnel(
     materials,
     dispose: () => {
       for (const m of meshes) m.dispose(false, false);
-      for (const mat of materials) mat.dispose();
+      for (const mat of materials) {
+        mat.albedoTexture?.dispose();
+        mat.bumpTexture?.dispose();
+        mat.metallicTexture?.dispose();
+        mat.dispose();
+      }
       root.dispose(false, true);
     },
   };
@@ -845,6 +888,31 @@ const LEVEL_STRUCTURES: Readonly<Record<LevelId, readonly StructurePlacementSpec
     { id: 'ngt-bridge-01', type: 'timber_bridge', name: 'Pir Panjal Bailey Span', segmentId: 'seg-main-01', sNorm: 0.61, lengthM: 28 },
     { id: 'ngt-tunnel-01', type: 'rock_cut_tunnel', name: 'Moonlit Cliff Gallery', segmentId: 'seg-main-04', sNorm: 0.44, lengthM: 40, clearanceHeightM: 5.9 },
   ],
+  'sach-pass': [
+    { id: 'sac-bridge-01', type: 'timber_bridge', name: 'Satrundi Glacial Trestle', segmentId: 'seg-main-01', sNorm: 0.58, lengthM: 26 },
+    { id: 'sac-tunnel-01', type: 'rock_cut_tunnel', name: 'Bagotu Ice-Cut Gallery', segmentId: 'seg-main-02', sNorm: 0.46, lengthM: 44, clearanceHeightM: 5.9 },
+    { id: 'sac-tunnel-02', type: 'rock_cut_tunnel', name: 'Pangi Cornice Half-Tunnel', segmentId: 'seg-main-04', sNorm: 0.42, lengthM: 40, clearanceHeightM: 5.8 },
+  ],
+  'yungas-death-road': [
+    { id: 'yun-tunnel-01', type: 'rock_cut_tunnel', name: 'San Juan Waterfall Overhang', segmentId: 'seg-main-01', sNorm: 0.54, lengthM: 42, clearanceHeightM: 5.9 },
+    { id: 'yun-bridge-01', type: 'timber_bridge', name: 'Coroico Abyss Timber Span', segmentId: 'seg-main-02', sNorm: 0.48, lengthM: 28 },
+    { id: 'yun-tunnel-02', type: 'rock_cut_tunnel', name: 'Yolosa Cloud-Cliff Gallery', segmentId: 'seg-main-04', sNorm: 0.5, lengthM: 38, clearanceHeightM: 5.8 },
+  ],
+  'spiti-gorge': [
+    { id: 'spi-bridge-01', type: 'timber_bridge', name: 'Chicham Shale Gorge Span', segmentId: 'seg-main-01', sNorm: 0.52, lengthM: 30 },
+    { id: 'spi-tunnel-01', type: 'rock_cut_tunnel', name: 'Kaza Scree Overhang', segmentId: 'seg-main-03', sNorm: 0.44, lengthM: 38, clearanceHeightM: 5.9 },
+    { id: 'spi-bridge-02', type: 'timber_bridge', name: 'Losar Dry Canyon Trestle', segmentId: 'seg-main-05', sNorm: 0.34, lengthM: 26 },
+  ],
+  'karakoram-glacier': [
+    { id: 'kar-bridge-01', type: 'timber_bridge', name: 'Khunjerab Meltwater Bailey Span', segmentId: 'seg-main-01', sNorm: 0.6, lengthM: 28 },
+    { id: 'kar-tunnel-01', type: 'rock_cut_tunnel', name: 'Hunza Granite Gallery', segmentId: 'seg-main-02', sNorm: 0.52, lengthM: 46, clearanceHeightM: 6.0 },
+    { id: 'kar-tunnel-02', type: 'rock_cut_tunnel', name: 'Moraine Wall Half-Tunnel', segmentId: 'seg-main-04', sNorm: 0.4, lengthM: 40, clearanceHeightM: 5.9 },
+  ],
+  'siberia-mud-bog': [
+    { id: 'sib-bridge-01', type: 'timber_bridge', name: 'Kolyma Corduroy Log Bridge', segmentId: 'seg-main-01', sNorm: 0.55, lengthM: 32 },
+    { id: 'sib-bridge-02', type: 'timber_bridge', name: 'Aldan Bog Timber Causeway', segmentId: 'seg-main-03', sNorm: 0.48, lengthM: 34 },
+    { id: 'sib-tunnel-01', type: 'rock_cut_tunnel', name: 'Permafrost Shelf Cut', segmentId: 'seg-main-05', sNorm: 0.38, lengthM: 36, clearanceHeightM: 5.9 },
+  ],
 };
 
 const LEVEL_ROCK_TINT: Readonly<Record<LevelId, Rgb>> = {
@@ -855,6 +923,11 @@ const LEVEL_ROCK_TINT: Readonly<Record<LevelId, Rgb>> = {
   'desert-canyon': [1.34, 0.92, 0.64],
   'autumn-forest': [1.06, 0.92, 0.82],
   'night-ridge': [0.86, 0.9, 1.04],
+  'sach-pass': [0.84, 0.88, 0.98],
+  'yungas-death-road': [0.72, 0.8, 0.7],
+  'spiti-gorge': [1.18, 0.98, 0.82],
+  'karakoram-glacier': [0.82, 0.88, 0.98],
+  'siberia-mud-bog': [0.78, 0.76, 0.7],
 };
 
 /**

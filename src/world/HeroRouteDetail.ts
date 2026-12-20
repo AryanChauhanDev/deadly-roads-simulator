@@ -1144,6 +1144,84 @@ export function pineCanopyMesh(scene: Scene, name: string, seed: number): Mesh {
       pushTri(lower[next], upper[next], upper[side], 0.18, 0.24, 0.24);
     }
   }
+  // Layer radiating botanical needle-branch frond cards mapped 0..1 onto the
+  // 512x512 alpha-cutout conifer branch texture so silhouettes read feathery
+  // from every angle instead of sharp geometric skirts (single merged mesh).
+  const pushFrondCard = (
+    rootPt: Pt,
+    ang: number,
+    length: number,
+    halfWidth: number,
+    droopRad: number,
+    baseShade: number,
+    tipShade: number,
+  ): void => {
+    const dirX = Math.cos(ang);
+    const dirZ = Math.sin(ang);
+    const perpX = -dirZ;
+    const perpZ = dirX;
+    const cosD = Math.cos(droopRad);
+    const sinD = Math.sin(droopRad);
+    const fwdX = dirX * cosD;
+    const fwdY = -sinD;
+    const fwdZ = dirZ * cosD;
+    const nx = dirX * sinD;
+    const ny = Math.max(0.2, cosD);
+    const nz = dirZ * sinD;
+    const nInv = 1 / Math.max(1e-5, Math.hypot(nx, ny, nz));
+
+    const b = positions.length / 3;
+    const pts: Array<readonly [number, number, number, number, number, number]> = [
+      [rootPt[0] - perpX * halfWidth, rootPt[1], rootPt[2] - perpZ * halfWidth, 0, 0.05, baseShade],
+      [rootPt[0] + perpX * halfWidth, rootPt[1], rootPt[2] + perpZ * halfWidth, 1, 0.05, baseShade],
+      [
+        rootPt[0] + fwdX * length - perpX * halfWidth * 0.92,
+        rootPt[1] + fwdY * length,
+        rootPt[2] + fwdZ * length - perpZ * halfWidth * 0.92,
+        0,
+        0.96,
+        tipShade,
+      ],
+      [
+        rootPt[0] + fwdX * length + perpX * halfWidth * 0.92,
+        rootPt[1] + fwdY * length,
+        rootPt[2] + fwdZ * length + perpZ * halfWidth * 0.92,
+        1,
+        0.96,
+        tipShade,
+      ],
+    ];
+    for (const [px, py, pz, u, v, sh] of pts) {
+      positions.push(px, py, pz);
+      normals.push(nx * nInv, ny * nInv, nz * nInv);
+      colors.push(sh * 0.72, sh * 0.98, sh * 0.78, 1);
+      uvs.push(u, v);
+    }
+    indices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+  };
+
+  for (let tier = 0; tier < TIERS.length; tier++) {
+    const [tierY, reach, droopScale] = TIERS[tier];
+    const axisX = Math.sin(phase + tier * 0.92) * 0.16 + tier * 0.04;
+    const axisZ = Math.cos(phase * 0.8 + tier * 0.75) * 0.12;
+    const frondCount = Math.max(5, 8 - Math.floor(tier * 0.5));
+    for (let f = 0; f < frondCount; f++) {
+      const ang = phase + tier * 0.61 + (f / frondCount) * Math.PI * 2;
+      const len = reach * (0.94 + branchGap(tier, f) * 0.24);
+      const halfW = len * 0.44;
+      const droopRad = 0.28 + 0.18 * droopScale;
+      pushFrondCard(
+        [axisX + Math.cos(ang) * 0.14, tierY + 0.18, axisZ + Math.sin(ang) * 0.14],
+        ang,
+        len,
+        halfW,
+        droopRad,
+        0.34 + tier * 0.04,
+        0.74 + tier * 0.045,
+      );
+    }
+  }
+
   // Wind-bent terminal leader shoot above the top shelf.
   const leaderBase = coreRing(2.05, 0.28);
   const leaderTip: Pt = [0.38, 3.35, -0.09];
