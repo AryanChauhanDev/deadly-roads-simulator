@@ -272,3 +272,24 @@ Milestone 1 establishes the browser-native simulation core and portable JSON sch
 - **Phases 3–4:** Trailer articulation & jackknifing, tire blowouts, deep mud/snow deformation, company management, and **20,000+ km** across Indian Himalayas (Zoji La, Sach Pass, Kinnaur, Spiti, Ladakh, Sikkim, Arunachal) and global mountain corridors (Karakoram, Yungas, Alps, Rockies, Alaska, Andes).
 - **Phase 5:** Server-authoritative WebSocket convoy multiplayer, cooperative rescue, and cloud saves.
 - **Phases 6–7:** Native Unreal Engine 5 (C++ / Chaos Vehicles / Nanite / Lumen) ports for Windows, macOS (Apple Silicon Metal), PlayStation 5, Xbox Series X|S, iOS, and Android once native hardware builds are compiled and certified.
+
+
+## Contributing
+
+Issues and focused pull requests are welcome. Gameplay and graphics changes
+should include before/after screenshots and measured frame times; performance
+claims must come from real hardware, never headless rendering. Only original
+or properly licensed assets may be added — no proprietary game assets.
+
+## Acknowledgements
+
+Built with [Babylon.js](https://www.babylonjs.com/), Havok physics, React,
+TypeScript, and Vite. CC0 textures from Poly Haven are credited in
+`docs/OPEN_SOURCE_REFERENCES.md`, which also records every open-source
+reference studied for this project.
+
+## License
+
+No open-source license is granted for this repository yet; all rights are
+reserved by the author. Third-party libraries and CC0 assets remain under
+their own licenses.
