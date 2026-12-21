@@ -71,3 +71,11 @@ The [master design](GAME_DESIGN_DOCUMENT.md#mountain-expansion-acceptance-criter
 4. Exercise all ten closure causes with AI queues and physical detours. Validate each of the eight machinery classes and workers through clearance, reconstruction, inspection, withdrawal and restored traffic.
 5. Integrate emergency fleets, physical recovery, damage, insurance and supply demand with inhabited settlements. Test long-running independent simulation across save boundaries.
 6. Profile asynchronous streaming, instancing, animation and simulation LOD. Record hardware, frame-time distribution, memory, and mobile settings. Obtain independent verification and user review before merging or publishing a release.
+
+## Milestone 2B — Realistic driving and route certification
+
+Track the open [driving and recovery certification issue](https://github.com/AryanChauhan4547/deadly-roads-simulator/issues/1). Reproduce and correct physics or geometry faults, then complete keyboard-only journeys of both vehicles through the full corridor. Capture tire contact, steering, loaded and unloaded handling, uphill and downhill behavior, rough surfaces, rollover, cliff fall and explicit recovery. Use software rendering for launch and deterministic state smoke checks. Review visuals on a visible browser and record hardware frame times separately.
+
+Milestone 2B adds repeatable passenger and cargo load presets, wheel inspection views, cockpit material improvements, lighting and original scenery detail. Record provenance and licenses in `ASSET_LICENSES.md`. SnowRunner is a reference for camera language and environmental density only. Do not reuse its content or code.
+
+Performance work also includes display-density-aware graphics presets, rolling p95 frame telemetry and adaptive render-resolution steps against the selected 30/60 FPS pacing target. Certify the response on physical GPUs at multiple viewport sizes; SwiftShader remains a functional smoke environment.

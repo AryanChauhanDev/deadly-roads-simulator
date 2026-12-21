@@ -234,6 +234,7 @@ export class GameController {
       }
 
       this.perfGovernor = new PerformanceGovernor(engine, scene, backend);
+      this.perfGovernor.setTargetFps(this.saveGame.mobileFpsMode);
 
       this.camera = new FreeCamera('deadly-roads-main-cam', new Vector3(0, 5, -14), scene);
       this.camera.minZ = 0.25;
@@ -246,6 +247,7 @@ export class GameController {
         scene,
         shadowGenerator: this.skySystem.getShadowGenerator(),
       });
+      this.perfGovernor.setResolutionBaseline(engine.getHardwareScalingLevel());
 
       this.livingWorld = new LivingWorldEngine({
         scene,
@@ -663,6 +665,7 @@ export class GameController {
           rendererBackend: 'webgl2',
           fps: 60,
           frameMs: 16.67,
+          frameTimeP95Ms: 16.67,
           physicsStepMs: 0,
           drawCalls: 0,
           activeVertices: 0,
@@ -1055,6 +1058,7 @@ export class GameController {
       });
       this.skySystem.syncShadowProfile(profile);
       this.chunkStreamer.setVegetationDensity(profile.vegetationDensity, false);
+      this.perfGovernor?.setResolutionBaseline(this.engineManager.engine.getHardwareScalingLevel());
     }
     void this.persistSaveNow();
     this.emitUiState();
@@ -1063,6 +1067,7 @@ export class GameController {
   public setMobileFpsMode(mode: MobileFpsMode): void {
     this.saveGame.mobileFpsMode = mode;
     this.fixedLoop.setMobileFpsMode(mode);
+    this.perfGovernor?.setTargetFps(mode);
     void this.persistSaveNow();
     this.emitUiState();
   }

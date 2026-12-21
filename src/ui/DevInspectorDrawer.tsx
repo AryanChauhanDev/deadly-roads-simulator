@@ -66,6 +66,9 @@ export const DevInspectorDrawer: React.FC<DevInspectorDrawerProps> = ({
               Frame: <strong>{perf.frameMs.toFixed(2)} ms</strong>
             </div>
             <div className="dr-kv-cell">
+              Frame p95: <strong>{perf.frameTimeP95Ms.toFixed(2)} ms</strong>
+            </div>
+            <div className="dr-kv-cell">
               Physics: <strong>{perf.physicsStepMs.toFixed(2)} ms</strong>
             </div>
             <div className="dr-kv-cell">

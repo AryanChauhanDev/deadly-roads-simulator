@@ -794,7 +794,7 @@ export function buildGarudaTruckBundle(
     cab: cabCameraAnchor,
     hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 2.15, 2.45)),
     passenger: makeAnchor(prefix + '-cam-passenger', new Vector3(0, 2.5, 0)),
-    wheel: makeAnchor(prefix + '-cam-wheel', new Vector3(2.15, 0.95, spec.axles[0].zOffsetM - 1.5)),
+    wheel: makeAnchor(prefix + '-cam-wheel', new Vector3(3.6, 2.25, spec.axles[0].zOffsetM - 2.1)),
     orbit: makeAnchor(`${prefix}-cam-orbit`, new Vector3(5.6, 3.2, -5.8)),
   };
 
@@ -803,7 +803,7 @@ export function buildGarudaTruckBundle(
     cab: cabLookTarget,
     hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.5, 18.0)),
     passenger: makeAnchor(prefix + '-look-passenger', new Vector3(0.18, 1.85, 3)),
-    wheel: makeAnchor(prefix + '-look-wheel', new Vector3(1, 0.58, spec.axles[0].zOffsetM)),
+    wheel: makeAnchor(prefix + '-look-wheel', new Vector3(0.15, 1.05, spec.axles[0].zOffsetM - 0.15)),
     orbit: makeAnchor(`${prefix}-look-orbit`, new Vector3(0, 1.5, 0)),
   };
 

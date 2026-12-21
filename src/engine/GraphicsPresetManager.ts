@@ -142,9 +142,10 @@ export class GraphicsPresetManager {
 
     if (targets) {
       const { engine, scene, shadowGenerator } = targets;
-      const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-      const clampedScaling =
-        preset === 'Cinematic' ? Math.max(0.5, profile.hardwareScalingLevel / Math.min(dpr, 2)) : profile.hardwareScalingLevel;
+      const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+      // Keep each preset's relative quality consistent across display densities.
+      // Babylon scaling levels below 1 render above CSS-pixel resolution.
+      const clampedScaling = profile.hardwareScalingLevel / dpr;
 
       engine.setHardwareScalingLevel(clampedScaling);
       scene.shadowsEnabled = profile.shadowsEnabled;

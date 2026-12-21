@@ -101,6 +101,39 @@ async function waitRenderFrames(page: Page, frameCount = 6): Promise<void> {
   );
 }
 
+async function sampleRenderWindow(
+  page: Page,
+  targetFrames: number,
+  maxWaitMs: number,
+): Promise<{ framesObserved: number; elapsedMs: number }> {
+  return page.evaluate(
+    ({ frames, maxWait }) =>
+      new Promise((resolve) => {
+        const startedAt = performance.now();
+        let framesObserved = 0;
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          window.clearTimeout(timeoutId);
+          resolve({ framesObserved, elapsedMs: performance.now() - startedAt });
+        };
+        const timeoutId = window.setTimeout(finish, maxWait);
+        const onFrame = () => {
+          if (finished) return;
+          framesObserved++;
+          if (framesObserved >= frames) {
+            finish();
+            return;
+          }
+          requestAnimationFrame(onFrame);
+        };
+        requestAnimationFrame(onFrame);
+      }),
+    { frames: targetFrames, maxWait: maxWaitMs },
+  );
+}
+
 test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
   test.beforeAll(() => {
     ensureArtifactsDir();
@@ -174,8 +207,16 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     expect((await getDebugSnapshot(page)).cameraMode).toBe('orbit');
     await expect(cameraBtn).toContainText('Orbit');
 
-    // Return to Chase camera and advance slightly for clean driving screenshot
+    // Verify the wheel inspection camera, then return to Chase for the driving screenshot.
     await cameraBtn.click();
+    await waitRenderFrames(page, 4);
+    expect((await getDebugSnapshot(page)).cameraMode).toBe('wheel');
+    await page.screenshot({
+      path: path.join(ARTIFACTS_DIR, `02-wheel-inspection-${projectName}.png`),
+    });
+    await cameraBtn.click();
+    await waitRenderFrames(page, 4);
+    expect((await getDebugSnapshot(page)).cameraMode).toBe('chase');
     await page.evaluate(() => {
       window.__DEADLY_ROADS_DEBUG__!.advanceSimulationForTest(0.6);
     });
@@ -236,6 +277,17 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
 
     const presetsToTest: GraphicsPreset[] = ['Low', 'High', 'Ultra'];
     const telemetryByPreset: Record<string, PerformanceTelemetry> = {};
+    const graphicsDevice = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl2');
+      if (!gl) return { webgl2Available: false, gpuRenderer: 'Unavailable' };
+      const rendererInfo = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpuRenderer = rendererInfo
+        ? String(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL))
+        : 'Browser hides renderer details';
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return { webgl2Available: true, gpuRenderer };
+    });
 
     for (const preset of presetsToTest) {
       await page.evaluate((p) => {
@@ -258,13 +310,33 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
       telemetryByPreset[preset] = snap.performance;
     }
 
+    await page.evaluate(() => window.__DEADLY_ROADS_DEBUG__!.setGraphicsPreset('High'));
+    await page.screenshot({
+      path: path.join(ARTIFACTS_DIR, `05-adaptive-resolution-before-${projectName}.png`),
+    });
+    const renderWindow = await sampleRenderWindow(page, 240, 6000);
+    const adaptiveResolutionSnapshot = await getDebugSnapshot(page);
+    const adaptiveResolutionCheck = {
+      baselineHardwareScaling: telemetryByPreset.High.hardwareScaling,
+      afterSustainedFramesHardwareScaling: adaptiveResolutionSnapshot.performance.hardwareScaling,
+      frameMs: adaptiveResolutionSnapshot.performance.frameMs,
+      frameTimeP95Ms: adaptiveResolutionSnapshot.performance.frameTimeP95Ms,
+      fps: adaptiveResolutionSnapshot.performance.fps,
+      ...renderWindow,
+    };
+    await page.screenshot({
+      path: path.join(ARTIFACTS_DIR, `06-adaptive-resolution-after-${projectName}.png`),
+    });
+
     fs.writeFileSync(
       path.join(ARTIFACTS_DIR, `telemetry-${projectName}.json`),
       JSON.stringify(
         {
           project: projectName,
           capturedAtIso: new Date().toISOString(),
+          graphicsDevice,
           presets: telemetryByPreset,
+          adaptiveResolutionCheck,
         },
         null,
         2,

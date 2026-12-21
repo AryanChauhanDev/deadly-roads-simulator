@@ -53,3 +53,5 @@ All dependencies use permissive `MIT` or `Apache-2.0` licenses compatible with c
 ## Gameplay captures
 
 The five JPEGs under docs/gameplay were captured from this project's Chromium WebGL2 build with scripts/drive-audit.mjs. They show the original procedural truck, coach, terrain, wheels and passengers. They are review evidence. No third-party artwork or source media was imported.
+
+Milestone 2B before/after wheel camera captures were made with the same local build and keyboard audit. They show framing only. The scene geometry remains original procedural geometry.

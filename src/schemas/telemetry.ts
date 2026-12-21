@@ -52,6 +52,7 @@ export interface PerformanceTelemetry {
   rendererBackend: RendererBackend;
   fps: number;
   frameMs: number;
+  frameTimeP95Ms: number;
   physicsStepMs: number;
   drawCalls: number;
   activeVertices: number;

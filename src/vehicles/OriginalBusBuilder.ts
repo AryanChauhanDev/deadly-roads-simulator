@@ -787,7 +787,7 @@ export function buildHimachalBusBundle(
     cab: cabCameraAnchor,
     hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 2.05, 5.12)),
     passenger: makeAnchor(prefix + '-cam-passenger', new Vector3(0, 2.1, -2.5)),
-    wheel: makeAnchor(prefix + '-cam-wheel', new Vector3(2.15, 0.95, spec.axles[0].zOffsetM - 1.5)),
+    wheel: makeAnchor(prefix + '-cam-wheel', new Vector3(3.6, 2.25, spec.axles[0].zOffsetM - 2.1)),
     orbit: makeAnchor(`${prefix}-cam-orbit`, new Vector3(6.2, 3.4, -6.5)),
   };
 
@@ -796,7 +796,7 @@ export function buildHimachalBusBundle(
     cab: cabLookTarget,
     hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.5, 20.0)),
     passenger: makeAnchor(prefix + '-look-passenger', new Vector3(0.18, 1.85, 3)),
-    wheel: makeAnchor(prefix + '-look-wheel', new Vector3(1, 0.58, spec.axles[0].zOffsetM)),
+    wheel: makeAnchor(prefix + '-look-wheel', new Vector3(0.15, 1.05, spec.axles[0].zOffsetM - 0.15)),
     orbit: makeAnchor(`${prefix}-look-orbit`, new Vector3(0, 1.6, 0)),
   };
 

@@ -149,7 +149,7 @@ This repository currently ships **Milestone 1 (Initial Web Playable Build)**: a 
 - **`BabylonEngineManager`** (`src/engine/BabylonEngineManager.ts`): Initializes `Engine` (WebGL2) cleanly by default—avoiding unbundled `glslang`/`twgsl` shader failures in offline WebGPU webviews—while allowing `?renderer=webgpu` for WebGPU evaluation.
 - **`FixedTimestepLoop`** (`src/engine/FixedTimestepLoop.ts`): Runs simulation ticks at `FIXED_DT = 1/120 s` (`MAX_SUBSTEPS_PER_FRAME = 4`) in 1:1 lockstep with Havok's `physicsEngine._step(dt)`, and supports selectable `30` / `60 FPS` mobile frame pacing.
 - **`FloatingOriginManager`** (`src/world/FloatingOriginManager.ts`): Rebases world coordinates whenever player local offset exceeds `500 m`, shifting static chunks, dynamic bodies, AI agents, and rockfall boulders while toggling `disablePreStep = false` so Havok colliders stay synchronized without FP32 jitter.
-- **`GraphicsPresetManager`** (`src/engine/GraphicsPresetManager.ts`) & **`PerformanceGovernor`** (`src/engine/PerformanceGovernor.ts`): Manages `Low`, `Medium`, `High`, `Ultra`, and `Cinematic` profiles (hardware scaling, shadow cascades, RTT mirror resolution, FXAA/bloom/ACES tone mapping) and tracks rolling 60-frame FPS, `frameMs`, `physicsStepMs`, draw calls, vertices, chunks, and JS heap.
+- **`GraphicsPresetManager`** (`src/engine/GraphicsPresetManager.ts`) & **`PerformanceGovernor`** (`src/engine/PerformanceGovernor.ts`): Manages `Low`, `Medium`, `High`, `Ultra`, and `Cinematic` profiles across display pixel densities. The governor tracks rolling frame-time p95 and adjusts render resolution in small steps when sustained frame times miss the selected 30/60 FPS pacing target. It also reports `physicsStepMs`, draw calls, vertices, chunks, and JS heap. Physical GPU testing is still required to certify a frame-rate target.
 
 ### 4.2 Extreme Single-Lane Mountain Corridor
 - **`RoadGraphSampler`** (`src/world/RoadGraphSampler.ts`): Builds ~2 m resolution lookup tables along centripetal Catmull-Rom splines defined in `src/schemas/data/himalayan_route.json`, supporting cosine-bell passing bay widening and Dijkstra alternate-path routing (`findShortestRoute`).
@@ -268,7 +268,7 @@ npm run dev
 # 3. TypeScript strict check
 npm run typecheck
 
-# 4. Run Vitest unit & integration suites (21 tests)
+# 4. Run Vitest unit & integration suites
 npm run test:unit
 
 # 5. Build production + PWA bundle into dist/
@@ -277,21 +277,28 @@ npm run build
 # 6. Preview production build locally at http://127.0.0.1:4173/
 npm run preview
 
-# 7. Run Playwright E2E tests (Desktop 1280x720 & Mobile 390x844)
+# 7. Run a short software-rendered boot and drive smoke test
 npx playwright install chromium   # First time only
-npm run test:e2e
+npm run test:e2e:smoke
+
+# Run full camera, mission, recovery, persistence and preset checks visibly
+npm run test:e2e:full
 ```
 
 ---
 
 ## 9. Verification & Benchmark Summary
 
-- **TypeScript (`npm run typecheck`):** Passed with `0` errors.
-- **Vitest (`npm run test:unit`):** **4 test files / 21 tests passed** covering single-lane corridor dimensions, zero guardrails/cliff dropoffs, physics mass/friction/damage, recovery, missions, IndexedDB persistence, and Living World passing-bay & rockfall AI.
-- **Playwright E2E (`npm run test:e2e`):** **3/3 active specs passed** across `desktop-chromium` (`1280×720`) and `mobile-chromium` (`390×844` touch) with `0` uncaught console or page errors.
+### Wheel camera adjustment
+
+| Before | After |
+| --- | --- |
+| ![Previous wheel inspection angle clipped into the wheel](docs/gameplay/cargo-wheel-before-2b.jpg) | ![Moved wheel camera showing the tire and axle](docs/gameplay/cargo-wheel-after-2b.jpg) |
+
+- **Repair verification:** `npm run typecheck`, `npm run test:unit` (28 passed), and `npm run build` passed. SwiftShader smoke passed boot and throttle displacement. The visible-browser suite passed three applicable tests, with mobile recovery skipped by its device guard. The latest main SwiftShader full suite failed two desktop tests after renderer stalls. See [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 - **Telemetry:**
   - *Headless Chromium SwiftShader (CPU WebGL2):* `4.6–4.7 FPS` desktop / `6.9–7.3 FPS` mobile, `physicsStepMs 1.9–4.0 ms`, `918–1,919` draw calls across `Low`/`High`/`Ultra`, `112` active chunks, `54.2 MB` JS heap.
-  - *Physical macOS Internal Browser (Apple GPU, WebGL2):* Observed **`60 FPS · WEBGL2`** during live Cargo Mission driving (`15 km/h`, `2,483 RPM`, Gear `2`).
+  - Physical GPU performance for this repair has not been independently measured.
   - See [`PERFORMANCE_BENCHMARKS.md`](PERFORMANCE_BENCHMARKS.md) for full methodology and caveats.
 
 ---
