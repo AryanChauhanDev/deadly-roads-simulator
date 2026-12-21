@@ -145,10 +145,11 @@ export async function buildGlbVehicleBundle(
       } else {
         const side = mirror.id === 'left' ? -1 : 1;
         pivot.position.set(
-          side * (spec.widthM / 2 + 0.2),
-          driver.baseY + 1.16,
-          driver.baseZ + 0.84,
+          side * (spec.widthM / 2 + 0.14),
+          driver.baseY + 1.08,
+          driver.baseZ + 0.88,
         );
+        pivot.rotation.y = side * 0.35;
       }
     }
 

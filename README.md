@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.10-D5B278?style=for-the-badge" alt="Build v0.9.10" />
-<img src="https://img.shields.io/badge/tests-1%2C310%20passing-brightgreen?style=for-the-badge" alt="1,310 tests passing" />
-<img src="https://img.shields.io/badge/E2E-2%2F2%20boot%20%2B%205%2F5%20cam-brightgreen?style=for-the-badge" alt="E2E and camera QA passing" />
+<img src="https://img.shields.io/badge/build-v0.9.11-D5B278?style=for-the-badge" alt="Build v0.9.11" />
+<img src="https://img.shields.io/badge/tests-1%2C314%20passing-brightgreen?style=for-the-badge" alt="1,314 tests passing" />
+<img src="https://img.shields.io/badge/E2E-2%2F2%20boot%20%2B%204%2F4%20cab-brightgreen?style=for-the-badge" alt="E2E and cab QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -19,16 +19,20 @@
 
 </div>
 
-<img src="docs/graphics-overhaul/screenshots/v0910-cam4-orbit-scout-1280.png" alt="DEADLY ROADS v0.9.10 Orbit Scout — open valley-side cliff framing on Himalayan Pass" width="100%" />
+<img src="docs/graphics-overhaul/screenshots/v0911-truck-cab-outward-1280.png" alt="DEADLY ROADS v0.9.11 Truck Driving-Seat Outward View — clear glass, visible hood + amber corner poles, live wing mirror, 6-dial cockpit" width="100%" />
 
 ---
 
-## Screenshots (`v0.9.10` Genuine Gameplay Captures)
+## Screenshots (`v0.9.11` Genuine Gameplay Captures)
 
-Every screenshot below is captured directly from the live `v0.9.10` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
+Every screenshot below is captured directly from the live `v0.9.11` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
-| **`1` Chase — Centered Roof-Clearing (`v0.9.10`)** | **`2` Cab — 6-Dial Cockpit + Apex Glance (`v0.9.10`)** |
+| **Truck Driving-Seat Outward View (`v0.9.11`, Clear Glass + Guide Poles)** | **Bus Driving-Seat Outward View (`v0.9.11`, Live Coach Mirror)** |
 | --- | --- |
+| ![Truck Cab Outward View v0.9.11](docs/graphics-overhaul/screenshots/v0911-truck-cab-outward-1280.png) | ![Bus Cab Outward View v0.9.11](docs/graphics-overhaul/screenshots/v0911-bus-cab-outward-1280.png) |
+| **Truck Cab — Right Cliff-Peek & Door-Window Lean (`v0.9.11`)** | **Truck Exterior Chase — Rear Snorkel & Glass (`v0.9.11`)** |
+| ![Truck Cab Cliff Peek v0.9.11](docs/graphics-overhaul/screenshots/v0911-truck-cab-cliff-peek-1280.png) | ![Truck Exterior Chase v0.9.11](docs/graphics-overhaul/screenshots/v0911-truck-chase-exterior-1280.png) |
+| **`1` Chase — Centered Roof-Clearing (`v0.9.10`)** | **`2` Cab — 6-Dial Cockpit (`v0.9.10` Before Overhaul)** |
 | ![Chase Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam1-chase-1280.png) | ![Cab Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam2-cab-1280.png) |
 | **`3` Hood — Clear Bonnet Sightline (`v0.9.10`)** | **`4` Orbit Scout — Valley-Side 3/4 (`v0.9.10`)** |
 | ![Hood Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam3-hood-1280.png) | ![Orbit Scout Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam4-orbit-scout-1280.png) |
@@ -77,7 +81,12 @@ Every screenshot below is captured directly from the live `v0.9.10` WebGL2 build
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.10` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.11` marker).*
+- **What's New in `v0.9.11` (Driving-Seat Outward View & Live Mirrors Overhaul):**
+  - **Crystal-Clear Interior Glass (`interiorGlassMat`):** Eliminated the murky double-walled 40%-opaque slate windshield haze in `Cab` & `Passenger` views while keeping reflective tinted `glassMat` from exterior cameras.
+  - **Unobstructed Sightlines, Hood & Corner Guide Poles:** Slimmed A-pillars, removed center split-windshield bars and the bus mid-cockpit `4.38` pillar, relocated the truck snorkel to the rear-cab corner, lifted sun visors/CB console `+0.10 m`, and added twin front-bumper chrome width-guide poles with amber balls.
+  - **Live Rear-View Mirrors Fixed:** Disabled backface culling on mirror glass/RTT materials (which were previously culled by `scaling.x = -1`), slimmed mirror brackets, and widened mirror RTT FOV (`0.74 rad`) so both truck and bus live mirrors reflect cleanly.
+  - **3D Sunlit Himalayan Massifs & Natural Cockpit Framing:** Added true 3D vertex normals, directional sun shading, granite strata/glacier couloirs, and valley mist to distant mountain rings (still 2 draw calls); tuned natural `1.01 rad` cockpit FOV, pulled eye point to `(-0.16, +1.11)`, and added **pointer-drag head-look (`±106°`), scroll zoom, slope horizon stabilization, and SnowRunner-style door-window cliff-lean**.
 - **What's New in `v0.9.10` (Pro Camera Rig Overhaul):**
   - **Reference-Game Camera Angles (`C` cycle or direct `1`–`6` hotkeys):** `1` **Chase** (dead-center, roof-clearing elevation, apex peek, speed FOV, reverse look-behind), `2` **Cab** (6-dial cockpit + ETS2 steering-angle apex glance), `3` **Hood** (proud bonnet/flat-nose placement — zero wiper or GLB mesh clipping), `4` **Orbit Scout** (stopped world auto-spin; vehicle-relative 3/4 view over the open valley side with terrain clamping), `5` **Wheel Crawl** (dynamic cliff-side front-fender cam cleared past the cab ladder, aimed straight down the road edge), and `6` **Passenger** (bus aisle forward view).
   - **Interactive Free-Look & Zoom:** Pointer-drag orbits around the vehicle in `Chase` & `Orbit Scout`, mouse wheel zooms (`0.75×–1.38×`), double-click resets instantly, and `Chase` smoothly auto-recenters after `2.2 s` idle while moving.

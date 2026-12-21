@@ -1520,7 +1520,10 @@ export class GameController {
       !this.photoMode &&
       !this.showroomActive &&
       !this.modalOpenOverride &&
-      (this.cameraMode === 'chase' || this.cameraMode === 'orbit')
+      (this.cameraMode === 'chase' ||
+        this.cameraMode === 'orbit' ||
+        this.cameraMode === 'cab' ||
+        this.cameraMode === 'passenger')
     );
   }
 
@@ -1559,13 +1562,17 @@ export class GameController {
       const dy = ev.clientY - this.camDragLastY;
       this.camDragLastX = ev.clientX;
       this.camDragLastY = ev.clientY;
+      const isInterior = this.cameraMode === 'cab' || this.cameraMode === 'passenger';
+      const yawLimit = isInterior ? 1.85 : Math.PI;
+      const pitchMin = isInterior ? -0.48 : -0.28;
+      const pitchMax = isInterior ? 0.42 : 0.55;
       this.camUserYawOffset = Math.max(
-        -Math.PI,
-        Math.min(Math.PI, this.camUserYawOffset - dx * 0.0055),
+        -yawLimit,
+        Math.min(yawLimit, this.camUserYawOffset - dx * 0.0055),
       );
       this.camUserPitchOffset = Math.max(
-        -0.28,
-        Math.min(0.55, this.camUserPitchOffset + dy * 0.004),
+        pitchMin,
+        Math.min(pitchMax, this.camUserPitchOffset + dy * 0.004),
       );
       this.camUserIdleTimerS = 0;
     };
@@ -1669,15 +1676,20 @@ export class GameController {
     this.camPrevHeading = heading;
     const turnLookM = Math.max(-2.4, Math.min(2.4, this.camYawRateSmoothed * (2.2 + speedKmh * 0.045)));
 
-    // Gentle auto-recenter in chase after pointer-drag idle while moving.
-    if (!this.camDragging && this.cameraMode === 'chase' && !this.inMenu && !this.paused && !this.photoMode) {
-      this.camUserIdleTimerS += safeDt;
-      if (this.camUserIdleTimerS > 2.2 && speedKmh > 3) {
-        const decay = Math.exp(-2.6 * safeDt);
-        this.camUserYawOffset *= decay;
-        this.camUserPitchOffset *= decay;
-        if (Math.abs(this.camUserYawOffset) < 0.002) this.camUserYawOffset = 0;
-        if (Math.abs(this.camUserPitchOffset) < 0.002) this.camUserPitchOffset = 0;
+    // Gentle auto-recenter after pointer-drag idle while moving (chase + interior views).
+    if (!this.camDragging && !this.inMenu && !this.paused && !this.photoMode) {
+      const isInterior = this.cameraMode === 'cab' || this.cameraMode === 'passenger';
+      if (this.cameraMode === 'chase' || isInterior) {
+        this.camUserIdleTimerS += safeDt;
+        const idleThresholdS = isInterior ? 2.0 : 2.2;
+        const speedThresholdKmh = isInterior ? 4 : 3;
+        if (this.camUserIdleTimerS > idleThresholdS && speedKmh > speedThresholdKmh) {
+          const decay = Math.exp((isInterior ? -2.8 : -2.6) * safeDt);
+          this.camUserYawOffset *= decay;
+          this.camUserPitchOffset *= decay;
+          if (Math.abs(this.camUserYawOffset) < 0.002) this.camUserYawOffset = 0;
+          if (Math.abs(this.camUserPitchOffset) < 0.002) this.camUserPitchOffset = 0;
+        }
       }
     }
 
@@ -1833,23 +1845,59 @@ export class GameController {
       desiredPos.copyFrom(anchorNode.getAbsolutePosition());
       desiredLook.copyFrom(lookNode.getAbsolutePosition());
       rigid = true;
-      if (this.cameraMode === 'cab') {
-        // Seated eye point + ETS2 steering-angle apex glance.
-        const latAccel = this.camYawRateSmoothed * Math.abs(forwardSpeedMs);
-        desiredPos.addInPlace(right.scaleToRef(Math.max(-0.06, Math.min(0.06, -latAccel * 0.008)), this.camTmpD));
-        const apexGlanceM = Math.max(-2.1, Math.min(2.1, turnLookM * 0.65 + steerAngleRad * 2.4));
-        desiredLook.addInPlace(hRight.scaleToRef(apexGlanceM, this.camTmpD));
-        targetFov = 1.12 + speedFactor * 0.04;
-        shakeModeAmp = 0.5;
-      } else if (this.cameraMode === 'hood') {
+      if (this.cameraMode === 'cab' || this.cameraMode === 'passenger') {
+        const headYaw = -this.camUserYawOffset;
+        const headPitch = -this.camUserPitchOffset;
+        if (this.cameraMode === 'cab') {
+          // Subtle lateral load head sway + SnowRunner door-window cliff-lean.
+          const latAccel = this.camYawRateSmoothed * Math.abs(forwardSpeedMs);
+          desiredPos.addInPlace(right.scaleToRef(Math.max(-0.06, Math.min(0.06, -latAccel * 0.008)), this.camTmpD));
+          const driverSide = driveHand === 'RHD' ? 1 : -1;
+          const outwardYaw = headYaw * driverSide;
+          if (outwardYaw > 0.45) {
+            const lean = Math.min(0.22, (outwardYaw - 0.45) * 0.24);
+            desiredPos.addInPlace(right.scaleToRef(driverSide * lean, this.camTmpD));
+            desiredPos.addInPlace(up.scaleToRef(0.03 * (lean / 0.22), this.camTmpD));
+          }
+          // Natural SnowRunner/ETS2 cockpit FOV (~57.9° vert = ~89° horiz at 16:9):
+          // shows sky/peaks, road ahead, hood, wing mirror, 6-dial cluster & steering wheel.
+          targetFov = (1.01 + speedFactor * 0.03) * Math.max(0.82, Math.min(1.18, this.camUserZoom));
+          shakeModeAmp = 0.45;
+        } else {
+          targetFov = 0.95 * Math.max(0.82, Math.min(1.18, this.camUserZoom));
+          shakeModeAmp = 0.35;
+        }
+        // Slope horizon stabilization + ETS2 steering apex glance + free head-look.
+        const lx = desiredLook.x - desiredPos.x;
+        const ly = desiredLook.y - desiredPos.y;
+        const lz = desiredLook.z - desiredPos.z;
+        const localFwd = lx * forward.x + ly * forward.y + lz * forward.z;
+        const localRightBase = lx * right.x + ly * right.y + lz * right.z;
+        const gradeComp = Math.max(-1.2, Math.min(1.4, -forward.y * 1.8));
+        const localUpBase = lx * up.x + ly * up.y + lz * up.z + gradeComp;
+        const yawFade = 1 - Math.min(1, Math.abs(headYaw) * 1.8);
+        const apexOffset = this.cameraMode === 'cab'
+          ? Math.max(-2.1, Math.min(2.1, turnLookM * 0.65 + steerAngleRad * 2.4)) * yawFade
+          : turnLookM * 0.4 * yawFade;
+        const localRight = localRightBase + apexOffset;
+        const cosY = Math.cos(headYaw);
+        const sinY = Math.sin(headYaw);
+        const cosP = Math.cos(headPitch);
+        const sinP = Math.sin(headPitch);
+        const pFwd = localFwd * cosP - localUpBase * sinP;
+        const pUp = localFwd * sinP + localUpBase * cosP;
+        const rFwd = pFwd * cosY - localRight * sinY;
+        const rRight = pFwd * sinY + localRight * cosY;
+        desiredLook.set(
+          desiredPos.x + forward.x * rFwd + right.x * rRight + up.x * pUp,
+          desiredPos.y + forward.y * rFwd + right.y * rRight + up.y * pUp,
+          desiredPos.z + forward.z * rFwd + right.z * rRight + up.z * pUp,
+        );
+      } else {
+        // hood
         desiredLook.addInPlace(hRight.scaleToRef(turnLookM * 0.85, this.camTmpD));
         targetFov = 0.94 + speedFactor * 0.08;
         shakeModeAmp = 0.65;
-      } else {
-        // passenger (bus aisle forward view)
-        desiredLook.addInPlace(hRight.scaleToRef(turnLookM * 0.4, this.camTmpD));
-        targetFov = 0.96;
-        shakeModeAmp = 0.35;
       }
     }
 

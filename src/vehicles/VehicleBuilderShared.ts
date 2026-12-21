@@ -52,6 +52,8 @@ export interface SharedVehicleMaterials {
   tyreMat: PBRMaterial;
   alloyRimMat: PBRMaterial;
   glassMat: PBRMaterial;
+  /** Ultra-clear single-layer glass used in cab/passenger views to avoid double-wall haze. */
+  interiorGlassMat: PBRMaterial;
   interiorTrimMat: PBRMaterial;
   /** Grained matte charcoal vinyl/leather for dash cowl, steering rim, door cards. */
   dashVinylMat: PBRMaterial;
@@ -896,6 +898,12 @@ export function createSharedVehicleMaterials(
   glassMat.clearCoat.intensity = 0.6;
   glassMat.clearCoat.roughness = 0.05;
 
+  const interiorGlassMat = createPbrMaterial(scene, `${prefix}-interior-glass`, '#e8f4ff', 0.0, 0.08, 0.035);
+  interiorGlassMat.specularIntensity = 0.18;
+  interiorGlassMat.environmentIntensity = 0.10;
+  interiorGlassMat.backFaceCulling = true;
+  interiorGlassMat.clearCoat.isEnabled = false;
+
   const interiorTrimMat = createPbrMaterial(scene, `${prefix}-interior`, '#323842', 0.06, 0.80);
   interiorTrimMat.specularIntensity = 0.4;
   interiorTrimMat.emissiveColor = new Color3(0.03, 0.033, 0.038);
@@ -1001,6 +1009,7 @@ export function createSharedVehicleMaterials(
     tyreMat,
     alloyRimMat,
     glassMat,
+    interiorGlassMat,
     interiorTrimMat,
     dashVinylMat,
     brushedMetalMat,
@@ -2686,15 +2695,15 @@ export function createCabInteriorDetail(
 
   const b = new MeshBatch(scene, `${prefix}-cab-interior`);
   // Full-width sculpted grained-leather dash top positioned cleanly BEHIND the 6-dial binnacle
-  b.box(vinylMat, 2.08, 0.075, 0.34, { pos: [0, 0.165, 0.20], rot: [0.06, 0, 0] }, 0.03);
+  b.box(vinylMat, 2.08, 0.075, 0.34, { pos: [0, 0.12, 0.20], rot: [0.06, 0, 0] }, 0.03);
   // Lower dash knee-bolster panel sitting cleanly BELOW the 6-dial binnacle
   b.box(vinylMat, 2.08, 0.26, 0.12, { pos: [0, -0.14, 0.02] }, 0.028);
   // Padded upper eyebrow hood arching over each binnacle without slicing the dials
-  b.box(vinylMat, 0.68, 0.048, 0.19, { pos: [-0.56, 0.22, 0.02], rot: [0.14, 0, 0] }, 0.024);
-  b.box(vinylMat, 0.68, 0.048, 0.19, { pos: [0.56, 0.22, 0.02], rot: [0.14, 0, 0] }, 0.024);
+  b.box(vinylMat, 0.68, 0.048, 0.19, { pos: [-0.56, 0.15, 0.02], rot: [0.14, 0, 0] }, 0.024);
+  b.box(vinylMat, 0.68, 0.048, 0.19, { pos: [0.56, 0.15, 0.02], rot: [0.14, 0, 0] }, 0.024);
   // Defroster slit strip running along the windshield base
   for (let d = -0.82; d <= 0.82; d += 0.27) {
-    b.box(mats.panelGapMat, 0.2, 0.012, 0.04, { pos: [d, 0.205, 0.24], rot: [0.06, 0, 0] }, 0.004);
+    b.box(mats.panelGapMat, 0.2, 0.012, 0.04, { pos: [d, 0.152, 0.24], rot: [0.06, 0, 0] }, 0.004);
   }
   // Ribbed rubber floor mat ridge at base of center tunnel
   b.box(ribbedMat, 0.52, 0.035, 0.62, { pos: [0, -0.52, -0.26] }, 0.012);
@@ -2771,24 +2780,24 @@ export function createCabInteriorDetail(
 
   // Twin tinted sun visors + overhead console with CB radio box, channel LED, coiled mic cord & dome light
   for (const side of [-1, 1]) {
-    b.box(mats.headlinerMat, 0.68, 0.026, 0.25, { pos: [side * 0.52, 0.78, 0.18], rot: [0.46, 0, 0] }, 0.01);
+    b.box(mats.headlinerMat, 0.68, 0.026, 0.18, { pos: [side * 0.52, 0.88, 0.18], rot: [0.32, 0, 0] }, 0.01);
   }
-  b.box(vinylMat, 0.64, 0.085, 0.32, { pos: [0, 0.84, -0.02] }, 0.022);
+  b.box(vinylMat, 0.64, 0.085, 0.32, { pos: [0, 0.94, -0.02] }, 0.022);
   // CB radio unit mounted flush inside overhead console
-  b.box(mats.panelGapMat, 0.28, 0.056, 0.12, { pos: [-0.08, 0.79, -0.06] }, 0.01);
-  b.box(mats.markerMat, 0.068, 0.024, 0.012, { pos: [-0.14, 0.79, -0.122] }, 0.004);
+  b.box(mats.panelGapMat, 0.28, 0.056, 0.12, { pos: [-0.08, 0.89, -0.06] }, 0.01);
+  b.box(mats.markerMat, 0.068, 0.024, 0.012, { pos: [-0.14, 0.89, -0.122] }, 0.004);
   // Hanging coiled CB microphone cord dropping subtly at top-center
   b.tube(ribbedMat, [
-    new Vector3(-0.02, 0.76, -0.10),
-    new Vector3(0.02, 0.68, -0.12),
-    new Vector3(-0.01, 0.60, -0.11),
-    new Vector3(0.05, 0.63, -0.11),
-    new Vector3(0.08, 0.74, -0.08),
+    new Vector3(-0.02, 0.86, -0.10),
+    new Vector3(0.02, 0.78, -0.12),
+    new Vector3(-0.01, 0.70, -0.11),
+    new Vector3(0.05, 0.73, -0.11),
+    new Vector3(0.08, 0.84, -0.08),
   ], 0.007, undefined, 6);
   // CB mic handset clip
-  b.box(vinylMat, 0.044, 0.072, 0.032, { pos: [0.085, 0.74, -0.09] }, 0.01);
+  b.box(vinylMat, 0.044, 0.072, 0.032, { pos: [0.085, 0.84, -0.09] }, 0.01);
   // Overhead dome light
-  b.box(mats.headlightMat, 0.18, 0.02, 0.10, { pos: [0.16, 0.795, -0.02] }, 0.008);
+  b.box(mats.headlightMat, 0.18, 0.02, 0.10, { pos: [0.16, 0.895, -0.02] }, 0.008);
   b.build(parent, allMeshes);
 
   // Rugged Canvas-textured GPS/CB/Audio head unit replacing flat glowing white box
@@ -2897,25 +2906,25 @@ export function createMirrorUnit(
   const housingBatch = new MeshBatch(scene, `${prefix}-mirror-${id}`);
   if (withBracket) {
     const sideSign = id === 'left' ? 1 : -1;
-    // Twin-arm truck mirror bracket reaching back to the A-pillar, with
-    // mounting foot and a lower wide-angle convex mirror.
+    // Slim outer A-pillar tubular mirror arms keeping driver side-window
+    // and cliff-edge sightline unobstructed.
     housingBatch.strut(
       mats.darkSteelMat,
-      new Vector3(sideSign * 0.3, 0.24, 0.1),
-      new Vector3(0, height * 0.42, 0.01),
-      0.03,
+      new Vector3(sideSign * 0.17, 0.12, -0.05),
+      new Vector3(0, height * 0.34, 0.01),
+      0.016,
       8,
     );
     housingBatch.strut(
       mats.darkSteelMat,
-      new Vector3(sideSign * 0.3, -0.3, 0.1),
-      new Vector3(0, -height * 0.42, 0.01),
-      0.03,
+      new Vector3(sideSign * 0.17, -0.12, -0.05),
+      new Vector3(0, -height * 0.34, 0.01),
+      0.016,
       8,
     );
-    housingBatch.box(mats.panelGapMat, 0.05, 0.62, 0.09, {
-      pos: [sideSign * 0.31, -0.03, 0.11],
-    }, 0.015);
+    housingBatch.box(mats.panelGapMat, 0.036, 0.18, 0.05, {
+      pos: [sideSign * 0.175, 0.0, -0.05],
+    }, 0.01);
     housingBatch.box(mats.darkSteelMat, width * 0.92, 0.13, 0.05, {
       pos: [0, -height / 2 - 0.1, 0],
     }, 0.02);
@@ -2946,10 +2955,12 @@ export function createMirrorUnit(
     0.08,
   );
   reflectiveMaterial.specularIntensity = 1.15;
+  reflectiveMaterial.backFaceCulling = false;
 
   const rttMaterial = new StandardMaterial(`${prefix}-mirror-rtt-mat-${id}`, scene);
   rttMaterial.disableLighting = true;
   rttMaterial.emissiveColor = new Color3(1, 1, 1);
+  rttMaterial.backFaceCulling = false;
 
   const mirrorPane = CreatePlane(
     `${prefix}-mirror-pane-${id}`,
@@ -2970,7 +2981,7 @@ export function createMirrorUnit(
 
   const lookTarget = new TransformNode(`${prefix}-mirror-target-${id}`, scene);
   lookTarget.parent = pivot;
-  lookTarget.position.set(id === 'left' ? -0.45 : id === 'right' ? 0.45 : 0, -0.15, -14);
+  lookTarget.position.set(id === 'left' ? -0.65 : id === 'right' ? 0.65 : 0, -0.22, -14);
 
   return {
     id,

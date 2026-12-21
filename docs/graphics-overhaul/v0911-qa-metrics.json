@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-21T02:35:13.325Z",
+  "version": "v0.9.11",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "captures": {
+    "truckCabOutward": "v0911-truck-cab-outward-1280.png",
+    "truckCabCliffPeek": "v0911-truck-cab-cliff-peek-1280.png",
+    "truckChaseExterior": "v0911-truck-chase-exterior-1280.png",
+    "busCabOutward": {
+      "cameraMode": "cab"
+    }
+  }
+}

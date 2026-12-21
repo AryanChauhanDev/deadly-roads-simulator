@@ -73,6 +73,7 @@ export function buildHimachalBusBundle(
   bodyRoot.parent = chassisRoot;
 
   const body = new MeshBatch(scene, `${prefix}-body`);
+  const cabGlass = new MeshBatch(scene, `${prefix}-cab-glass`);
   const mud = new MeshBatch(scene, `${prefix}-mud`);
   const routeBatchMesh = (mesh: Mesh, material: Material): void => {
     if (material === mats.primaryMat) primaryMeshes.push(mesh);
@@ -211,7 +212,7 @@ export function buildHimachalBusBundle(
   body.cyl(mats.creamMat, 0.04, 0.15, { pos: [0, 1.5, 5.07], rot: [Math.PI / 2, 0, 0] }, 18);
   body.cyl(mats.accentMat, 0.045, 0.095, { pos: [0, 1.5, 5.075], rot: [Math.PI / 2, 0, 0] }, 18);
   for (const side of [-1, 1]) {
-    body.cyl(mats.primaryMat, 1.9, 0.17, { pos: [side * 1.17, 1.95, 4.88] }, 14);
+    body.cyl(mats.primaryMat, 1.02, 0.16, { pos: [side * 1.17, 1.33, 4.88] }, 14);
     addHeadlightUnit(body, mats, side * 0.92, 1.18, 5.03, side, side < 0 ? mats.leftSignalMat : mats.rightSignalMat);
     headlightSpots.push(
       createHeadlightSpotlight(scene, `${prefix}-hl-spot-${side}`, bodyRoot, new Vector3(side * 0.92, 1.18, 5.15)),
@@ -219,7 +220,7 @@ export function buildHimachalBusBundle(
   }
   addDeformable(beveled(2.42, 1.08, 0.18, 0.07), 'rear-wall', 'engine', mats.primaryMat, [0, 1.44, -4.95], 0.38);
   body.box(mats.primaryMat, 2.42, 0.26, 0.18, { pos: [0, 2.94, -4.94] }, 0.05);
-  body.box(mats.glassMat, 2.0, 0.86, 0.035, { pos: [0, 2.38, -4.985] }, 0.015);
+  cabGlass.box(mats.glassMat, 2.0, 0.86, 0.035, { pos: [0, 2.38, -4.985] }, 0.015);
   body.box(mats.creamMat, 2.3, 0.14, 0.05, { pos: [0, 1.86, -5.03] }, 0.02);
   // Rear engine louvers
   body.box(mats.grilleMat, 1.5, 0.52, 0.05, { pos: [0, 1.32, -5.05] }, 0.02);
@@ -242,7 +243,7 @@ export function buildHimachalBusBundle(
   addDeformable(beveled(0.09, 0.74, 9.85, 0.03), 'side-belt-r', 'chassis', mats.primaryMat, [1.2, 1.46, 0], 0.35);
   addDeformable(beveled(0.09, 0.74, 8.3, 0.03), 'side-belt-l', 'chassis', mats.primaryMat, [-1.2, 1.46, -0.78], 0.35);
   body.box(mats.primaryMat, 0.09, 0.74, 0.68, { pos: [-1.2, 1.46, 4.66] }, 0.03);
-  const pillarZs = [-4.9, -3.55, -2.2, -0.85, 0.5, 1.85, 3.25, 4.38, 4.92];
+  const pillarZs = [-4.9, -3.55, -2.2, -0.85, 0.5, 1.85, 3.25, 4.92];
   for (const side of [-1, 1]) {
     // Two-tone cream waist stripe + chrome rub rail + panel seams
     const stripeLen = side < 0 ? 8.3 : 9.85;
@@ -252,20 +253,27 @@ export function buildHimachalBusBundle(
     body.box(mats.accentMat, 0.035, 0.1, stripeLen, { pos: [side * 1.245, 1.02, stripeZ] }, 0.012);
     for (const pz of pillarZs) {
       body.box(mats.panelGapMat, 0.02, 0.72, 0.025, { pos: [side * 1.25, 1.46, pz] }, 0.006);
-      body.box(mats.accentMat, 0.1, 1.2, 0.15, { pos: [side * 1.19, 2.38, pz] }, 0.03);
+      if (pz === 4.92) {
+        body.box(mats.accentMat, 0.068, 1.18, 0.082, { pos: [side * 1.19, 2.38, pz] }, 0.022);
+      } else {
+        body.box(mats.accentMat, 0.1, 1.2, 0.15, { pos: [side * 1.19, 2.38, pz] }, 0.03);
+      }
     }
     // Window band: seal, glass, sliding split, interior curtain header
     for (let w = 0; w < pillarZs.length - 1; w++) {
       if (side < 0 && w === 6) continue;
+      const isDriverBay = w === pillarZs.length - 2;
       const zA = pillarZs[w];
       const zB = pillarZs[w + 1];
       const span = zB - zA - 0.13;
       const zc = (zA + zB) * 0.5;
-      body.box(mats.glassMat, 0.032, 1.02, span, { pos: [side * 1.195, 2.38, zc] }, 0.01);
+      cabGlass.box(mats.glassMat, 0.024, 1.02, span, { pos: [side * 1.195, 2.38, zc] }, 0.01);
       body.box(mats.panelGapMat, 0.045, 0.04, span, { pos: [side * 1.2, 2.62, zc] }, 0.01);
-      body.box(mats.panelGapMat, 0.045, 1.02, 0.035, { pos: [side * 1.2, 2.38, zc + span * 0.18] }, 0.008);
-      if (w % 2 === 0) {
-        body.box(mats.tarpMat, 0.03, 0.3, span * 0.92, { pos: [side * 1.13, 2.72, zc] }, 0.01);
+      if (!isDriverBay) {
+        body.box(mats.panelGapMat, 0.045, 1.02, 0.035, { pos: [side * 1.2, 2.38, zc + span * 0.18] }, 0.008);
+        if (w % 2 === 0) {
+          body.box(mats.tarpMat, 0.03, 0.3, span * 0.92, { pos: [side * 1.13, 2.72, zc] }, 0.01);
+        }
       }
     }
     // Side indicator + reflector
@@ -340,9 +348,8 @@ export function buildHimachalBusBundle(
   ], 0.024, undefined, 8);
 
   /* ---------------- Windshield, destination, roof ------------------ */
-  // (window seal is the surrounding frame/pillars; a solid seal panel would block the cab view)
-  body.box(mats.glassMat, 2.22, 1.16, 0.035, { pos: [0, 2.34, 4.955], rot: [-0.09, 0, 0] }, 0.015);
-  body.box(mats.panelGapMat, 0.04, 1.16, 0.05, { pos: [0, 2.34, 4.96], rot: [-0.09, 0, 0] }, 0.01);
+  // Single-piece panoramic coach windshield (swaps to interiorGlassMat in cab)
+  cabGlass.box(mats.glassMat, 2.24, 1.18, 0.024, { pos: [0, 2.34, 4.955], rot: [-0.09, 0, 0] }, 0.01);
   const windshieldOverlay = createWindshieldCrackOverlay(
     scene,
     prefix,
@@ -577,8 +584,8 @@ export function buildHimachalBusBundle(
   }
 
   /* ---------------- Driver cockpit --------------------------------- */
-  body.box(mats.interiorTrimMat, 2.24, 0.36, 0.48, { pos: [0, 1.66, 4.68] }, 0.07);
-  body.box(mats.panelGapMat, 2.26, 0.06, 0.52, { pos: [0, 1.86, 4.66] }, 0.02);
+  body.box(mats.interiorTrimMat, 2.24, 0.36, 0.48, { pos: [0, 1.54, 4.68] }, 0.07);
+  body.box(mats.panelGapMat, 2.26, 0.06, 0.52, { pos: [0, 1.71, 4.66] }, 0.02);
   body.box(mats.interiorTrimMat, 0.42, 0.55, 0.8, { pos: [0, 1.42, 4.35] }, 0.06);
   body.strut(mats.chromeMat, new Vector3(0, 1.66, 4.42), new Vector3(0.04, 1.98, 4.34), 0.03, 8);
   body.sphere(mats.panelGapMat, 0.075, { pos: [0.04, 2.0, 4.33] }, 12);
@@ -589,7 +596,7 @@ export function buildHimachalBusBundle(
 
   const lhdXOffset = -0.66;
   const rhdXOffset = 0.66;
-  const driverBaseY = 1.14;
+  const driverBaseY = 1.15;
   const driverBaseZ = 4.02;
   const seatGroup = new TransformNode(`${prefix}-driver-seat-grp`, scene);
   seatGroup.parent = bodyRoot;
@@ -598,7 +605,7 @@ export function buildHimachalBusBundle(
   const dashClusterPivot = new TransformNode(`${prefix}-dash-cluster-piv`, scene);
   dashClusterPivot.parent = bodyRoot;
   dashClusterPivot.rotation.x = 0.14;
-  dashClusterPivot.scaling.set(0.76, 0.76, 1);
+  dashClusterPivot.scaling.set(0.73, 0.73, 1);
   const gauges = createDashboardWithNeedles(scene, prefix, dashClusterPivot, spec, mats, allMeshes);
   const steeringColumnPivot = new TransformNode(`${prefix}-steer-col-piv`, scene);
   steeringColumnPivot.parent = bodyRoot;
@@ -633,8 +640,8 @@ export function buildHimachalBusBundle(
     rhdXOffset,
     baseY: driverBaseY,
     baseZ: driverBaseZ,
-    cabCameraOffset: new Vector3(0, 1.03, -0.15),
-    cabLookOffset: new Vector3(0, -0.72, 14.0),
+    cabCameraOffset: new Vector3(0, 1.11, -0.16),
+    cabLookOffset: new Vector3(0, -0.72, 8.8),
     seatGroup,
     steeringColumnPivot,
     steeringWheelPivot,
@@ -655,9 +662,9 @@ export function buildHimachalBusBundle(
   });
 
   const mirrors: MirrorUnit[] = [
-    createMirrorUnit(scene, prefix, 'left', bodyRoot, new Vector3(-1.36, 2.3, 4.98), -0.22, 0.2, 0.44, true, mats, allMeshes),
-    createMirrorUnit(scene, prefix, 'right', bodyRoot, new Vector3(1.36, 2.3, 4.98), 0.22, 0.2, 0.44, true, mats, allMeshes),
-    createMirrorUnit(scene, prefix, 'interior', bodyRoot, new Vector3(0, 2.66, 4.84), 0, 0.3, 0.09, false, mats, allMeshes),
+    createMirrorUnit(scene, prefix, 'left', bodyRoot, new Vector3(-1.28, 2.2, 5.08), -0.38, 0.22, 0.44, true, mats, allMeshes),
+    createMirrorUnit(scene, prefix, 'right', bodyRoot, new Vector3(1.28, 2.2, 5.08), 0.38, 0.22, 0.44, true, mats, allMeshes),
+    createMirrorUnit(scene, prefix, 'interior', bodyRoot, new Vector3(0, 2.7, 4.86), 0, 0.3, 0.08, false, mats, allMeshes),
   ];
   for (const m of mirrors) {
     if (m.id !== 'interior') {
@@ -721,6 +728,7 @@ export function buildHimachalBusBundle(
   allMeshes.push(routeBoard);
 
   body.build(bodyRoot, allMeshes, { onMesh: routeBatchMesh });
+  const cabGlassMeshes = cabGlass.build(bodyRoot, allMeshes, { receiveShadows: false });
   mud.build(bodyRoot, allMeshes, { receiveShadows: false, trackInAllMeshes: false });
 
   const wheels: WheelAssembly[] = [];
@@ -755,9 +763,9 @@ export function buildHimachalBusBundle(
   const setDriveHand = (hand: DriveHand): void => {
     const x = hand === 'LHD' ? driverRig.lhdXOffset : driverRig.rhdXOffset;
     driverRig.seatGroup.position.set(x, driverRig.baseY, driverRig.baseZ);
-    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.60, driverRig.baseZ + 0.40);
-    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.70, driverRig.baseZ + 0.78);
-    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.81, driverRig.baseZ + 0.70);
+    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.61, driverRig.baseZ + 0.40);
+    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.62, driverRig.baseZ + 0.78);
+    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.76, driverRig.baseZ + 0.70);
     driverRig.pedalsPivot.position.set(x, driverRig.baseY + 0.04, driverRig.baseZ + 0.58);
     driverRig.cabCameraAnchor.position.set(
       x + driverRig.cabCameraOffset.x,
@@ -838,6 +846,9 @@ export function buildHimachalBusBundle(
     setCameraMode: (mode) => {
       const hideDriver = mode === 'cab';
       for (const mesh of driverCharacter.occluderMeshes) mesh.isVisible = !hideDriver;
+      const interiorView = mode === 'cab' || mode === 'passenger';
+      const targetGlassMat = interiorView ? mats.interiorGlassMat : mats.glassMat;
+      for (const gm of cabGlassMeshes) gm.material = targetGlassMat;
     },
     setCargoLoadRatio,
     setPassengerCount,

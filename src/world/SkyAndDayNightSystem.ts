@@ -179,12 +179,15 @@ void main(void) {
 const RIDGE_VERTEX_SHADER = `
 precision highp float;
 attribute vec3 position;
+attribute vec3 normal;
 attribute vec4 color;
 uniform mat4 worldViewProjection;
 varying vec4 vColor;
+varying vec3 vNormal;
 varying vec3 vLocal;
 void main(void) {
   vColor = color;
+  vNormal = normalize(normal);
   vLocal = position;
   gl_Position = worldViewProjection * vec4(position, 1.0);
 }
@@ -198,24 +201,90 @@ uniform float uHaze;
 uniform float uGolden;
 uniform float uDim;
 varying vec4 vColor;
+varying vec3 vNormal;
 varying vec3 vLocal;
+
+float rHash31(vec3 p) {
+  p = fract(p * vec3(443.8975, 397.2973, 491.1871));
+  p += dot(p, p.yxz + 19.19);
+  return fract((p.x + p.y) * p.z);
+}
+
+float rNoise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = rHash31(i + vec3(0.0, 0.0, 0.0));
+  float n100 = rHash31(i + vec3(1.0, 0.0, 0.0));
+  float n010 = rHash31(i + vec3(0.0, 1.0, 0.0));
+  float n110 = rHash31(i + vec3(1.0, 1.0, 0.0));
+  float n001 = rHash31(i + vec3(0.0, 0.0, 1.0));
+  float n101 = rHash31(i + vec3(1.0, 0.0, 1.0));
+  float n011 = rHash31(i + vec3(0.0, 1.0, 1.0));
+  float n111 = rHash31(i + vec3(1.0, 1.0, 1.0));
+  return mix(
+    mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+    mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+    f.z
+  );
+}
+
+float rFbm(vec3 p) {
+  float sum = 0.0;
+  float amp = 0.55;
+  for (int i = 0; i < 3; i++) {
+    sum += amp * rNoise3(p);
+    p *= 2.13;
+    amp *= 0.48;
+  }
+  return sum;
+}
+
 void main(void) {
-  vec3 col = vColor.rgb * uDim;
-  // Warm alpenglow on snow (alpha encodes snow mask) facing the sun azimuth.
+  // Craggy granite strata + vertical glacier couloirs via lightweight 3D fBM.
+  float couloir = rFbm(vec3(vLocal.x * 0.0042, vLocal.y * 0.0014, vLocal.z * 0.0042));
+  float strata = rFbm(vec3(vLocal.x * 0.0018, vLocal.y * 0.0092, vLocal.z * 0.0018));
+  float detail = rNoise3(vLocal * 0.011);
+
+  // Perturb ridge normal slightly for sunlit rock relief.
+  vec3 N = normalize(vNormal + vec3(couloir - 0.5, strata - 0.5, detail - 0.5) * 0.42);
+  vec3 sunD = normalize(uSunDir);
+  float NdotL = clamp(dot(N, sunD), 0.0, 1.0);
+  float backRim = pow(clamp(1.0 - max(N.y, 0.0), 0.0, 1.0), 2.0) * max(dot(normalize(-vLocal.xz + vec2(0.0001)), normalize(sunD.xz + vec2(0.0001))), 0.0);
+
+  // Slope + noise-modulated snow mask: steep dark granite faces, snowy crests & gullies.
+  float snowBase = vColor.a;
+  float slopeHold = smoothstep(0.18, 0.72, N.y + (couloir - 0.48) * 0.55);
+  float snowMask = smoothstep(0.28, 0.72, snowBase * 0.92 + slopeHold * 0.42 + (couloir - 0.5) * 0.34);
+
+  vec3 graniteDark = vec3(0.17, 0.19, 0.23);
+  vec3 graniteLight = vec3(0.32, 0.33, 0.36);
+  vec3 rockCol = mix(graniteDark, graniteLight, strata * 0.8 + detail * 0.2);
+  vec3 snowCol = vec3(0.88, 0.92, 0.97);
+  vec3 albedo = mix(rockCol, snowCol, snowMask);
+
+  // Cool alpine shadow fill + crisp directional sun diffuse + golden alpenglow.
+  vec3 skyAmbient = vec3(0.30, 0.38, 0.52) * (0.58 + 0.42 * clamp(N.y, 0.0, 1.0));
+  vec3 sunDiffuse = vec3(1.12, 1.05, 0.94) * (NdotL * 0.92 + backRim * 0.12);
+  vec3 col = albedo * (skyAmbient + sunDiffuse) * uDim;
+
   vec2 dirXZ = normalize(vLocal.xz + vec2(0.0001));
-  vec2 sunXZ = normalize(uSunDir.xz + vec2(0.0001));
+  vec2 sunXZ = normalize(sunD.xz + vec2(0.0001));
   float sunFace = pow(max(dot(dirXZ, sunXZ), 0.0), 2.5);
-  col += vec3(0.42, 0.18, 0.05) * sunFace * uGolden * vColor.a;
-  // Atmospheric depth: far ring dissolves further into the haze colour.
-  col = mix(col, uHazeColor, uHaze);
+  col += vec3(0.45, 0.20, 0.06) * sunFace * uGolden * snowMask;
+
+  // Smooth valley-floor mist dissolve + aerial haze separation between rings.
+  float valleyMist = 1.0 - smoothstep(-280.0, 140.0, vLocal.y);
+  float totalHaze = clamp(uHaze + valleyMist * (1.0 - uHaze) * 0.72, 0.0, 0.96);
+  col = mix(col, uHazeColor, totalHaze);
   gl_FragColor = vec4(col, 1.0);
 }
 `;
 
 /**
- * Distant ridge silhouette ring (Milestone 3): jagged snow-capped peaks
- * beyond the streamed vista, hazed by distance layer. Vertex alpha encodes
- * the snow mask for alpenglow. Deterministic trig-noise profile, original.
+ * Distant 3D Himalayan massif ring: craggy sunlit granite & glacier peaks
+ * beyond the streamed vista with true 3D vertex normals and valley mist.
+ * Vertex alpha encodes altitude snow mask. Deterministic trig-noise profile.
  */
 function buildRidgeRing(
   scene: Scene,
@@ -227,61 +296,67 @@ function buildRidgeRing(
   seed: number,
   material: ShaderMaterial,
 ): Mesh {
-  const segments = 220;
+  const segments = 360;
   const positions: number[] = [];
+  const normals: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
   const profile = (ang: number): number => {
     const n =
-      Math.sin(ang * 3 + seed) * 0.42 +
-      Math.sin(ang * 7 + seed * 2.1) * 0.27 +
+      Math.sin(ang * 3 + seed) * 0.40 +
+      Math.sin(ang * 7 + seed * 2.1) * 0.26 +
       Math.sin(ang * 13 + seed * 4.7) * 0.18 +
-      Math.sin(ang * 29 + seed * 9.3) * 0.09 +
-      Math.sin(ang * 53 + seed * 17.1) * 0.04;
-    const ridge = Math.pow(clamp01(0.5 + n), 1.35);
+      Math.sin(ang * 29 + seed * 9.3) * 0.10 +
+      Math.sin(ang * 53 + seed * 17.1) * 0.04 +
+      Math.sin(ang * 89 + seed * 23.7) * 0.02;
+    const ridge = Math.pow(clamp01(0.5 + n), 1.4);
     return baseHeight + ridge * peakHeight;
   };
+  const dA = 0.008;
   for (let i = 0; i <= segments; i++) {
     const ang = (i / segments) * Math.PI * 2;
-    const x = Math.cos(ang) * radius;
-    const z = Math.sin(ang) * radius;
+    const cosA = Math.cos(ang);
+    const sinA = Math.sin(ang);
+    const x = cosA * radius;
+    const z = sinA * radius;
     const top = profile(ang);
-    // Facet shading from the profile slope: faces falling away from the
-    // peak read darker than faces rising to it, so the ring models as
-    // ridges instead of a flat solid-blue silhouette (high-frequency
-    // sin(ang*91) striping removed).
-    const slope = (profile(ang + 0.012) - profile(ang - 0.012)) / Math.max(peakHeight, 1);
-    const facet = clamp(0.94 - slope * 0.55, 0.62, 1.16);
-    // Bottom vertex: desaturated blue-grey valley shadow.
-    positions.push(x, -460, z);
-    colors.push(0.14 * facet, 0.17 * facet, 0.21 * facet, 0);
-    // Mid vertex: grey rock strata, snow only well above the line.
-    const midY = top * 0.42;
-    positions.push(x, midY, z);
-    const midSnow = clamp01((midY - snowLine) / 300);
-    colors.push(
-      (0.27 + midSnow * 0.58) * facet,
-      (0.3 + midSnow * 0.57) * facet,
-      (0.35 + midSnow * 0.55) * facet,
-      midSnow,
-    );
-    // Peak vertex: near-neutral snow (warm sun does the tinting, not albedo).
-    positions.push(x, top, z);
-    const snow = clamp01((top - snowLine) / 240);
-    colors.push(
-      (0.32 + snow * 0.6) * facet,
-      (0.35 + snow * 0.58) * facet,
-      (0.4 + snow * 0.55) * facet,
-      snow,
-    );
+    // True 3D surface normal from circumferential slope (in arc meters) + inward radial face slope.
+    const dHdS = (profile(ang + dA) - profile(ang - dA)) / Math.max(2 * dA * radius, 1);
+    const tx = -sinA;
+    const tz = cosA;
+    const nx = -cosA + tx * (-dHdS * 1.65);
+    const ny = 0.52;
+    const nz = -sinA + tz * (-dHdS * 1.65);
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    const nnx = nx / nLen;
+    const nny = ny / nLen;
+    const nnz = nz / nLen;
+
+    const tiers: Array<[number, number]> = [
+      [-460, 0],
+      [top * 0.24, clamp01((top * 0.24 - snowLine) / 260)],
+      [top * 0.62, clamp01((top * 0.62 - snowLine) / 260)],
+      [top, clamp01((top - snowLine) / 220)],
+    ];
+    for (let t = 0; t < tiers.length; t++) {
+      const [y, snow] = tiers[t];
+      const tierSlopeY = t === 3 ? Math.min(0.92, nny + 0.16) : nny;
+      const tLen = Math.hypot(nnx, tierSlopeY, nnz) || 1;
+      positions.push(x, y, z);
+      normals.push(nnx / tLen, tierSlopeY / tLen, nnz / tLen);
+      colors.push(0.22 + snow * 0.66, 0.25 + snow * 0.65, 0.30 + snow * 0.64, snow);
+    }
     if (i < segments) {
-      const a = i * 3;
-      indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
-      indices.push(a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
+      const a = i * 4;
+      for (let t = 0; t < 3; t++) {
+        indices.push(a + t, a + t + 4, a + t + 1);
+        indices.push(a + t + 1, a + t + 4, a + t + 5);
+      }
     }
   }
   const vertexData = new VertexData();
   vertexData.positions = positions;
+  vertexData.normals = normals;
   vertexData.colors = colors;
   vertexData.indices = indices;
   const mesh = new Mesh(name, scene);
@@ -416,9 +491,9 @@ export class SkyAndDayNightSystem {
     // Distant snow-ridge haze layers beyond the streamed vista (2 draws).
     const ridgeLayers: Array<[number, number, number, number, number, number]> = [
       // radius, baseHeight, peakHeight, snowLine, seed, haze
-      // Stronger haze: far ring is mostly atmosphere, near ring keeps form.
-      [2050, 120, 620, 430, 1.7, 0.58],
-      [2720, 260, 900, 640, 4.3, 0.84],
+      // Crisp sunlit granite/glacier foreground ring + hazed distant massif.
+      [2050, 120, 620, 430, 1.7, 0.38],
+      [2720, 260, 900, 640, 4.3, 0.70],
     ];
     for (let i = 0; i < ridgeLayers.length; i++) {
       const [radius, baseH, peakH, snowLine, seed, haze] = ridgeLayers[i];
@@ -427,7 +502,7 @@ export class SkyAndDayNightSystem {
         scene,
         { vertexSource: RIDGE_VERTEX_SHADER, fragmentSource: RIDGE_FRAGMENT_SHADER },
         {
-          attributes: ['position', 'color'],
+          attributes: ['position', 'normal', 'color'],
           uniforms: ['worldViewProjection', 'uHazeColor', 'uSunDir', 'uHaze', 'uGolden', 'uDim'],
           needAlphaBlending: false,
           needAlphaTesting: false,

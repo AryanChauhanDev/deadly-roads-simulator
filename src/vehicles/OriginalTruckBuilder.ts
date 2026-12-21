@@ -77,6 +77,7 @@ export function buildGarudaTruckBundle(
   bodyRoot.parent = chassisRoot;
 
   const body = new MeshBatch(scene, `${prefix}-body`);
+  const cabGlass = new MeshBatch(scene, `${prefix}-cab-glass`);
   const mud = new MeshBatch(scene, `${prefix}-mud`);
 
   const routeBatchMesh = (mesh: Mesh, material: Material): void => {
@@ -293,8 +294,19 @@ export function buildGarudaTruckBundle(
     [0, 1.45, 3.1],
     0.4,
   );
-  body.box(mats.primaryMat, 1.3, 0.07, 1.28, { pos: [0, 1.83, 3.08], rot: [0.055, 0, 0] }, 0.03);
-  body.box(mats.accentMat, 0.14, 0.045, 1.15, { pos: [0, 1.885, 3.1], rot: [0.055, 0, 0] }, 0.018);
+  body.box(mats.primaryMat, 1.3, 0.07, 1.28, { pos: [0, 1.88, 3.08], rot: [0.04, 0, 0] }, 0.03);
+  body.box(mats.accentMat, 0.14, 0.045, 1.15, { pos: [0, 1.935, 3.1], rot: [0.04, 0, 0] }, 0.018);
+  // Twin front corner bumper width-guide poles with amber marker tips
+  for (const side of [-1, 1]) {
+    body.strut(
+      mats.chromeMat,
+      new Vector3(side * 1.11, 0.96, 3.94),
+      new Vector3(side * 1.13, 1.84, 3.98),
+      0.013,
+      8,
+    );
+    body.sphere(mats.markerMat, 0.052, { pos: [side * 1.13, 1.86, 3.98] }, 10);
+  }
   for (const side of [-1, 1]) {
     // Hood side panel seam + cooling louvers + latch
     body.box(mats.panelGapMat, 0.02, 0.025, 1.3, { pos: [side * 0.85, 1.68, 3.08] }, 0.006);
@@ -393,17 +405,13 @@ export function buildGarudaTruckBundle(
   body.strut(mats.panelGapMat, new Vector3(-1.08, 2.6, 2.3), new Vector3(-1.14, 3.35, 2.22), 0.014, 6);
 
   for (const side of [-1, 1]) {
-    // Pillars + door frame
-    body.box(mats.primaryMat, 0.11, 1.1, 0.13, {
-      pos: [side * 1.06, 2.32, 2.27],
+    // Slim single A-pillar + B-pillar + door header for wide panoramic view
+    body.box(mats.primaryMat, 0.068, 1.08, 0.082, {
+      pos: [side * 1.055, 2.32, 2.29],
       rot: [-0.14, 0, 0],
-    }, 0.03);
-    body.box(mats.primaryMat, 0.13, 1.74, 0.24, { pos: [side * 1.06, 1.98, 1.04] }, 0.04);
+    }, 0.022);
+    body.box(mats.primaryMat, 0.09, 1.74, 0.14, { pos: [side * 1.06, 1.98, 1.0] }, 0.03);
     body.box(mats.primaryMat, 0.1, 0.1, 1.24, { pos: [side * 1.07, 2.72, 1.66] }, 0.03);
-    body.box(mats.primaryMat, 0.09, 0.72, 0.1, {
-      pos: [side * 1.07, 2.34, 2.18],
-      rot: [-0.1, 0, 0],
-    }, 0.025);
     // Door lower (deformable) + two-tone band + cream stripe
     addDeformable(
       beveled(0.1, 0.94, 1.2, 0.04),
@@ -431,9 +439,9 @@ export function buildGarudaTruckBundle(
     body.box(side < 0 ? mats.leftSignalMat : mats.rightSignalMat, 0.03, 0.06, 0.14, {
       pos: [side * 1.14, 1.52, 2.3],
     }, 0.01);
-    // Door glass with rubber seal + sliding vent split
-    body.box(mats.glassMat, 0.03, 0.66, 1.0, { pos: [side * 1.075, 2.34, 1.66] }, 0.01);
-    body.box(mats.panelGapMat, 0.04, 0.66, 0.035, { pos: [side * 1.08, 2.34, 1.98] }, 0.008);
+    // Door glass with rubber seal + slim forward vent split
+    cabGlass.box(mats.glassMat, 0.024, 0.68, 1.12, { pos: [side * 1.075, 2.34, 1.64] }, 0.008);
+    body.box(mats.panelGapMat, 0.022, 0.66, 0.02, { pos: [side * 1.08, 2.34, 2.15] }, 0.006);
     // Interior door card, armrest, grab handle
     body.box(mats.interiorTrimMat, 0.04, 0.8, 1.1, { pos: [side * 0.99, 1.52, 1.66] }, 0.02);
     body.box(mats.seatFabricMat, 0.07, 0.06, 0.5, { pos: [side * 0.95, 1.62, 1.6] }, 0.02);
@@ -448,10 +456,8 @@ export function buildGarudaTruckBundle(
       rot: [0, (side * Math.PI) / 2, 0],
     });
   }
-  // Windshield with seal + center divider
-  // (window seal is the surrounding frame/pillars; a solid seal panel would block the cab view)
-  body.box(mats.glassMat, 1.98, 0.94, 0.03, { pos: [0, 2.31, 2.285], rot: [-0.14, 0, 0] }, 0.015);
-  body.box(mats.panelGapMat, 0.035, 0.94, 0.045, { pos: [0, 2.31, 2.29], rot: [-0.14, 0, 0] }, 0.01);
+  // Single-piece panoramic expedition windshield (swaps to interiorGlassMat in cab)
+  cabGlass.box(mats.glassMat, 2.02, 0.96, 0.024, { pos: [0, 2.32, 2.29], rot: [-0.14, 0, 0] }, 0.01);
   const windshieldOverlay = createWindshieldCrackOverlay(
     scene,
     prefix,
@@ -484,12 +490,13 @@ export function buildGarudaTruckBundle(
   }
 
   /* ---------------- Snorkel + exhaust stacks ----------------------- */
+  // Relocated to rear-cab corner (z = 0.96) so RHD driver's mirror & cliff edge stay 100% clear.
   const snorkelPipe = CreateCylinder(`${prefix}-snorkel-pipe`, { height: 1.85, diameter: 0.14, tessellation: 12 }, scene);
-  addDeformable(snorkelPipe, 'snorkel', 'engine', mats.darkSteelMat, [1.18, 2.15, 2.26], 0.45);
-  body.capsule(mats.darkSteelMat, 0.13, 0.14, { pos: [1.18, 3.14, 2.26] }, 12);
-  body.disc(mats.grilleMat, 0.1, { pos: [1.18, 3.14, 2.39] }, 14);
-  body.torus(mats.chromeMat, 0.15, 0.025, { pos: [1.18, 2.62, 2.26] });
-  body.strut(mats.darkSteelMat, new Vector3(1.18, 1.3, 2.26), new Vector3(0.95, 1.2, 2.5), 0.11, 10);
+  addDeformable(snorkelPipe, 'snorkel', 'engine', mats.darkSteelMat, [1.15, 2.15, 0.96], 0.45);
+  body.capsule(mats.darkSteelMat, 0.13, 0.14, { pos: [1.15, 3.14, 0.96] }, 12);
+  body.disc(mats.grilleMat, 0.1, { pos: [1.15, 3.14, 1.09] }, 14);
+  body.torus(mats.chromeMat, 0.15, 0.025, { pos: [1.15, 2.62, 0.96] });
+  body.strut(mats.darkSteelMat, new Vector3(1.15, 1.3, 0.96), new Vector3(0.92, 1.2, 1.25), 0.11, 10);
   for (const side of [-1, 1]) {
     const stack = CreateCylinder(`${prefix}-exhaust-${side}`, { height: 2.25, diameter: 0.115, tessellation: 12 }, scene);
     addDeformable(stack, `exhaust-${side}`, 'engine', mats.chromeMat, [side * 0.98, 2.14, 0.76], 0.38);
@@ -596,8 +603,8 @@ export function buildGarudaTruckBundle(
   }
 
   /* ---------------- Cab interior ----------------------------------- */
-  body.box(mats.interiorTrimMat, 2.1, 0.26, 0.46, { pos: [0, 1.7, 2.08] }, 0.06);
-  body.box(mats.panelGapMat, 2.12, 0.06, 0.5, { pos: [0, 1.85, 2.06] }, 0.02);
+  body.box(mats.interiorTrimMat, 2.1, 0.26, 0.46, { pos: [0, 1.58, 2.08] }, 0.06);
+  body.box(mats.panelGapMat, 2.12, 0.06, 0.5, { pos: [0, 1.72, 2.06] }, 0.02);
   body.box(mats.interiorTrimMat, 0.7, 0.34, 0.06, { pos: [-0.55, 1.42, 2.24] }, 0.02);
   body.box(mats.chromeMat, 0.18, 0.03, 0.03, { pos: [-0.55, 1.52, 2.2] }, 0.01);
   body.box(mats.interiorTrimMat, 0.38, 0.5, 0.98, { pos: [0, 1.34, 1.8] }, 0.06);
@@ -619,9 +626,9 @@ export function buildGarudaTruckBundle(
   }
   // Interior sun visors + rear cab storage shelf
   for (const side of [-1, 1]) {
-    body.box(mats.headlinerMat, 0.72, 0.03, 0.26, {
-      pos: [side * 0.55, 2.68, 2.18],
-      rot: [0.5, 0, 0],
+    body.box(mats.headlinerMat, 0.72, 0.025, 0.16, {
+      pos: [side * 0.55, 2.74, 2.2],
+      rot: [0.32, 0, 0],
     }, 0.012);
   }
   body.box(mats.interiorTrimMat, 1.9, 0.05, 0.34, { pos: [0, 2.62, 1.08] }, 0.015);
@@ -630,7 +637,7 @@ export function buildGarudaTruckBundle(
 
   const lhdXOffset = -0.56;
   const rhdXOffset = 0.56;
-  const driverBaseY = 1.14;
+  const driverBaseY = 1.15;
   const driverBaseZ = 1.56;
   const seatGroup = new TransformNode(`${prefix}-driver-seat-grp`, scene);
   seatGroup.parent = bodyRoot;
@@ -643,7 +650,7 @@ export function buildGarudaTruckBundle(
   const dashClusterPivot = new TransformNode(`${prefix}-dash-cluster-piv`, scene);
   dashClusterPivot.parent = bodyRoot;
   dashClusterPivot.rotation.x = 0.14;
-  dashClusterPivot.scaling.set(0.76, 0.76, 1);
+  dashClusterPivot.scaling.set(0.73, 0.73, 1);
   const gauges = createDashboardWithNeedles(scene, prefix, dashClusterPivot, spec, mats, allMeshes);
   const steeringColumnPivot = new TransformNode(`${prefix}-steer-col-piv`, scene);
   steeringColumnPivot.parent = bodyRoot;
@@ -678,8 +685,8 @@ export function buildGarudaTruckBundle(
     rhdXOffset,
     baseY: driverBaseY,
     baseZ: driverBaseZ,
-    cabCameraOffset: new Vector3(0, 1.03, -0.15),
-    cabLookOffset: new Vector3(0, -0.72, 12.0),
+    cabCameraOffset: new Vector3(0, 1.11, -0.16),
+    cabLookOffset: new Vector3(0, -0.72, 8.6),
     seatGroup,
     steeringColumnPivot,
     steeringWheelPivot,
@@ -700,9 +707,9 @@ export function buildGarudaTruckBundle(
   });
 
   const mirrors: MirrorUnit[] = [
-    createMirrorUnit(scene, prefix, 'left', bodyRoot, new Vector3(-1.24, 2.3, 2.32), -0.24, 0.2, 0.4, true, mats, allMeshes),
-    createMirrorUnit(scene, prefix, 'right', bodyRoot, new Vector3(1.24, 2.3, 2.32), 0.24, 0.2, 0.4, true, mats, allMeshes),
-    createMirrorUnit(scene, prefix, 'interior', bodyRoot, new Vector3(0, 2.62, 2.2), 0, 0.26, 0.09, false, mats, allMeshes),
+    createMirrorUnit(scene, prefix, 'left', bodyRoot, new Vector3(-1.2, 2.25, 2.38), -0.35, 0.22, 0.42, true, mats, allMeshes),
+    createMirrorUnit(scene, prefix, 'right', bodyRoot, new Vector3(1.2, 2.25, 2.38), 0.35, 0.22, 0.42, true, mats, allMeshes),
+    createMirrorUnit(scene, prefix, 'interior', bodyRoot, new Vector3(0, 2.68, 2.22), 0, 0.26, 0.08, false, mats, allMeshes),
   ];
   for (const m of mirrors) {
     if (m.id !== 'interior') {
@@ -754,8 +761,9 @@ export function buildGarudaTruckBundle(
     allMeshes.push(doorPlate);
   }
 
-  // Merge the static body + mud decals (decals untracked: no cast shadow)
+  // Merge the static body + glass + mud decals (decals untracked: no cast shadow)
   body.build(bodyRoot, allMeshes, { onMesh: routeBatchMesh });
+  const cabGlassMeshes = cabGlass.build(bodyRoot, allMeshes, { receiveShadows: false });
   mud.build(bodyRoot, allMeshes, { receiveShadows: false, trackInAllMeshes: false });
 
   const wheels: WheelAssembly[] = [];
@@ -791,9 +799,9 @@ export function buildGarudaTruckBundle(
     const x = hand === 'LHD' ? driverRig.lhdXOffset : driverRig.rhdXOffset;
     driverRig.seatGroup.position.set(x, driverRig.baseY, driverRig.baseZ);
     coSeatGroup.position.set(-x, driverRig.baseY, driverRig.baseZ);
-    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.60, driverRig.baseZ + 0.36);
-    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.70, driverRig.baseZ + 0.70);
-    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.81, driverRig.baseZ + 0.64);
+    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.61, driverRig.baseZ + 0.36);
+    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.62, driverRig.baseZ + 0.70);
+    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.76, driverRig.baseZ + 0.64);
     driverRig.pedalsPivot.position.set(x, driverRig.baseY + 0.04, driverRig.baseZ + 0.56);
     driverRig.cabCameraAnchor.position.set(
       x + driverRig.cabCameraOffset.x,
@@ -867,6 +875,9 @@ export function buildGarudaTruckBundle(
     setCameraMode: (mode) => {
       const hideDriver = mode === 'cab';
       for (const mesh of driverCharacter.occluderMeshes) mesh.isVisible = !hideDriver;
+      const interiorView = mode === 'cab' || mode === 'passenger';
+      const targetGlassMat = interiorView ? mats.interiorGlassMat : mats.glassMat;
+      for (const gm of cabGlassMeshes) gm.material = targetGlassMat;
     },
     setCargoLoadRatio,
     setPassengerCount,

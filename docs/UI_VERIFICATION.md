@@ -42,6 +42,13 @@ Every screenshot below was visually inspected directly after the final build:
 - **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,088/1,088 tests** (up from 454 baseline; +634 real tests, 0 skipped, 0 failed).
 - **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing warning on 5 models > 400 KB).
+- **v0.9.11 Driving-Seat Outward View & Live Mirrors Verification (`2026-12-21`)**:
+  - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
+  - `npm run typecheck`: **PASS** (`0` errors).
+  - `npm run test:unit`: **PASS — 38 files, 1,314/1,314 tests** (includes `tests/unit/cabOutwardViewV0911.test.ts` verifying dual-mode interior/exterior glass swap, rear snorkel relocation, bumper width-guide poles, removed bus `4.38` pillar, and 3D ridge normals).
+  - `npm run build`: **PASS** (`999 ms`, VitePWA precache `183` entries).
+  - `npx playwright test tests/e2e/expedition-boot.spec.ts --project=desktop-chromium`: **PASS — 2/2**.
+  - `node scripts/v0911-cab-view-qa.mjs` (`docs/graphics-overhaul/v0911-qa-metrics.json`): **PASS — 4/4 outward cab captures**, `0` console errors, `0` page errors. Visually inspected all 4 PNGs (`v0911-truck-cab-outward-1280.png`, `v0911-truck-cab-cliff-peek-1280.png`, `v0911-bus-cab-outward-1280.png`, `v0911-truck-chase-exterior-1280.png`); caught & fixed backface-culled wing mirrors (`scaling.x = -1`) and steering-wheel bottom framing before shipping.
 - **v0.9.10 Pro Camera Rig Verification (`2026-12-21`)**:
   - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
   - `npm run typecheck`: **PASS** (`0` errors).

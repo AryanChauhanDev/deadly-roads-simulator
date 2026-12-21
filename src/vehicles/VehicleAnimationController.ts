@@ -69,7 +69,7 @@ export class VehicleAnimationController {
         scene,
         false,
       );
-      camera.fov = 0.65;
+      camera.fov = 0.74;
       camera.minZ = 0.25;
       camera.maxZ = 220;
       this.mirrorRuntimes.push({ unit, camera });
