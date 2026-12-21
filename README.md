@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/live%20build-v0.9.9-D5B278?style=for-the-badge" alt="Live build v0.9.9" />
-<img src="https://img.shields.io/badge/tests-1%2C305%20passing-brightgreen?style=for-the-badge" alt="1,305 tests passing" />
-<img src="https://img.shields.io/badge/E2E-4%2F4%20passing-brightgreen?style=for-the-badge" alt="4/4 E2E passing" />
+<img src="https://img.shields.io/badge/live%20build-v0.9.10-D5B278?style=for-the-badge" alt="Live build v0.9.10" />
+<img src="https://img.shields.io/badge/tests-1%2C310%20passing-brightgreen?style=for-the-badge" alt="1,310 tests passing" />
+<img src="https://img.shields.io/badge/E2E-2%2F2%20boot%20%2B%205%2F5%20cam-brightgreen?style=for-the-badge" alt="E2E and camera QA passing" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
@@ -18,14 +18,15 @@
 
 </div>
 
-<img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v099-menu-hardcore-1280.png" alt="DEADLY ROADS v0.9.9 Hardcore Menu — Sach Pass Glacial Cornice (5 hazards, Extreme)" width="100%" />
+<img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v0910-cam4-orbit-scout-1280.png" alt="DEADLY ROADS v0.9.10 Orbit Scout — valley-side 3/4 view on Himalayan Pass" width="100%" />
 
-## Current status (v0.9.9)
+## Current status (v0.9.10)
 
-DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narrow Himalayan cliff roads with **zero guardrails**. The current playable build (`v0.9.9`) is live on GitHub Pages and developed on the `muse/graphics-ui-overhaul` branch; the detailed engineering documentation below describes the foundation systems.
+DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narrow Himalayan cliff roads with **zero guardrails**. The current playable build (`v0.9.10`) is live on GitHub Pages and developed on the `muse/graphics-ui-overhaul` branch; the detailed engineering documentation below describes the foundation systems.
 
 ### What is in the game today
 
+- **Pro camera rig overhaul (`v0.9.10`, `C` or direct `1`–`6` hotkeys)** — `1` **Chase** (dead-center, roof-clearing, apex peek, reverse look-behind), `2` **Cab** (6-dial cockpit + ETS2 steering-angle apex glance), `3` **Hood** (proud bonnet/flat-nose clearance across truck, bus & 150 GLB fleet vehicles), `4` **Orbit Scout** (no auto-spin; vehicle-relative 3/4 valley-side view with terrain clamping), `5` **Wheel Crawl** (dynamic cliff-side front fender aimed straight down the road edge), `6` **Passenger** (bus aisle forward view), plus **pointer-drag free-look**, **scroll zoom** (`0.75×–1.38×`), double-click reset, and smooth `Chase` auto-recenter.
 - **12 hardened extreme levels (`v0.9.9`, Difficulty 4–5)** — 9 Extreme (`5/5`) and 3 Severe (`4/5`) passes with tighter single-lane widths (`4.3–5.8 m`), sharper hairpin apex pinches, deeper gorges (`210–510 m`), expanded mud/snow-rut zones (`>= 3` per map), and **50+ reference-game tactical set-pieces**: `black_ice_sheet` (*SnowRunner Imandra*), `boulder_chicane` (*BeamNG / Expeditions*), `cliff_washout_pinch` (*ETS2 Kirkenes / Yungas*), `corduroy_mud_trap` (*SnowRunner Taymyr*), and `ridge_gale_saddle`.
 - **Live mud/ice/gust coupling, Quick-Winch & Skill Chain (`v0.9.9`)** — couples `WaterfallsAndMudSystem.getMudDragAt` and `TacticalHazardsSystem.queryAt` directly into driving dynamics (rewarding `4L`, `Diff-Lock`, `AWD`, and `Retarder`), adds **SnowRunner-style Quick-Winch (`Shift+W` / HUD / Mobile button)** with 3D taut amber-steel cable to inner-wall anchor bollards, **Live Off-Road Skill Chain & CR Banking** (`RAZOR EDGE`, `BOG CONQUEROR`, `CLEAN LINE`, `BLACK ICE SAVE`, `RETARDER DESCENT`, `NARROW PASS`), and **turbo wastegate flutter / chassis clatter / winch chirp** Web Audio.
 - **World realism & mountain infrastructure (`v0.9.7`)** — camera-anchored snowfall & blowing spindrift on *Snow Summit*, timber/Bailey gorge bridges (low wheel curbs only, zero cliff guardrails), cantilevered rock-cut mountain half-tunnels (`>= 5.2 m` clearance), animated cliffside waterfalls on *Monsoon Valley* & *Himalayan Pass*, interactive mud/snow-rut drag zones, and upgraded layered pine/broadleaf foliage.
@@ -36,15 +37,19 @@ DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narro
 - **Cross-platform controls & full UI suite (`v0.9.8`)** — authoritative 24-action input registry with live keyboard remapping (`H → J`, `P → K` Photo Mode, per-action unbind, locked `F9`/`Escape` protection), interactive **World Map** (`M` / clickable minimap, real road graph, elevation strip, passing bays, rockfalls, custom waypoints), **Touch Layout Editor** (drag/snap/scale/opacity/presets/undo-redo per orientation), English-only 4-step **Quick-Start Survival Guide**, procedural Web Audio UI SFX, dedicated **3/4 Hero Main Menu camera**, neutral-start rotating circular multi-touch steering wheel, landscape & portrait Left-Handed mirror, and `>= 44×44px` touch targets.
 - **Performance systems** — 60 FPS frame-rate lock, browser frame generation (camera reprojection), adaptive quality governor, draw-call budgets, 60 Hz visual-tick offload, dirty-only modal redraw gating, safe service-worker checkpoint updates, and session persistence.
 - **Damage model** — exterior visual damage only; engine and internal damage are disabled, so impacts never reduce speed or immobilize the vehicle.
-- **1,305 automated tests** across 36 suites + **4/4 desktop Playwright E2E** (`expedition-boot` 2/2 + `deadly-roads` 2/2) + `150/150` GLB fleet validation covering levels, tactical hazards, Quick-Winch, Skill Chain, world realism, fleet, steering, traffic cliff-tumble, dashboard telemetry, input remapping, mobile multi-touch ergonomics, and graphics presets.
+- **1,310 automated tests** across 37 suites + **desktop Playwright E2E** (`expedition-boot` 2/2 + `v0.9.10` `5/5` camera hotkey QA) + `150/150` GLB fleet validation covering levels, pro camera rig, tactical hazards, Quick-Winch, Skill Chain, world realism, fleet, steering, traffic cliff-tumble, dashboard telemetry, input remapping, mobile multi-touch ergonomics, and graphics presets.
 
-### Screenshots (`v0.9.9` Genuine Gameplay)
+### Screenshots (`v0.9.10` Genuine Gameplay)
 
-| **Sach Pass — Black-Ice Switchback (`v0.9.9`, `WINCH 3m`)** | **Zoji Scree Chicane (`v0.9.9`, `CLEAN LINE` + `WINCH 22m`)** |
+| **`1` Chase — Centered Roof-Clearing (`v0.9.10`)** | **`2` Cab — 6-Dial Cockpit + Apex Glance (`v0.9.10`)** |
 |---|---|
-| ![Sach Pass Black-Ice Switchback](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v099-black-ice-sach-pass-1280.png) | ![Zoji Scree Chicane](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v099-boulder-chicane-winch-1280.png) |
-| **Monsoon Corduroy Mire — Cab View (`v0.9.9`, `+16.8%`)** | **Truck Cab — Day (`v0.9.8`)** |
-| ![Monsoon Corduroy Mire Cab View](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v099-cab-hazard-drive-1280.png) | ![Truck Cab Day](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v098-truck-cab-day-1280.png) |
+| ![Chase Camera v0.9.10](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v0910-cam1-chase-1280.png) | ![Cab Camera v0.9.10](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v0910-cam2-cab-1280.png) |
+| **`3` Hood — Clear Bonnet Sightline (`v0.9.10`)** | **`4` Orbit Scout — Valley-Side 3/4 (`v0.9.10`)** |
+| ![Hood Camera v0.9.10](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v0910-cam3-hood-1280.png) | ![Orbit Scout Camera v0.9.10](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v0910-cam4-orbit-scout-1280.png) |
+| **`5` Wheel Crawl — Cliff-Side Fender (`v0.9.10`)** | **Sach Pass — Black-Ice Switchback (`v0.9.9`, `WINCH 3m`)** |
+| ![Wheel Crawl Camera v0.9.10](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v0910-cam5-wheel-crawl-1280.png) | ![Sach Pass Black-Ice Switchback](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v099-black-ice-sach-pass-1280.png) |
+| **Zoji Scree Chicane (`v0.9.9`, `CLEAN LINE` + `WINCH 22m`)** | **Monsoon Corduroy Mire — Cab View (`v0.9.9`, `+16.8%`)** |
+| ![Zoji Scree Chicane](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v099-boulder-chicane-winch-1280.png) | ![Monsoon Corduroy Mire Cab View](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v099-cab-hazard-drive-1280.png) |
 | **Bus Cab — Day (`v0.9.8`)** | **Night Cab & Working Headlights (`v0.9.8`)** |
 | ![Bus Cab Day](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v098-bus-cab-day-1280.png) | ![Night Cab Headlights](https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v098-night-cab-headlights-1280.png) |
 | **Interactive Expedition World Map** | **Zoji Rock-Cut Half-Tunnel (Himalayan Pass)** |
@@ -58,9 +63,9 @@ DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narro
 
 ### Play and run
 
-- **Play now:** https://aryanchauhandev.github.io/deadly-roads-simulator/ (hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.9` version marker).
+- **Play now:** https://aryanchauhandev.github.io/deadly-roads-simulator/ (hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.10` version marker).
 - **Run locally:** `npm ci && npm run build && npm run preview`, then open the local preview URL.
-- **Controls:** WASD/arrows to drive, `C` for cab view, `M` for World Map, `P` for photo mode, `F9` for the dev inspector, `Shift+H` to toggle HUD; all driving keys are remappable in `Settings → Controls & Remap`. Multi-touch controls (with a built-in Touch Layout Editor) appear automatically on mobile.
+- **Controls:** WASD/arrows to drive, `C` to cycle cameras or `1`–`6` direct hotkeys (mouse drag to orbit, scroll to zoom, double-click to reset), `Shift+W` for Quick-Winch, `M` for World Map, `P` for photo mode, `F9` for the dev inspector, `Shift+H` to toggle HUD; all driving keys are remappable in `Settings → Controls & Remap`. Multi-touch controls (with a built-in Touch Layout Editor) appear automatically on mobile.
 
 ### Honest limits
 
