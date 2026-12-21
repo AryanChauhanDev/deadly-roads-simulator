@@ -111,7 +111,7 @@ The game is stylized and procedural, not AAA or SnowRunner-equivalent. Real-devi
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-This repository currently ships **Milestone 1 (Initial Web Playable Build)**: a complete, browser-native 3D simulation of a **5.1 km Himalayan single-lane corridor** designed with modular, engine-agnostic JSON schemas so vehicle specs, road graphs, missions, weather, and economy data port cleanly toward future global expansions and native Unreal Engine 5 builds.
+This repository currently ships a browser playable prototype on a **5.1 km fictional Himalayan corridor**. The truck and bus can be driven with keyboard controls. Tickets, passengers, local weather, rockfall work orders, rescue dispatch and save persistence are in active development. The simulation does not yet meet the full mountain world vision. See [known limitations](KNOWN_ISSUES.md) and the [roadmap](ROADMAP.md).
 
 - **Strict Authenticity Policy:** Zero guardrails, concrete safety barriers, or invisible cliff-edge walls on extreme routes; zero fabricated FPS claims; zero stolen/unlicensed brand assets.
 
@@ -120,7 +120,7 @@ This repository currently ships **Milestone 1 (Initial Web Playable Build)**: a 
 ## 2. Milestone 1 — Implemented Vertical Slice
 
 - **5.1 km Himalayan Single-Lane Corridor** (`seg-main-01` through `seg-main-05`, `2.8–4.5 m` road shelf) plus a **`1,096 m` alternate ridge bypass** (`seg-alt-ridge`), widened **`6.5–8.0 m` passing bays**, water-crossing fords (`0.45–0.49 m`), and `200–450 m` sheer gorge drop-offs.
-- **Two Original Articulated Heavy Vehicles:**
+- **Two Original Heavy Vehicles:**
   - **Garuda K-650 Expedition 6x4** (440 HP, 2,150 Nm, 9-speed range gearbox, tandem rear dual-tire drive axles, cargo flatbed)
   - **Himachal Sherpa 420 Alpine Coach** (320 HP, 1,420 Nm, 4x4, 34-passenger interior cabin, pneumatic folding doors, roof luggage rack)
 - **Havok WASM + Custom Heavy-Vehicle Physics:** 4/6-wheel raycast suspension, anti-roll stabilization, cargo/passenger CG shift, `4L` low-range, differential locks, AWD toggle, engine retarder, air-brake PSI depletion, brake fade above `65%` heat, and hydrodynamic water drag.
@@ -268,7 +268,7 @@ npm run dev
 # 3. TypeScript strict check
 npm run typecheck
 
-# 4. Run Vitest unit & integration suites (21 tests)
+# 4. Run Vitest unit & integration suites
 npm run test:unit
 
 # 5. Build production + PWA bundle into dist/
@@ -286,13 +286,8 @@ npm run test:e2e
 
 ## 9. Verification & Benchmark Summary
 
-- **TypeScript (`npm run typecheck`):** Passed with `0` errors.
-- **Vitest (`npm run test:unit`):** **4 test files / 21 tests passed** covering single-lane corridor dimensions, zero guardrails/cliff dropoffs, physics mass/friction/damage, recovery, missions, IndexedDB persistence, and Living World passing-bay & rockfall AI.
-- **Playwright E2E (`npm run test:e2e`):** **3/3 active specs passed** across `desktop-chromium` (`1280×720`) and `mobile-chromium` (`390×844` touch) with `0` uncaught console or page errors.
-- **Telemetry:**
-  - *Headless Chromium SwiftShader (CPU WebGL2):* `4.6–4.7 FPS` desktop / `6.9–7.3 FPS` mobile, `physicsStepMs 1.9–4.0 ms`, `918–1,919` draw calls across `Low`/`High`/`Ultra`, `112` active chunks, `54.2 MB` JS heap.
-  - *Physical macOS Internal Browser (Apple GPU, WebGL2):* Observed **`60 FPS · WEBGL2`** during live Cargo Mission driving (`15 km/h`, `2,483 RPM`, Gear `2`).
-  - See [`PERFORMANCE_BENCHMARKS.md`](PERFORMANCE_BENCHMARKS.md) for full methodology and caveats.
+- **Current repair checks:** The repair branch built successfully and 28 unit/integration tests passed, including a live Havok debris lift. Keyboard browser checks drove both vehicles forward, steered, braked and reversed. The visible desktop Playwright suite passed its three applicable tests. A mobile recovery case was skipped by design.
+- **Outstanding:** The SwiftShader desktop recovery and persistence case timed out in the full headless suite. The full route and physical GPU performance are not certified. Review [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) and [`PERFORMANCE_BENCHMARKS.md`](PERFORMANCE_BENCHMARKS.md) for test details and limits.
 
 ---
 
