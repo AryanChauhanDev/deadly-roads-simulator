@@ -330,6 +330,33 @@ export const App: React.FC = () => {
         setHudHidden((v) => !v);
       } else if (
         !hasSystemMod &&
+        !ev.shiftKey &&
+        ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(ev.code) &&
+        !Object.values(keyBindings).some((codes) => codes.includes(ev.code)) &&
+        !typing &&
+        uiState?.initialized &&
+        !uiState.inMenu &&
+        !uiState.photoMode &&
+        !garageOpen &&
+        !settingsOpen &&
+        !worldMapOpen &&
+        !touchEditorOpen &&
+        !tutorialOpen &&
+        !recoveryOpen
+      ) {
+        ev.preventDefault();
+        const modeMap: Record<string, 'chase' | 'cab' | 'hood' | 'orbit' | 'wheel' | 'passenger'> = {
+          Digit1: 'chase',
+          Digit2: 'cab',
+          Digit3: 'hood',
+          Digit4: 'orbit',
+          Digit5: 'wheel',
+          Digit6: 'passenger',
+        };
+        const targetMode = modeMap[ev.code];
+        if (targetMode) controllerRef.current?.setCameraMode(targetMode);
+      } else if (
+        !hasSystemMod &&
         ev.code === 'KeyR' &&
         RECOVERY_DIALOG_ENABLED &&
         !typing &&

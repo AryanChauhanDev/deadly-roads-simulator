@@ -42,6 +42,13 @@ Every screenshot below was visually inspected directly after the final build:
 - **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,088/1,088 tests** (up from 454 baseline; +634 real tests, 0 skipped, 0 failed).
 - **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing warning on 5 models > 400 KB).
+- **v0.9.10 Pro Camera Rig Verification (`2026-12-21`)**:
+  - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
+  - `npm run typecheck`: **PASS** (`0` errors).
+  - `npm run test:unit`: **PASS — 37 files, 1,310/1,310 tests** (includes `tests/unit/proCameraRigV0910.test.ts` verifying truck, bus, GLB fleet, and `GameController` camera invariants).
+  - `npm run build`: **PASS** (`974 ms`, VitePWA precache `183` entries).
+  - `npx playwright test tests/e2e/expedition-boot.spec.ts --project=desktop-chromium`: **PASS — 2/2**.
+  - `node scripts/v0910-cameras-qa.mjs` (`docs/graphics-overhaul/v0910-qa-metrics.json`): **PASS — 5/5 direct hotkey captures (`Digit1`–`Digit5`)**, `0` console errors, `0` page errors. Visually inspected all 5 PNGs (`v0910-cam1-chase-1280.png` .. `v0910-cam5-wheel-crawl-1280.png`), caught & fixed `Orbit Scout` valley-side sign flip and `Wheel Crawl` cab-ladder clearance before finalizing.
 - **v0.9.6 M10–M14 Verification Update (`2026-12-20`)**:
   - `npm run typecheck`: **PASS** (`0` errors).
   - `npm run test:unit`: **PASS — 31 files, 1,149/1,149 tests** (`0` failed, `0` skipped).

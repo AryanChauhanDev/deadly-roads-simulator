@@ -771,20 +771,20 @@ export function buildGarudaTruckBundle(
     return node;
   };
   const cameraAnchors: Record<CameraMode, TransformNode> = {
-    chase: makeAnchor(`${prefix}-cam-chase`, new Vector3(1.25, 6.3, -12.5)),
+    chase: makeAnchor(`${prefix}-cam-chase`, new Vector3(0, 3.85, -9.6)),
     cab: cabCameraAnchor,
-    hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 2.15, 2.45)),
+    hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 2.06, 2.78)),
     passenger: makeAnchor(`${prefix}-cam-passenger`, new Vector3(0, 2.5, 0)),
-    wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(2.15, 0.95, spec.axles[0].zOffsetM - 1.5)),
-    orbit: makeAnchor(`${prefix}-cam-orbit`, new Vector3(5.6, 3.2, -5.8)),
+    wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(1.56, 0.92, spec.axles[0].zOffsetM - 1.95)),
+    orbit: makeAnchor(`${prefix}-cam-orbit`, new Vector3(5.8, 4.8, -6.2)),
   };
   const cameraLookTargets: Record<CameraMode, TransformNode> = {
-    chase: makeAnchor(`${prefix}-look-chase`, new Vector3(0, 1.5, 6.0)),
+    chase: makeAnchor(`${prefix}-look-chase`, new Vector3(0, 1.65, 6.5)),
     cab: cabLookTarget,
-    hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.5, 18.0)),
+    hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.38, 18.5)),
     passenger: makeAnchor(`${prefix}-look-passenger`, new Vector3(0.18, 1.85, 3)),
-    wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1, 0.58, spec.axles[0].zOffsetM)),
-    orbit: makeAnchor(`${prefix}-look-orbit`, new Vector3(0, 1.5, 0)),
+    wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1.18, 0.55, spec.axles[0].zOffsetM + 7.5)),
+    orbit: makeAnchor(`${prefix}-look-orbit`, new Vector3(0, 1.35, 2.2)),
   };
 
   const setDriveHand = (hand: DriveHand): void => {

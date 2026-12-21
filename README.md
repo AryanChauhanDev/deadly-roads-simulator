@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.9-D5B278?style=for-the-badge" alt="Build v0.9.9" />
-<img src="https://img.shields.io/badge/tests-1%2C305%20passing-brightgreen?style=for-the-badge" alt="1,305 tests passing" />
-<img src="https://img.shields.io/badge/E2E-4%2F4%20passing-brightgreen?style=for-the-badge" alt="4/4 E2E passing" />
+<img src="https://img.shields.io/badge/build-v0.9.10-D5B278?style=for-the-badge" alt="Build v0.9.10" />
+<img src="https://img.shields.io/badge/tests-1%2C310%20passing-brightgreen?style=for-the-badge" alt="1,310 tests passing" />
+<img src="https://img.shields.io/badge/E2E-2%2F2%20boot%20%2B%205%2F5%20cam-brightgreen?style=for-the-badge" alt="E2E and camera QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -19,23 +19,25 @@
 
 </div>
 
-<img src="docs/graphics-overhaul/screenshots/v099-menu-hardcore-1280.png" alt="DEADLY ROADS v0.9.9 Hardcore Menu — Sach Pass Glacial Cornice (5 hazards, Extreme)" width="100%" />
+<img src="docs/graphics-overhaul/screenshots/v0910-cam4-orbit-scout-1280.png" alt="DEADLY ROADS v0.9.10 Orbit Scout — open valley-side cliff framing on Himalayan Pass" width="100%" />
 
 ---
 
-## Screenshots (`v0.9.9` Genuine Gameplay Captures)
+## Screenshots (`v0.9.10` Genuine Gameplay Captures)
 
-Every screenshot below is captured directly from the live `v0.9.9` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
+Every screenshot below is captured directly from the live `v0.9.10` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
-| **Sach Pass — Black-Ice Switchback (`v0.9.9`, `WINCH 3m`)** | **Zoji Scree Boulder Chicane (`v0.9.9`, `CLEAN LINE` + `WINCH 22m`)** |
+| **`1` Chase — Centered Roof-Clearing (`v0.9.10`)** | **`2` Cab — 6-Dial Cockpit + Apex Glance (`v0.9.10`)** |
 | --- | --- |
-| ![Sach Pass Black-Ice Switchback](docs/graphics-overhaul/screenshots/v099-black-ice-sach-pass-1280.png) | ![Zoji Scree Chicane](docs/graphics-overhaul/screenshots/v099-boulder-chicane-winch-1280.png) |
-| **Monsoon Corduroy Mire — Cab View (`v0.9.9`, `+16.8%`)** | **Hardcore Route Grid (`v0.9.9`, Severe/Extreme + Hazards)** |
-| ![Monsoon Corduroy Mire Cab View](docs/graphics-overhaul/screenshots/v099-cab-hazard-drive-1280.png) | ![Hardcore Menu v0.9.9](docs/graphics-overhaul/screenshots/v099-menu-hardcore-1280.png) |
-
-| **SnowRunner 6-Dial Truck Cockpit (`v0.9.8` Sleek Wheel)** | **SnowRunner 6-Dial Bus Cockpit (`v0.9.8` Sleek Wheel)** |
-| --- | --- |
-| ![Truck 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v098-truck-cab-day-1280.png) | ![Bus 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v098-bus-cab-day-1280.png) |
+| ![Chase Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam1-chase-1280.png) | ![Cab Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam2-cab-1280.png) |
+| **`3` Hood — Clear Bonnet Sightline (`v0.9.10`)** | **`4` Orbit Scout — Valley-Side 3/4 (`v0.9.10`)** |
+| ![Hood Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam3-hood-1280.png) | ![Orbit Scout Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam4-orbit-scout-1280.png) |
+| **`5` Wheel Crawl — Cliff-Side Fender (`v0.9.10`)** | **Sach Pass — Black-Ice Switchback (`v0.9.9`, `WINCH 3m`)** |
+| ![Wheel Crawl Camera v0.9.10](docs/graphics-overhaul/screenshots/v0910-cam5-wheel-crawl-1280.png) | ![Sach Pass Black-Ice Switchback](docs/graphics-overhaul/screenshots/v099-black-ice-sach-pass-1280.png) |
+| **Zoji Scree Boulder Chicane (`v0.9.9`, `CLEAN LINE` + `WINCH 22m`)** | **Monsoon Corduroy Mire — Cab View (`v0.9.9`, `+16.8%`)** |
+| ![Zoji Scree Chicane](docs/graphics-overhaul/screenshots/v099-boulder-chicane-winch-1280.png) | ![Monsoon Corduroy Mire Cab View](docs/graphics-overhaul/screenshots/v099-cab-hazard-drive-1280.png) |
+| **Hardcore Route Grid (`v0.9.9`, Severe/Extreme + Hazards)** | **SnowRunner 6-Dial Bus Cockpit (`v0.9.8` Sleek Wheel)** |
+| ![Hardcore Menu v0.9.9](docs/graphics-overhaul/screenshots/v099-menu-hardcore-1280.png) | ![Bus 6-Dial Cockpit](docs/graphics-overhaul/screenshots/v098-bus-cab-day-1280.png) |
 | **Night Ridge — Working Headlights & Live `AWD`/`BEAM` Telltales** | **Truck Cockpit — Active Steering Wheel Rotation** |
 | ![Night Ridge Headlights Cab](docs/graphics-overhaul/screenshots/v098-night-cab-headlights-1280.png) | ![Truck Cockpit Steered Right](docs/graphics-overhaul/screenshots/v098-truck-cab-steered-1280.png) |
 | **Night Ridge — Feathered Volumetric Headlight Beams** | **Sach Pass Glacial Cornice (3,584 m Snowstorm)** |
@@ -75,7 +77,10 @@ Every screenshot below is captured directly from the live `v0.9.9` WebGL2 build 
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.9` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.10` marker).*
+- **What's New in `v0.9.10` (Pro Camera Rig Overhaul):**
+  - **Reference-Game Camera Angles (`C` cycle or direct `1`–`6` hotkeys):** `1` **Chase** (dead-center, roof-clearing elevation, apex peek, speed FOV, reverse look-behind), `2` **Cab** (6-dial cockpit + ETS2 steering-angle apex glance), `3` **Hood** (proud bonnet/flat-nose placement — zero wiper or GLB mesh clipping), `4` **Orbit Scout** (stopped world auto-spin; vehicle-relative 3/4 view over the open valley side with terrain clamping), `5` **Wheel Crawl** (dynamic cliff-side front-fender cam cleared past the cab ladder, aimed straight down the road edge), and `6` **Passenger** (bus aisle forward view).
+  - **Interactive Free-Look & Zoom:** Pointer-drag orbits around the vehicle in `Chase` & `Orbit Scout`, mouse wheel zooms (`0.75×–1.38×`), double-click resets instantly, and `Chase` smoothly auto-recenters after `2.2 s` idle while moving.
 - **What's New in `v0.9.9`:**
   - **50+ Reference-Game Tactical Set-Pieces (`TacticalHazardsSystem`):** 5 punishing-yet-fair archetypes across all 12 maps — `black_ice_sheet` (*SnowRunner Imandra*), `boulder_chicane` (*BeamNG / Expeditions*), `cliff_washout_pinch` (*ETS2 Kirkenes / Yungas*), `corduroy_mud_trap` (*SnowRunner Taymyr*), and `ridge_gale_saddle` — all with zero cliff guardrails and thin-instanced visuals.
   - **All 12 Maps Hardened (`Difficulty 4–5`, 9 Extreme):** Tighter single-lane widths (`4.3–5.8 m`), sharper hairpin apex pinches, deeper gorges (`210–510 m`), higher switchback cycles (`3.2–7.0`), expanded mud/snow-rut zones (`>= 3` per map), and hazard counts shown right on Main Menu cards.

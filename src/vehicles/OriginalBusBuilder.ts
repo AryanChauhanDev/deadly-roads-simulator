@@ -736,19 +736,19 @@ export function buildHimachalBusBundle(
     return node;
   };
   const cameraAnchors: Record<CameraMode, TransformNode> = {
-    chase: makeAnchor(`${prefix}-cam-chase`, new Vector3(1.25, 7.2, -14.5)),
+    chase: makeAnchor(`${prefix}-cam-chase`, new Vector3(0, 4.25, -12.4)),
     cab: cabCameraAnchor,
-    hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 2.05, 5.12)),
-    passenger: makeAnchor(`${prefix}-cam-passenger`, new Vector3(0, 2.1, -2.5)),
-    wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(2.15, 0.95, spec.axles[0].zOffsetM - 1.5)),
+    hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 1.54, 5.2)),
+    passenger: makeAnchor(`${prefix}-cam-passenger`, new Vector3(-0.42, 1.88, -1.65)),
+    wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(1.6, 0.92, spec.axles[0].zOffsetM - 1.95)),
     orbit: makeAnchor(`${prefix}-cam-orbit`, new Vector3(6.2, 3.4, -6.5)),
   };
   const cameraLookTargets: Record<CameraMode, TransformNode> = {
-    chase: makeAnchor(`${prefix}-look-chase`, new Vector3(0, 1.6, 5.0)),
+    chase: makeAnchor(`${prefix}-look-chase`, new Vector3(0, 1.8, 7.5)),
     cab: cabLookTarget,
-    hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.5, 20.0)),
-    passenger: makeAnchor(`${prefix}-look-passenger`, new Vector3(0.18, 1.85, 3)),
-    wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1, 0.58, spec.axles[0].zOffsetM)),
+    hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.18, 20.0)),
+    passenger: makeAnchor(`${prefix}-look-passenger`, new Vector3(0.06, 1.66, 9.5)),
+    wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1.2, 0.55, spec.axles[0].zOffsetM + 7.5)),
     orbit: makeAnchor(`${prefix}-look-orbit`, new Vector3(0, 1.6, 0)),
   };
 

@@ -1,0 +1,43 @@
+{
+  "timestamp": "2026-12-21T02:13:57.784Z",
+  "version": "v0.9.10",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "captures": {
+    "chase": {
+      "key": "Digit1",
+      "file": "v0910-cam1-chase-1280.png",
+      "snap": {
+        "cameraMode": "chase"
+      }
+    },
+    "cab": {
+      "key": "Digit2",
+      "file": "v0910-cam2-cab-1280.png",
+      "snap": {
+        "cameraMode": "cab"
+      }
+    },
+    "hood": {
+      "key": "Digit3",
+      "file": "v0910-cam3-hood-1280.png",
+      "snap": {
+        "cameraMode": "hood"
+      }
+    },
+    "orbit": {
+      "key": "Digit4",
+      "file": "v0910-cam4-orbit-scout-1280.png",
+      "snap": {
+        "cameraMode": "orbit"
+      }
+    },
+    "wheel": {
+      "key": "Digit5",
+      "file": "v0910-cam5-wheel-crawl-1280.png",
+      "snap": {
+        "cameraMode": "wheel"
+      }
+    }
+  }
+}

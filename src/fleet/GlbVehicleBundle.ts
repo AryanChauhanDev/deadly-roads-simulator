@@ -171,36 +171,42 @@ export async function buildGlbVehicleBundle(
     });
 
     // Camera anchors scaled to the fleet vehicle.
+    const frontWheelRadius = spec.axles[0]?.wheelRadiusM ?? 0.5;
+    const frontWheelZ = spec.axles[0]?.zOffsetM ?? 0;
     donor.cameraAnchors.hood.position.set(
       0,
-      clamp(spec.heightM * 0.72, 1.1, 2.6),
-      spec.lengthM / 2 - 0.45,
+      clamp(spec.heightM * 0.54, 1.32, 2.05),
+      spec.lengthM / 2 + 0.16,
     );
-    donor.cameraLookTargets.hood.position.set(0, 1.4, spec.lengthM / 2 + 16);
+    donor.cameraLookTargets.hood.position.set(
+      0,
+      clamp(spec.heightM * 0.42, 1.05, 1.65),
+      spec.lengthM / 2 + 18,
+    );
     donor.cameraAnchors.wheel.position.set(
-      spec.widthM / 2 + 1.1,
-      (spec.axles[0]?.wheelRadiusM ?? 0.5) + 0.4,
-      (spec.axles[0]?.zOffsetM ?? 0) - 1.6,
+      spec.widthM / 2 + 0.36,
+      frontWheelRadius * 1.75,
+      frontWheelZ - 1.95,
     );
     donor.cameraLookTargets.wheel.position.set(
-      spec.widthM / 2 - 0.2,
-      spec.axles[0]?.wheelRadiusM ?? 0.5,
-      spec.axles[0]?.zOffsetM ?? 0,
+      spec.widthM / 2 - 0.04,
+      frontWheelRadius * 0.95,
+      frontWheelZ + 7.5,
     );
     donor.cameraAnchors.passenger.position.set(
-      driver.xOffset,
-      driver.baseY + 1.05,
-      driver.baseZ - spec.lengthM * 0.22,
+      -driver.xOffset * 0.65,
+      driver.baseY + 0.96,
+      driver.baseZ - spec.lengthM * 0.24,
     );
     donor.cameraLookTargets.passenger.position.set(
-      0.18,
-      driver.baseY + 0.7,
-      driver.baseZ + 3,
+      0.06,
+      driver.baseY + 0.78,
+      driver.baseZ + 8.5,
     );
     donor.cameraAnchors.chase.position.set(
-      1.25,
-      spec.heightM + 2.6,
-      -spec.lengthM * 1.5,
+      0,
+      spec.heightM + 0.85,
+      -spec.lengthM * 1.22,
     );
     donor.cameraAnchors.orbit.position.set(
       spec.lengthM * 0.7,

@@ -305,12 +305,21 @@ export class GameController {
   private camImpactShake = 0;
   private camYawRateSmoothed = 0;
   private camPrevHeading: number | null = null;
+  private camUserYawOffset = 0;
+  private camUserPitchOffset = 0;
+  private camUserZoom = 1.0;
+  private camUserIdleTimerS = 0;
+  private camDragging = false;
+  private camDragPointerId: number | null = null;
+  private camDragLastX = 0;
+  private camDragLastY = 0;
   private readonly camTmpA = new Vector3();
   private readonly camTmpB = new Vector3();
   private readonly camTmpC = new Vector3();
   private readonly camTmpD = new Vector3();
   private readonly camTmpE = new Vector3();
   private readonly camTmpF = new Vector3();
+  private readonly camTmpG = new Vector3();
   private readonly camDesiredPos = new Vector3();
   private readonly camDesiredLook = new Vector3();
   private readonly simSkyFollowPos = new Vector3();
@@ -548,6 +557,7 @@ export class GameController {
       this.camera.maxZ = 4000;
       this.camera.fov = 0.92;
       scene.activeCamera = this.camera;
+      this.attachCameraPointerControls();
 
       this.presetManager.applyPreset(this.saveGame.selectedPreset, {
         engine,
@@ -1502,12 +1512,120 @@ export class GameController {
     renderWithSmoothedPose(() => this.engineManager!.scene.render());
   }
 
+  private canUseCameraOrbitControls(): boolean {
+    return (
+      !this.disposed &&
+      !this.inMenu &&
+      !this.paused &&
+      !this.photoMode &&
+      !this.showroomActive &&
+      !this.modalOpenOverride &&
+      (this.cameraMode === 'chase' || this.cameraMode === 'orbit')
+    );
+  }
+
+  private resetCameraUserOffsets(): void {
+    this.camUserYawOffset = 0;
+    this.camUserPitchOffset = 0;
+    this.camUserZoom = 1.0;
+    this.camUserIdleTimerS = 0;
+  }
+
+  private attachCameraPointerControls(): void {
+    const canvas = this.canvas;
+    const onPointerDown = (ev: PointerEvent): void => {
+      if (!this.canUseCameraOrbitControls()) return;
+      if (ev.target !== canvas) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0 && ev.button !== 1) return;
+      this.camDragging = true;
+      this.camDragPointerId = ev.pointerId;
+      this.camDragLastX = ev.clientX;
+      this.camDragLastY = ev.clientY;
+      this.camUserIdleTimerS = 0;
+      try {
+        canvas.setPointerCapture?.(ev.pointerId);
+      } catch {
+        // Ignore capture failures in headless / synthetic events.
+      }
+    };
+    const onPointerMove = (ev: PointerEvent): void => {
+      if (!this.camDragging || this.camDragPointerId !== ev.pointerId) return;
+      if (!this.canUseCameraOrbitControls()) {
+        this.camDragging = false;
+        this.camDragPointerId = null;
+        return;
+      }
+      const dx = ev.clientX - this.camDragLastX;
+      const dy = ev.clientY - this.camDragLastY;
+      this.camDragLastX = ev.clientX;
+      this.camDragLastY = ev.clientY;
+      this.camUserYawOffset = Math.max(
+        -Math.PI,
+        Math.min(Math.PI, this.camUserYawOffset - dx * 0.0055),
+      );
+      this.camUserPitchOffset = Math.max(
+        -0.28,
+        Math.min(0.55, this.camUserPitchOffset + dy * 0.004),
+      );
+      this.camUserIdleTimerS = 0;
+    };
+    const endDrag = (ev: PointerEvent): void => {
+      if (this.camDragPointerId !== ev.pointerId) return;
+      this.camDragging = false;
+      this.camDragPointerId = null;
+      try {
+        canvas.releasePointerCapture?.(ev.pointerId);
+      } catch {
+        // Ignore release failures.
+      }
+    };
+    const onWheel = (ev: WheelEvent): void => {
+      if (!this.canUseCameraOrbitControls()) return;
+      ev.preventDefault();
+      this.camUserZoom = Math.max(0.75, Math.min(1.38, this.camUserZoom + ev.deltaY * 0.0008));
+      this.camUserIdleTimerS = 0;
+    };
+    const onDblClick = (): void => {
+      if (!this.canUseCameraOrbitControls()) return;
+      this.resetCameraUserOffsets();
+    };
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('dblclick', onDblClick);
+    this.unsubs.push(() => {
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('dblclick', onDblClick);
+      this.camDragging = false;
+      this.camDragPointerId = null;
+    });
+  }
+
+  private clampAboveTerrain(pos: Vector3, rootPos: Vector3, clearanceM = 1.15): void {
+    const originOffset = this.originManager.getOriginOffset();
+    const groundAt = (x: number, z: number): number =>
+      this.heightField.sampleGroundHeight(x + originOffset.x, z + originOffset.z) - originOffset.y;
+    const gEnd = groundAt(pos.x, pos.z);
+    const g35 = groundAt(rootPos.x + (pos.x - rootPos.x) * 0.35, rootPos.z + (pos.z - rootPos.z) * 0.35);
+    const g65 = groundAt(rootPos.x + (pos.x - rootPos.x) * 0.65, rootPos.z + (pos.z - rootPos.z) * 0.65);
+    const maxGround = Math.max(gEnd, g35, g65);
+    if (pos.y < maxGround + clearanceM) {
+      pos.y = maxGround + clearanceM;
+    }
+  }
+
   /**
-   * Cinematic camera rig. Chase is lower/closer than the vehicle builders'
-   * anchors (which sat high/far and flat) with spring lag, speed-sensitive
-   * FOV/pull-back, look-ahead into turns and subtle surface shake; cab is
-   * pulled back/up a touch with a wider FOV so dash + wheel frame the shot,
-   * plus head sway under lateral load. Mode cycling/input are unchanged.
+   * Pro simulation camera rig modeled after SnowRunner / ETS2 / BeamNG / Forza.
+   * Chase is dead-center and elevated over the roof so the cliff road ahead
+   * stays unobstructed; orbit is a vehicle-relative 3/4 valley-side scout cam
+   * (no world auto-spin); wheel hugs the cliff-side front fender looking ahead.
+   * Supports pointer-drag free-look and scroll zoom in chase & orbit.
    */
   private updateCamera(dt: number, snap: boolean): void {
     if (!this.vehicleBundle || !this.camera) return;
@@ -1551,12 +1669,30 @@ export class GameController {
     this.camPrevHeading = heading;
     const turnLookM = Math.max(-2.4, Math.min(2.4, this.camYawRateSmoothed * (2.2 + speedKmh * 0.045)));
 
-    const specLengthM = this.vehiclePhysics?.spec.lengthM ?? (bundle.category === 'bus' ? 10.2 : 7.9);
+    // Gentle auto-recenter in chase after pointer-drag idle while moving.
+    if (!this.camDragging && this.cameraMode === 'chase' && !this.inMenu && !this.paused && !this.photoMode) {
+      this.camUserIdleTimerS += safeDt;
+      if (this.camUserIdleTimerS > 2.2 && speedKmh > 3) {
+        const decay = Math.exp(-2.6 * safeDt);
+        this.camUserYawOffset *= decay;
+        this.camUserPitchOffset *= decay;
+        if (Math.abs(this.camUserYawOffset) < 0.002) this.camUserYawOffset = 0;
+        if (Math.abs(this.camUserPitchOffset) < 0.002) this.camUserPitchOffset = 0;
+      }
+    }
+
+    const spec = this.vehiclePhysics?.spec ?? null;
+    const specLengthM = spec?.lengthM ?? (bundle.category === 'bus' ? 10.2 : 7.9);
+    const specWidthM = spec?.widthM ?? 2.48;
+    const specHeightM = spec?.heightM ?? (bundle.category === 'bus' ? 3.35 : 3.15);
+    const cliffSide = this.vehiclePhysics?.lastRoadSample?.cliffSide ?? 'none';
+    const steerAngleRad = this.vehiclePhysics?.getTelemetry().steerAngleRad ?? 0;
+    const driveHand = this.vehiclePhysics?.getDriveHand() ?? 'RHD';
     const desiredPos = this.camDesiredPos;
     const desiredLook = this.camDesiredLook;
-    let targetFov = 0.92;
-    let posRate = 5;
-    let lookRate = 7;
+    let targetFov = 0.88;
+    let posRate = 7.2;
+    let lookRate = 10.5;
     let rigid = false;
     let shakeModeAmp = 1;
 
@@ -1629,50 +1765,66 @@ export class GameController {
       lookRate = 9;
       shakeModeAmp = 0;
     } else if (this.cameraMode === 'orbit') {
-      // Orbit driving camera.
-      this.orbitYaw += safeDt * 0.24;
-      const r = Math.max(10.5, Math.min(14, specLengthM * 1.45));
+      // Vehicle-relative 3/4 valley-side cliff-scout camera (no world auto-spin).
+      // relYaw = heading + PI + offset moves toward -hRight for offset > 0, so
+      // positive offset frames a left-side valley and negative offset frames right.
+      const valleySign = cliffSide === 'left' ? 1 : -1;
+      const relYaw = heading + Math.PI + valleySign * 0.56 + this.camUserYawOffset;
+      const r = Math.max(9.6, Math.min(14.6, specLengthM * 1.26)) * this.camUserZoom;
+      const elev = (specHeightM + 2.05 + this.camUserPitchOffset * 4.0) * this.camUserZoom;
       desiredPos.set(
-        rootPos.x + Math.sin(this.orbitYaw) * r,
-        rootPos.y + 3.1,
-        rootPos.z + Math.cos(this.orbitYaw) * r,
+        rootPos.x + Math.sin(relYaw) * r,
+        rootPos.y + elev,
+        rootPos.z + Math.cos(relYaw) * r,
       );
-      desiredLook.set(rootPos.x, rootPos.y + 1.2, rootPos.z);
-      targetFov = 0.86;
-      posRate = 8;
-      lookRate = 10;
-      shakeModeAmp = 0;
+      this.clampAboveTerrain(desiredPos, rootPos, 1.15);
+      desiredLook.copyFrom(rootPos).addInPlace(hForward.scaleToRef(2.4, this.camTmpD));
+      desiredLook.y = rootPos.y + specHeightM * 0.44;
+      targetFov = 0.84;
+      posRate = 7.5;
+      lookRate = 10.0;
+      shakeModeAmp = 0.3;
     } else if (this.cameraMode === 'chase') {
-      const backBase = Math.max(8.2, Math.min(11.2, specLengthM * 1.08));
-      const back = backBase + speedFactor * 1.7;
-      const height = (bundle.category === 'bus' ? 3.05 : 2.6) + speedFactor * 0.35;
-      // Slight over-shoulder offset, swinging gently against the turn so
-      // the road ahead opens up instead of the vehicle blocking it.
-      const lateral = 0.55 + Math.max(-0.7, Math.min(0.7, -this.camYawRateSmoothed * 1.1));
-      desiredPos.copyFrom(rootPos)
-        .addInPlace(hForward.scaleToRef(-back, this.camTmpD))
-        .addInPlace(hRight.scaleToRef(lateral, this.camTmpD));
-      desiredPos.y = rootPos.y + height;
-      // Terrain clearance: never sink into the shelf behind, and lift over
-      // a crest midway so hairpin cut-ins do not clip the hillside.
-      const originOffset = this.originManager.getOriginOffset();
-      const groundAt = (x: number, z: number): number =>
-        this.heightField.sampleGroundHeight(x + originOffset.x, z + originOffset.z) - originOffset.y;
-      desiredPos.y = Math.max(desiredPos.y, groundAt(desiredPos.x, desiredPos.z) + 1.25);
-      const midGround = groundAt((desiredPos.x + rootPos.x) / 2, (desiredPos.z + rootPos.z) / 2);
-      desiredPos.y = Math.max(desiredPos.y, midGround + 1.0);
-      const lookAheadM = 3.4 + speedFactor * 3.2 + (forwardSpeedMs < -1 ? -2.4 : 0);
+      // Centered, roof-clearing chase cam with apex peek and drag free-look.
+      const backBase = Math.max(8.8, Math.min(13.4, specLengthM * 1.15)) * this.camUserZoom;
+      const back = backBase + speedFactor * 1.5;
+      const height = (specHeightM + 0.56 + speedFactor * 0.28 + this.camUserPitchOffset * 3.2) * this.camUserZoom;
+      const yawFade = 1 - Math.min(1, Math.abs(this.camUserYawOffset) * 2);
+      const lateralPeek = Math.max(-0.42, Math.min(0.42, -this.camYawRateSmoothed * 0.55)) * yawFade;
+      const orbitYaw = heading + Math.PI + this.camUserYawOffset;
+      desiredPos.set(
+        rootPos.x + Math.sin(orbitYaw) * back + hRight.x * lateralPeek,
+        rootPos.y + height,
+        rootPos.z + Math.cos(orbitYaw) * back + hRight.z * lateralPeek,
+      );
+      this.clampAboveTerrain(desiredPos, rootPos, 1.15);
+      const lookAheadM = forwardSpeedMs < -1 ? -3.2 : 6.2 + speedFactor * 3.4;
       desiredLook.copyFrom(rootPos)
         .addInPlace(hForward.scaleToRef(lookAheadM, this.camTmpD))
-        .addInPlace(hRight.scaleToRef(turnLookM, this.camTmpD));
-      desiredLook.y = rootPos.y + 1.3 + forward.y * 3.5;
-      targetFov = 0.9 + speedFactor * 0.15;
-      // Spring lag: position trails (cinematic weight), look leads.
-      // Tightened (was 4.6/7): loose chase read as swimmy/blurry in turns;
-      // ETS2/Forza chase stays planted, look-ahead carries the motion.
-      posRate = 6.4 + speedFactor * 1.6;
-      lookRate = 9 + speedFactor * 2;
+        .addInPlace(hRight.scaleToRef(turnLookM * yawFade, this.camTmpD));
+      desiredLook.y = rootPos.y + specHeightM * 0.58 + forward.y * 3.4;
+      targetFov = 0.86 + speedFactor * 0.13;
+      posRate = 7.2 + speedFactor * 1.8;
+      lookRate = 10.5 + speedFactor * 2.0;
       shakeModeAmp = 1;
+    } else if (this.cameraMode === 'wheel') {
+      // Dynamic cliff-side front-fender rock-crawl cam looking down the road edge.
+      const sideSign = cliffSide === 'left' ? -1 : cliffSide === 'right' ? 1 : (driveHand === 'LHD' ? -1 : 1);
+      const frontAxle = spec?.axles[0];
+      const frontZ = frontAxle?.zOffsetM ?? specLengthM * 0.34;
+      const wheelR = frontAxle?.wheelRadiusM ?? 0.52;
+      desiredPos.copyFrom(rootPos)
+        .addInPlace(right.scaleToRef(sideSign * (specWidthM * 0.5 + 0.58), this.camTmpD))
+        .addInPlace(up.scaleToRef(wheelR * 1.48, this.camTmpG))
+        .addInPlace(forward.scaleToRef(frontZ - 1.38, this.camTmpD));
+      desiredLook.copyFrom(rootPos)
+        .addInPlace(right.scaleToRef(sideSign * (specWidthM * 0.5 + 0.02), this.camTmpD))
+        .addInPlace(up.scaleToRef(wheelR * 0.92, this.camTmpG))
+        .addInPlace(forward.scaleToRef(frontZ + 8.5, this.camTmpD));
+      this.clampAboveTerrain(desiredPos, rootPos, 0.38);
+      rigid = true;
+      targetFov = 0.92;
+      shakeModeAmp = 0.45;
     } else {
       const anchorNode = bundle.cameraAnchors[this.cameraMode];
       const lookNode = bundle.cameraLookTargets[this.cameraMode];
@@ -1682,26 +1834,22 @@ export class GameController {
       desiredLook.copyFrom(lookNode.getAbsolutePosition());
       rigid = true;
       if (this.cameraMode === 'cab') {
-        // Seated eye point (anchor is at the driver's eyes; head/torso
-        // meshes are hidden in cab mode). No back/up offset: that put the
-        // camera behind the rendered head and filled the screen with cap.
+        // Seated eye point + ETS2 steering-angle apex glance.
         const latAccel = this.camYawRateSmoothed * Math.abs(forwardSpeedMs);
         desiredPos.addInPlace(right.scaleToRef(Math.max(-0.06, Math.min(0.06, -latAccel * 0.008)), this.camTmpD));
-        desiredLook.addInPlace(hRight.scaleToRef(turnLookM * 0.7, this.camTmpD));
+        const apexGlanceM = Math.max(-2.1, Math.min(2.1, turnLookM * 0.65 + steerAngleRad * 2.4));
+        desiredLook.addInPlace(hRight.scaleToRef(apexGlanceM, this.camTmpD));
         targetFov = 1.12 + speedFactor * 0.04;
         shakeModeAmp = 0.5;
       } else if (this.cameraMode === 'hood') {
-        desiredPos.addInPlace(up.scaleToRef(0.04, this.camTmpD));
-        desiredLook.addInPlace(hRight.scaleToRef(turnLookM * 0.8, this.camTmpD));
-        targetFov = 0.97 + speedFactor * 0.09;
-        shakeModeAmp = 0.8;
-      } else if (this.cameraMode === 'passenger') {
-        targetFov = 1.0;
-        shakeModeAmp = 0.45;
+        desiredLook.addInPlace(hRight.scaleToRef(turnLookM * 0.85, this.camTmpD));
+        targetFov = 0.94 + speedFactor * 0.08;
+        shakeModeAmp = 0.65;
       } else {
-        // wheel
-        targetFov = 0.95;
-        shakeModeAmp = 0.25;
+        // passenger (bus aisle forward view)
+        desiredLook.addInPlace(hRight.scaleToRef(turnLookM * 0.4, this.camTmpD));
+        targetFov = 0.96;
+        shakeModeAmp = 0.35;
       }
     }
 
@@ -2365,15 +2513,34 @@ export class GameController {
     this.inputManager.setTouchInput(partial);
   }
 
-  public cycleCameraMode(): void {
-    const modes: readonly CameraMode[] = this.vehicleBundle?.category === 'bus'
-      ? [...CAMERA_ORDER, 'wheel', 'passenger'] : [...CAMERA_ORDER, 'wheel'];
-    this.cameraMode = modes[(modes.indexOf(this.cameraMode) + 1) % modes.length];
+  public setCameraMode(mode: CameraMode): void {
+    if (mode === 'passenger' && this.vehicleBundle?.category !== 'bus') {
+      this.pushActionFeedback('Passenger cam is bus-only', 'info', 1600);
+      return;
+    }
+    this.cameraMode = mode;
+    this.resetCameraUserOffsets();
     this.vehicleBundle?.setCameraMode(this.cameraMode);
     this.camSmoothedReady = false;
     this.frameGen.resetHistory();
     this.updateCamera(0.016, true);
+    const labelMap: Record<CameraMode, string> = {
+      chase: 'Camera 1: Chase',
+      cab: 'Camera 2: Cab',
+      hood: 'Camera 3: Hood',
+      orbit: 'Camera 4: Orbit Scout',
+      wheel: 'Camera 5: Wheel Crawl',
+      passenger: 'Camera 6: Passenger',
+    };
+    this.pushActionFeedback(labelMap[mode], 'info', 1400);
     this.emitUiState();
+  }
+
+  public cycleCameraMode(): void {
+    const modes: readonly CameraMode[] = this.vehicleBundle?.category === 'bus'
+      ? [...CAMERA_ORDER, 'wheel', 'passenger'] : [...CAMERA_ORDER, 'wheel'];
+    const next = modes[(modes.indexOf(this.cameraMode) + 1) % modes.length];
+    this.setCameraMode(next);
   }
 
   public selectVehicle(vehicleId: string): void {
