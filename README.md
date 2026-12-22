@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.12-D5B278?style=for-the-badge" alt="Build v0.9.12" />
-<img src="https://img.shields.io/badge/tests-1%2C319%20passing-brightgreen?style=for-the-badge" alt="1,319 tests passing" />
-<img src="https://img.shields.io/badge/E2E-4%2F4%20desktop%20%2B%204%2F4%20v0.9.12%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.12 QA passing" />
+<img src="https://img.shields.io/badge/build-v0.9.13-D5B278?style=for-the-badge" alt="Build v0.9.13" />
+<img src="https://img.shields.io/badge/tests-1%2C325%20passing-brightgreen?style=for-the-badge" alt="1,325 tests passing" />
+<img src="https://img.shields.io/badge/E2E-4%2F4%20desktop%20%2B%20v0.9.13%20AI%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.13 AI QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -27,6 +27,9 @@
 
 Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
+| **Grounded AI Truck — Flush Tires on Cliff Shelf (`v0.9.13`)** | **Grounded Wildlife & Terrain Shelf (`v0.9.13`, `ΔY 0.27 m`)** |
+| --- | --- |
+| ![Grounded AI Truck v0.9.13](docs/graphics-overhaul/screenshots/v0913-ai-traffic-grounded-1280.png) | ![Grounded Wildlife v0.9.13](docs/graphics-overhaul/screenshots/v0913-wildlife-grounded-1280.png) |
 | **Cliff-Fall Heavy Crane Rescue Modal (`v0.9.12`, `DROP: 41 M`)** | **Recovered Upright on Road (`v0.9.12`, `CLIFF EDGE 1.38 M`)** |
 | --- | --- |
 | ![Cliff Fall Rescue Modal v0.9.12](docs/graphics-overhaul/screenshots/v0912-cliff-fall-rescue-modal-1280.png) | ![Recovered On Road v0.9.12](docs/graphics-overhaul/screenshots/v0912-recovered-on-road-1280.png) |
@@ -86,7 +89,11 @@ Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.12` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.13` marker).*
+- **What's New in `v0.9.13` (AI Grounding & Real-Life Traffic Passing Overhaul):**
+  - **Zero Floating Animals & Villagers (`PedestrianAndWildlifeAI`):** Removed the sky-launch flee bug (`y += 0.35 * speed * dt`), wired `MountainHeightField` directly into `LivingWorldEngine` (shared with traffic), added walkable inner-terrace spawning, per-frame terrain grounding (`-0.04 m` foot tuck), slope-pitch alignment, and slope-gradient caps (`<= 37°`, `maxWildlifeYDeltaM: 8.77 m → 0.27 m` while actively fleeing from the horn).
+  - **Zero Floating AI Cars, Trucks & Buses (`TrafficAISystem` + `AIMeshFactory`):** Added 4-wheel terrain contact plane sampling across roadbeds, passing bays, and river ford dips, refreshed GLB bounding boxes before computing ground offset (`-0.02 m` tread tuck), and clamped non-pushed AI tires safely onto the road shelf.
+  - **Real-Life AI Traffic Passing & Movement:** Eliminated magic sideways crab-walking while stopped, coupled lateral steering rate to real wheel speed, added dynamic nose **heading yaw** into lane shifts and reverse counter-steering, smoothed quaternion **slerp** across hairpins and segment joins, flipped `lateralOffsetM` when road tangents reverse across junctions, replaced jerky step braking with smooth deceleration ramps + yield hysteresis (`1.60 / 1.25 m`), removed idle contact jitter, and filtered animal/pedestrian braking strictly to creatures on the road corridor.
 - **What's New in `v0.9.12` (Cliff-Fall Rescue Recovery & Dynamic 3D Mountain Disasters):**
   - **Himalayan Heavy Crane Rescue Recovery (`RECOVERY_DIALOG_ENABLED = true`):** Falling off a cliff or rolling over now triggers the interactive `OFF-ROAD CLIFF FALL` rescue modal showing exact vertical `Drop: N m below road` and `BRO Himalayan Heavy Crane Unit` responder info. Recover cleanly upright onto the nearest road segment via **Winch (`Enter` / `1`)** or **Tow (`2` / `T`)**, open on demand via **`R`**, the contextual HUD **`Rescue`** button (appears on cliff danger or extreme roll/pitch), the inline **`Rescue (R)`** cliff-warning button, or mobile **`VEH → Rescue`**.
   - **Dynamic 3D Mountain Disasters (`MountainDisasterDirector`):** Biome-matched live hazards across all 12 maps — **`rockslide`** (craggy boulders + dust plunging across the shelf), **`avalanche`** (rolling whiteout snow clouds + ice chunks), **`mudslide`** (debris & wet slick), and **`tremor`** (alpine seismic shock) — with 12 pooled 3D meshes, gravity/bounce trajectories that leave a `>= 3.1 m` drivable gap, physical boulder-hit impulse (`3.2–4.8 m/s`, `1.1 s` cooldown) + camera shake + chassis clatter, pulsing warning/active/aftermath HUD banners (`role="alert"`), **`+180 CR` Disaster Survivor bonus**, and Inspector test triggers (`F9`).

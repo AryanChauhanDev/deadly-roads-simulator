@@ -625,8 +625,8 @@ export class GameController {
           if (ev.impactSpeedMs > 1.2) this.audio.triggerImpact(Math.min(1, ev.impactSpeedMs / 11));
         },
       });
-      // M10/M12 Living World AI: terrain-aware cliff tumble + GLB fleet visuals.
-      this.livingWorld.trafficAI.setHeightField((x, z) =>
+      // M10/M12 Living World AI: terrain-aware grounding (traffic + wildlife + villagers) & GLB visuals.
+      this.livingWorld.setHeightField((x, z) =>
         this.heightField.sampleGroundHeight(x, z),
       );
       this.aiGlbAdapter = new AiGlbAdapter({ scene });

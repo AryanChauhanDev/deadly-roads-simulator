@@ -42,6 +42,12 @@ Every screenshot below was visually inspected directly after the final build:
 - **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,088/1,088 tests** (up from 454 baseline; +634 real tests, 0 skipped, 0 failed).
 - **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing warning on 5 models > 400 KB).
+- **v0.9.13 AI Grounding & Real-Life Traffic Passing Verification (`2026-12-22`)**:
+  - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
+  - `npm run typecheck`: **PASS** (`0` errors).
+  - `npm run test:unit`: **PASS — 40 files, 1,325/1,325 tests** (includes new `tests/unit/aiGroundingAndPassingV0913.test.ts` verifying wildlife/pedestrian terrain grounding under continuous horn, cliff-drop safety, 4-wheel AI vehicle roadbed contact, monotonic side-pass speed ramp, and zero stopped crab-walking). Post-slope-cap targeted suites (`aiGroundingAndPassingV0913`, `trafficNegotiation`, `glitchFix`): **32/32 PASS**.
+  - `npm run build`: **PASS** (`641 ms`, VitePWA precache `183` entries).
+  - `node scripts/v0913-ai-grounding-qa.mjs` (`docs/graphics-overhaul/v0913-qa-metrics.json`): **PASS — 2/2 captures**, `0` console errors, `0` page errors, `maxWildlifeYDeltaM: 0.27 m` (down from `8.769 m` before slope-gradient cap), `maxPedestrianYDeltaM: 0 m`. Visually inspected both PNGs (`v0913-ai-traffic-grounded-1280.png` showing green AI truck tires planted flush on the gravel shelf, `v0913-wildlife-grounded-1280.png`).
 - **v0.9.12 Cliff-Fall Rescue Recovery & 3D Mountain Disasters Verification (`2026-12-22`)**:
   - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
   - `npm run typecheck`: **PASS** (`0` errors).

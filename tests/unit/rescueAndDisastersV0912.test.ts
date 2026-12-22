@@ -47,8 +47,8 @@ function stepDirector(
 }
 
 describe('v0.9.12 rescue dialog & mountain disasters', () => {
-  it('bumps APP_VERSION to v0.9.12 and enables RECOVERY_DIALOG_ENABLED', () => {
-    expect(APP_VERSION).toBe('v0.9.12');
+  it('keeps APP_VERSION at >= v0.9.12 and enables RECOVERY_DIALOG_ENABLED', () => {
+    expect(APP_VERSION).toMatch(/^v0\.9\.(1[2-9]|[2-9]\d)$/);
     expect(RECOVERY_DIALOG_ENABLED).toBe(true);
   });
 

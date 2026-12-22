@@ -34,6 +34,8 @@ export interface LivingWorldEngineOptions {
   /** Scales pedestrians-per-village + wildlife count (phones: 0.5). */
   ambientLifeScale?: number;
   initialOriginOffset?: Vec3;
+  /** Optional terrain heightfield callback so vehicles, villagers & wildlife stay grounded. */
+  heightField?: (x: number, z: number) => number;
   onPlayerImpact?: (ev: PlayerImpactEvent) => void;
 }
 
@@ -109,6 +111,7 @@ export class LivingWorldEngine implements IAICollisionProbe {
       negotiator: this.negotiator,
       agentCount: options.trafficCount,
       initialOriginOffset: options.initialOriginOffset,
+      heightField: options.heightField,
       onPlayerImpact: options.onPlayerImpact,
     });
     this.pedestrianAndWildlife = new PedestrianAndWildlifeAI(
@@ -117,12 +120,19 @@ export class LivingWorldEngine implements IAICollisionProbe {
       options.eventBus,
       config,
       options.initialOriginOffset,
+      options.heightField,
     );
     this.dispatcher = new ScriptedDispatcherSystem(
       options.roadGraph,
       options.eventBus,
       rockfallZones,
     );
+  }
+
+  /** Attach terrain heightfield to both traffic AI and pedestrians/wildlife. */
+  public setHeightField(heightField: ((x: number, z: number) => number) | null): void {
+    this.trafficAI.setHeightField(heightField);
+    this.pedestrianAndWildlife.setHeightField(heightField);
   }
 
   public setOriginOffset(newOriginOffset: Vec3): void {

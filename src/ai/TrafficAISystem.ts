@@ -142,6 +142,10 @@ interface InternalAIAgent extends NegotiableAgentState, RockfallPlanAgent {
   rotationQuat: Quaternion;
   wheelSpinRad: number;
   steerAngleRad: number;
+  /** Real-life nose heading yaw angle relative to road tangent during lane shifts / reversing. */
+  headingYawRad: number;
+  /** Smoothed vertical ground offset delta so road seams & dips never pop. */
+  smoothedGroundY: number;
   routeIndex: number;
   startNodeId: string;
   /** Per-agent cruise variation so same-direction AI strings out, not platoons. */
@@ -193,6 +197,9 @@ export class TrafficAISystem implements IAICollisionProbe {
   private readonly tmpBasis = new Matrix();
   private readonly tmpPos = new Vector3();
   private readonly tmpQuat = new Quaternion();
+  private readonly tmpYawQuat = new Quaternion();
+  private readonly tmpTargetQuat = new Quaternion();
+  private currentUpdateDt = 1 / 60;
 
   constructor(options: TrafficAISystemOptions) {
     this.scene = options.scene;
@@ -310,6 +317,7 @@ export class TrafficAISystem implements IAICollisionProbe {
     if (this.disposed) return;
     const safeDt = Math.min(Math.max(dt, 0), 0.1);
     if (safeDt <= 0) return;
+    this.currentUpdateDt = safeDt;
 
     this.blinkClockS += safeDt;
     this.recycleCooldownS = Math.max(0, this.recycleCooldownS - safeDt);
@@ -370,7 +378,12 @@ export class TrafficAISystem implements IAICollisionProbe {
       }
       const sample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
       agent.lastClosestSample = sample;
-      agent.worldPos = { ...sample.worldPos };
+      // Compute true laterally-offset world position (not stale centerline) before distance/hazard checks.
+      agent.worldPos = {
+        x: sample.worldPos.x + sample.right.x * agent.lateralOffsetM,
+        y: sample.worldPos.y + sample.right.y * agent.lateralOffsetM,
+        z: sample.worldPos.z + sample.right.z * agent.lateralOffsetM,
+      };
 
       // --- Player impact push / cliff lip transition ---
       this.applyPlayerImpact(agent, sample, player, playerLateralOffsetM);
@@ -549,16 +562,24 @@ export class TrafficAISystem implements IAICollisionProbe {
           if (f.speedMs < targetSpeedMs) targetSpeedMs = f.speedMs;
           if (f.braking) braking = true;
         }
-        // Pedestrian / wildlife hazard ahead: slow + honk, never drive through
+        // Pedestrian / wildlife hazard ahead: only brake for creatures ACTUALLY on or near the road lane
+        // (ignores animals safely up on rock ledges or down embankments).
         for (const hz of hazards) {
-          const dx = hz.x - agent.worldPos.x, dy = hz.y - agent.worldPos.y, dz = hz.z - agent.worldPos.z;
-          const d = Math.hypot(dx, dy, dz);
-          if (d < 30 && d > 0.01) {
-            const aheadDot = (dx * agent.forward.x + dy * agent.forward.y + dz * agent.forward.z) / d;
-            if (aheadDot > 0.55) {
-              const cap = d < 12 ? 0 : Math.min(targetSpeedMs, 1.8 + (d - 12) * 0.22);
+          const dx = hz.x - agent.worldPos.x;
+          const dy = hz.y - agent.worldPos.y;
+          const dz = hz.z - agent.worldPos.z;
+          if (Math.abs(dy) > 2.2) continue;
+          const d = Math.hypot(dx, dz);
+          if (d < 28 && d > 0.01) {
+            const roadLat =
+              (hz.x - sample.worldPos.x) * sample.right.x +
+              (hz.z - sample.worldPos.z) * sample.right.z;
+            if (Math.abs(roadLat) > sample.widthM * 0.5 + 1.35) continue;
+            const aheadDot = (dx * agent.forward.x + dz * agent.forward.z) / d;
+            if (aheadDot > 0.62) {
+              const cap = d < 11 ? 0 : Math.min(targetSpeedMs, 1.4 + (d - 11) * 0.24);
               if (cap < targetSpeedMs) { targetSpeedMs = cap; braking = true; }
-              if (d < 20) hornActive = true;
+              if (d < 18) hornActive = true;
             }
           }
         }
@@ -615,11 +636,48 @@ export class TrafficAISystem implements IAICollisionProbe {
       agent.hornActive = hornActive;
       agent.targetLateralOffsetM = targetLat;
 
-      // Smooth lateral steering into/out of passing bays
+      // Smooth real-life lateral steering coupled to actual wheel speed:
+      // - Never crab-walks sideways magically while stationary (speed ≈ 0).
+      // - Turns nose into the lane shift (headingYawRad) and counter-steers when reversing.
+      const prevLat = agent.lateralOffsetM;
       const latDiff = agent.targetLateralOffsetM - agent.lateralOffsetM;
-      const latStep = Math.min(Math.abs(latDiff), 0.85 * safeDt);
-      agent.lateralOffsetM += Math.sign(latDiff) * latStep;
-      agent.steerAngleRad = Math.max(-0.42, Math.min(0.42, latDiff * 0.32));
+      const absSpeed = Math.abs(agent.speedMs);
+      const canSteerLat = absSpeed > 0.06 || Math.abs(agent.pushLatVelMs) > 0.08;
+      if (canSteerLat) {
+        const maxLatRate = Math.min(1.65, Math.max(0.28, absSpeed * 0.44));
+        const latStep = Math.min(Math.abs(latDiff), maxLatRate * safeDt);
+        agent.lateralOffsetM += Math.sign(latDiff) * latStep;
+      }
+      // Keep non-pushed cruising/passing AI tires firmly on the road shelf (never overhanging cliff abyss).
+      if (Math.abs(agent.pushLatVelMs) <= 0.05) {
+        const halfRoad = sample.widthM * 0.5;
+        const halfVeh = agent.widthM * 0.5;
+        if (sample.cliffSide === 'right') {
+          const maxValleyLat = Math.max(0, halfRoad - halfVeh + 0.08);
+          agent.lateralOffsetM = Math.min(agent.lateralOffsetM, maxValleyLat);
+        } else if (sample.cliffSide === 'left') {
+          const maxValleyLat = Math.max(0, halfRoad - halfVeh + 0.08);
+          agent.lateralOffsetM = Math.max(agent.lateralOffsetM, -maxValleyLat);
+        }
+      }
+      const actualLatVelMs = (agent.lateralOffsetM - prevLat) / safeDt;
+      const desiredSteerRad = Math.max(-0.42, Math.min(0.42, latDiff * 0.36));
+      agent.steerAngleRad += (desiredSteerRad - agent.steerAngleRad) * (1 - Math.exp(-8.5 * safeDt));
+
+      const targetHeadingYawRad =
+        absSpeed > 0.25 && Math.abs(actualLatVelMs) > 0.03
+          ? Math.max(
+              -0.32,
+              Math.min(
+                0.32,
+                Math.atan2(actualLatVelMs, Math.max(1.8, absSpeed)) *
+                  (agent.speedMs >= 0 ? 1 : -1) *
+                  agent.direction,
+              ),
+            )
+          : 0;
+      agent.headingYawRad +=
+        (targetHeadingYawRad - agent.headingYawRad) * (1 - Math.exp(-7.5 * safeDt));
 
       // Advance along spline (positive = travel direction, negative = smooth spline reversing)
       const deltaMeters = (agent.speedMs + agent.pushLongVelMs) * safeDt;
@@ -833,6 +891,8 @@ export class TrafficAISystem implements IAICollisionProbe {
         rotationQuat: Quaternion.Identity(),
         wheelSpinRad: 0,
         steerAngleRad: 0,
+        headingYawRad: 0,
+        smoothedGroundY: sample.worldPos.y,
         hasAlternateRoute: true,
         recoveryRequestedForZoneId: null,
         blockedWaitS: 0,
@@ -992,10 +1052,18 @@ export class TrafficAISystem implements IAICollisionProbe {
       const nextSegId = agent.routeSegmentIds[nextIdx];
       const nextSeg = this.segmentById.get(nextSegId);
       if (nextSeg) {
+        const oldRight = agent.lastClosestSample.right;
         agent.routeIndex = nextIdx;
         agent.segmentId = nextSeg.id;
         agent.direction = nextSeg.fromNodeId === reachedNodeId ? 1 : -1;
         agent.sNorm = agent.direction === 1 ? 0 : 1;
+        // Preserve real-world lateral side when tangent/right flips across segment join (zero sideways pop!).
+        const newSample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
+        const rightDot = oldRight.x * newSample.right.x + oldRight.z * newSample.right.z;
+        if (rightDot < 0) {
+          agent.lateralOffsetM = -agent.lateralOffsetM;
+          agent.targetLateralOffsetM = -agent.targetLateralOffsetM;
+        }
         return;
       }
     }
@@ -1276,12 +1344,10 @@ export class TrafficAISystem implements IAICollisionProbe {
     }
     const maxPushSpeed = DEFAULT_AI_TUMBLE_CONFIG.maxCumulativeSpeedMs;
     if (closing < 0.15) {
-      // Gentle contact: separate so vehicles never clip through each other.
-      agent.lateralOffsetM += (Math.sign(latGapM) || 1) * Math.min(0.2, penLat * 0.8);
-      agent.pushLatVelMs = Math.max(
-        -maxPushSpeed,
-        Math.min(maxPushSpeed, agent.pushLatVelMs + (Math.sign(latGapM) || 1) * 0.6),
-      );
+      // Gentle resting contact: resolve true overlap only, zero idle sideways drift/jitter.
+      if (penLong > 0.06 && penLat > 0.06) {
+        agent.lateralOffsetM += (Math.sign(latGapM) || 1) * Math.min(0.14, penLat * 0.45);
+      }
       return;
     }
     const push = computeBoundedAiPush({
@@ -1370,9 +1436,10 @@ export class TrafficAISystem implements IAICollisionProbe {
     agent.reversing = false; agent.braking = false; agent.hazardLights = false;
     agent.speedMs = (agent.template.maxCruiseKmh / 3.6) * 0.7;
     agent.pushLatVelMs = 0; agent.pushLongVelMs = 0; agent.pushYawRad = 0;
-    agent.pushYawVelRadS = 0; agent.tumble = createIdleTumbleState();
+    agent.pushYawVelRadS = 0; agent.headingYawRad = 0; agent.tumble = createIdleTumbleState();
     const sample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
     agent.lastClosestSample = sample;
+    agent.smoothedGroundY = sample.worldPos.y;
     agent.lateralOffsetM = keepLeftOffsetM(dir, sample.widthM, agent.widthM);
     agent.targetLateralOffsetM = agent.lateralOffsetM;
     agent.splineHistory = [{ segmentId: agent.segmentId, sNorm: agent.sNorm }];
@@ -1421,9 +1488,10 @@ export class TrafficAISystem implements IAICollisionProbe {
     agent.reversing = false; agent.braking = false; agent.hazardLights = false;
     agent.speedMs = (agent.template.maxCruiseKmh / 3.6) * 0.7;
     agent.pushLatVelMs = 0; agent.pushLongVelMs = 0; agent.pushYawRad = 0;
-    agent.pushYawVelRadS = 0; agent.tumble = createIdleTumbleState();
+    agent.pushYawVelRadS = 0; agent.headingYawRad = 0; agent.tumble = createIdleTumbleState();
     const sample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
     agent.lastClosestSample = sample;
+    agent.smoothedGroundY = sample.worldPos.y;
     agent.lateralOffsetM = keepLeftOffsetM(agent.direction, sample.widthM, agent.widthM);
     agent.targetLateralOffsetM = agent.lateralOffsetM;
     agent.splineHistory = [{ segmentId: agent.segmentId, sNorm: agent.sNorm }];
@@ -1446,15 +1514,62 @@ export class TrafficAISystem implements IAICollisionProbe {
     return Math.max(0.38, Math.min(1.0, mult));
   }
 
+  private sampleClampedRoadGroundY(x: number, z: number, refRoadY: number): number {
+    if (!this.heightField) return refRoadY;
+    const h = this.heightField(x, z);
+    if (!Number.isFinite(h)) return refRoadY;
+    // Clamp strictly to roadbed range so tires hug ford dips & berms without climbing vertical rock walls.
+    return Math.max(refRoadY - 0.65, Math.min(refRoadY + 0.35, h));
+  }
+
   private syncVisualAndPhysics(agent: InternalAIAgent, teleport: boolean): void {
     const sample = agent.lastClosestSample;
+    let groundNormalX = sample.normal.x;
+    let groundNormalY = sample.normal.y;
+    let groundNormalZ = sample.normal.z;
+
     if (agent.tumble.active) {
       agent.worldPos = { ...agent.tumble.pos };
     } else {
       const worldX = sample.worldPos.x + sample.right.x * agent.lateralOffsetM;
-      const worldY = sample.worldPos.y + sample.right.y * agent.lateralOffsetM;
       const worldZ = sample.worldPos.z + sample.right.z * agent.lateralOffsetM;
-      agent.worldPos = { x: worldX, y: worldY, z: worldZ };
+      const baseRoadY = sample.worldPos.y + sample.right.y * agent.lateralOffsetM;
+
+      let targetGroundY = baseRoadY;
+      if (this.heightField) {
+        const fx = sample.tangent.x * agent.direction;
+        const fz = sample.tangent.z * agent.direction;
+        const rx = sample.right.x * agent.direction;
+        const rz = sample.right.z * agent.direction;
+        const halfWheelbase = Math.max(1.2, agent.lengthM * 0.32);
+        const halfTrack = Math.max(0.65, agent.widthM * 0.38);
+
+        // 4-wheel ground contact plane: eliminates hovering over crests, sags, ford dips & slopes!
+        const yFL = this.sampleClampedRoadGroundY(worldX + fx * halfWheelbase - rx * halfTrack, worldZ + fz * halfWheelbase - rz * halfTrack, baseRoadY);
+        const yFR = this.sampleClampedRoadGroundY(worldX + fx * halfWheelbase + rx * halfTrack, worldZ + fz * halfWheelbase + rz * halfTrack, baseRoadY);
+        const yRL = this.sampleClampedRoadGroundY(worldX - fx * halfWheelbase - rx * halfTrack, worldZ - fz * halfWheelbase - rz * halfTrack, baseRoadY);
+        const yRR = this.sampleClampedRoadGroundY(worldX - fx * halfWheelbase + rx * halfTrack, worldZ - fz * halfWheelbase + rz * halfTrack, baseRoadY);
+
+        targetGroundY = (yFL + yFR + yRL + yRR) * 0.25 - 0.02;
+
+        // Compute chassis pitch & roll normal from the 4 contact points.
+        const pitchSlope = ((yFL + yFR) - (yRL + yRR)) * 0.5 / Math.max(1, halfWheelbase * 2);
+        const rollSlope = ((yFR + yRR) - (yFL + yRL)) * 0.5 / Math.max(0.6, halfTrack * 2);
+        const nX = -fx * pitchSlope - rx * rollSlope;
+        const nY = 1.0;
+        const nZ = -fz * pitchSlope - rz * rollSlope;
+        const nLen = Math.hypot(nX, nY, nZ) || 1;
+        groundNormalX = nX / nLen;
+        groundNormalY = nY / nLen;
+        groundNormalZ = nZ / nLen;
+      }
+
+      if (teleport || !Number.isFinite(agent.smoothedGroundY) || Math.abs(targetGroundY - agent.smoothedGroundY) > 6) {
+        agent.smoothedGroundY = targetGroundY;
+      } else {
+        agent.smoothedGroundY += (targetGroundY - agent.smoothedGroundY) * (1 - Math.exp(-14 * this.currentUpdateDt));
+      }
+      agent.worldPos = { x: worldX, y: agent.smoothedGroundY, z: worldZ };
     }
     agent.forward = {
       x: sample.tangent.x * agent.direction,
@@ -1464,7 +1579,7 @@ export class TrafficAISystem implements IAICollisionProbe {
 
     // Orthonormal basis in Babylon left-handed space (+X right, +Y up, +Z forward)
     this.tmpForward.set(agent.forward.x, agent.forward.y, agent.forward.z).normalize();
-    this.tmpUp.set(sample.normal.x, sample.normal.y, sample.normal.z).normalize();
+    this.tmpUp.set(groundNormalX, groundNormalY, groundNormalZ).normalize();
     Vector3.CrossToRef(this.tmpUp, this.tmpForward, this.tmpRight);
     if (this.tmpRight.lengthSquared() < 1e-6) {
       this.tmpRight.set(1, 0, 0);
@@ -1475,19 +1590,30 @@ export class TrafficAISystem implements IAICollisionProbe {
     this.tmpUp.normalize();
 
     Matrix.FromXYZAxesToRef(this.tmpRight, this.tmpUp, this.tmpForward, this.tmpBasis);
-    Quaternion.FromRotationMatrixToRef(this.tmpBasis, this.tmpQuat);
+    Quaternion.FromRotationMatrixToRef(this.tmpBasis, this.tmpTargetQuat);
     if (agent.tumble.active) {
       const tumbleQ = Quaternion.RotationYawPitchRoll(
         agent.tumble.rot.yaw,
         agent.tumble.rot.pitch,
         agent.tumble.rot.roll,
       );
-      this.tmpQuat.copyFrom(this.tmpQuat.multiply(tumbleQ));
-    } else if (agent.pushYawRad !== 0) {
-      const yawQ = Quaternion.RotationAxis(this.tmpUp, agent.pushYawRad);
-      this.tmpQuat.copyFrom(yawQ.multiply(this.tmpQuat));
+      this.tmpTargetQuat.copyFrom(this.tmpTargetQuat.multiply(tumbleQ));
+      agent.rotationQuat.copyFrom(this.tmpTargetQuat);
+    } else {
+      const yawOffset = agent.pushYawRad + agent.headingYawRad;
+      if (Math.abs(yawOffset) > 1e-4) {
+        Quaternion.RotationAxisToRef(this.tmpUp, yawOffset, this.tmpYawQuat);
+        this.tmpYawQuat.multiplyToRef(this.tmpTargetQuat, this.tmpTargetQuat);
+      }
+      if (teleport) {
+        agent.rotationQuat.copyFrom(this.tmpTargetQuat);
+      } else {
+        // Smooth angular slerp so vehicles turn gracefully through hairpins & segment joins.
+        const slerpAlpha = 1 - Math.exp(-8.5 * this.currentUpdateDt);
+        Quaternion.SlerpToRef(agent.rotationQuat, this.tmpTargetQuat, slerpAlpha, agent.rotationQuat);
+      }
     }
-    agent.rotationQuat.copyFrom(this.tmpQuat);
+    this.tmpQuat.copyFrom(agent.rotationQuat);
 
     const local = worldToLocal(agent.worldPos, this.originOffset);
     this.tmpPos.set(local.x, local.y, local.z);

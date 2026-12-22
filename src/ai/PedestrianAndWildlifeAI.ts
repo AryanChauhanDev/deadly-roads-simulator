@@ -18,12 +18,15 @@ import {
 } from '../schemas/index.ts';
 import { AIMeshFactory, type ArticulatedCreatureBundle } from './AIMeshFactory.ts';
 
+export type GroundHeightFieldFn = (x: number, z: number) => number;
+
 interface PedestrianAgent {
   id: string;
   nodeId: string;
   homePos: Vec3;
   worldPos: Vec3;
   yawRad: number;
+  pitchRad: number;
   patrolOffset: Vec3;
   patrolPhase: number;
   state: PedestrianState;
@@ -39,6 +42,7 @@ interface WildlifeAgent {
   wallAwayDir: Vec3;
   worldPos: Vec3;
   yawRad: number;
+  pitchRad: number;
   wanderPhase: number;
   state: WildlifeState;
   fleeTimerS: number;
@@ -63,6 +67,7 @@ export class PedestrianAndWildlifeAI {
   private readonly pedestrians: PedestrianAgent[] = [];
   private readonly wildlife: WildlifeAgent[] = [];
   private originOffset: Vec3 = { x: 0, y: 0, z: 0 };
+  private heightField: GroundHeightFieldFn | null = null;
   private unsubscribeRebase: (() => void) | null = null;
   private clockS = 0;
   private disposed = false;
@@ -73,11 +78,13 @@ export class PedestrianAndWildlifeAI {
     eventBus?: EventBus,
     config: AIConfigSpec = DEFAULT_CONFIG,
     initialOriginOffset?: Vec3,
+    heightField?: GroundHeightFieldFn | null,
   ) {
     this.scene = scene;
     this.roadGraph = roadGraph;
     this.config = config;
     this.originOffset = initialOriginOffset ? { ...initialOriginOffset } : { x: 0, y: 0, z: 0 };
+    this.heightField = heightField ?? null;
     this.meshFactory = this.scene ? new AIMeshFactory(this.scene) : null;
 
     if (eventBus) {
@@ -90,13 +97,141 @@ export class PedestrianAndWildlifeAI {
     this.spawnWildlife();
   }
 
+  /** Attach terrain heightfield and immediately re-ground all pedestrians & wildlife. */
+  public setHeightField(heightField: GroundHeightFieldFn | null): void {
+    this.heightField = heightField;
+    this.regroundAllAgents();
+  }
+
+  private sampleGroundY(x: number, z: number, fallbackY: number): number {
+    if (!this.heightField) return fallbackY;
+    const h = this.heightField(x, z);
+    // Subtle 4 cm foot tuck keeps hooves/boots visibly planted on angled terrain.
+    return Number.isFinite(h) ? h - 0.04 : fallbackY;
+  }
+
+  private computeTerrainPitch(x: number, z: number, yawRad: number, fallbackY: number): number {
+    if (!this.heightField) return 0;
+    const step = 0.6;
+    const fx = Math.sin(yawRad);
+    const fz = Math.cos(yawRad);
+    const yFront = this.sampleGroundY(x + fx * step, z + fz * step, fallbackY);
+    const yBack = this.sampleGroundY(x - fx * step, z - fz * step, fallbackY);
+    const pitch = -Math.atan2(yFront - yBack, step * 2);
+    return Math.max(-0.32, Math.min(0.32, Number.isFinite(pitch) ? pitch : 0));
+  }
+
+  private isSafeStep(
+    curX: number,
+    curY: number,
+    curZ: number,
+    nextX: number,
+    nextZ: number,
+    homeY: number,
+    maxSlope = 0.72,
+    maxTotalRiseM = 3.2,
+  ): boolean {
+    if (!this.heightField) return true;
+    const nextY = this.heightField(nextX, nextZ);
+    if (!Number.isFinite(nextY)) return false;
+    const horiz = Math.hypot(nextX - curX, nextZ - curZ);
+    if (horiz > 1e-4 && Math.abs(nextY - curY) / horiz > maxSlope) return false;
+    if (nextY - homeY > maxTotalRiseM || nextY - homeY < -maxTotalRiseM) return false;
+    return true;
+  }
+
+  private regroundAllAgents(): void {
+    if (!this.heightField) return;
+    for (const p of this.pedestrians) {
+      const sample = this.roadGraph.findClosestSample(p.homePos);
+      const safeSide = sample.cliffSide === 'left' ? 1 : sample.cliffSide === 'right' ? -1 : 0;
+      if (safeSide !== 0) {
+        const dx = p.homePos.x - sample.worldPos.x;
+        const dz = p.homePos.z - sample.worldPos.z;
+        const lat = dx * sample.right.x + dz * sample.right.z;
+        if (Math.sign(lat) !== safeSide) {
+          const offset = safeSide * (sample.widthM * 0.5 + 1.5);
+          p.homePos.x = sample.worldPos.x + sample.right.x * offset;
+          p.homePos.z = sample.worldPos.z + sample.right.z * offset;
+          p.worldPos.x = p.homePos.x;
+          p.worldPos.z = p.homePos.z;
+        }
+      }
+      p.homePos.y = this.sampleGroundY(p.homePos.x, p.homePos.z, sample.worldPos.y);
+      p.worldPos.y = this.sampleGroundY(p.worldPos.x, p.worldPos.z, p.homePos.y);
+      p.pitchRad = this.computeTerrainPitch(p.worldPos.x, p.worldPos.z, p.yawRad, p.worldPos.y);
+      this.syncBundleTransform(p.bundle, p.worldPos, p.yawRad, 0);
+    }
+
+    for (const w of this.wildlife) {
+      const sample = this.roadGraph.findClosestSample(w.homePos);
+      const grounded = this.pickWalkableWildlifeSpot(sample, w.species);
+      w.homePos = grounded.pos;
+      w.wallAwayDir = grounded.awayDir;
+      w.worldPos = { ...grounded.pos };
+      w.pitchRad = this.computeTerrainPitch(w.worldPos.x, w.worldPos.z, w.yawRad, w.worldPos.y);
+      this.syncBundleTransform(w.bundle, w.worldPos, w.yawRad, w.pitchRad);
+    }
+  }
+
+  private pickWalkableWildlifeSpot(
+    sample: ReturnType<IRoadGraphQuery['sampleSegment']>,
+    species: WildlifeSpecies,
+  ): { pos: Vec3; awayDir: Vec3 } {
+    // Prefer inner mountain-wall side; if ridge/both, scan both sides for a gentle ledge.
+    const preferredSigns: Array<1 | -1> =
+      sample.cliffSide === 'left'
+        ? [1, -1]
+        : sample.cliffSide === 'right'
+          ? [-1, 1]
+          : [-1, 1];
+    const halfW = sample.widthM * 0.5;
+    const offsets = species === 'yak' ? [2.6, 4.0, 5.5, 1.8] : [2.4, 3.8, 5.2, 6.8, 1.6];
+
+    let bestPos: Vec3 | null = null;
+    let bestDir: Vec3 | null = null;
+    let bestScore = Infinity;
+
+    for (const sign of preferredSigns) {
+      for (const extra of offsets) {
+        const dist = halfW + extra;
+        const x = sample.worldPos.x + sample.right.x * sign * dist;
+        const z = sample.worldPos.z + sample.right.z * sign * dist;
+        const y = this.sampleGroundY(x, z, sample.worldPos.y);
+        const relY = y - sample.worldPos.y;
+        // Avoid sheer cliff drops or towering rock faces so animals never float or clip inside cliffs.
+        if (this.heightField && (relY < -1.2 || relY > 4.2)) continue;
+
+        const score = Math.abs(relY) + (sign === preferredSigns[0] ? 0 : 3);
+        if (score < bestScore) {
+          bestScore = score;
+          bestPos = { x, y, z };
+          bestDir = { x: sample.right.x * sign, y: 0, z: sample.right.z * sign };
+        }
+      }
+      if (bestPos && preferredSigns[0] === sign) break;
+    }
+
+    if (!bestPos || !bestDir) {
+      // Safe fallback right on the inner road shoulder terrace, exactly terrain-grounded.
+      const sign = preferredSigns[0];
+      const dist = halfW + 1.15;
+      const x = sample.worldPos.x + sample.right.x * sign * dist;
+      const z = sample.worldPos.z + sample.right.z * sign * dist;
+      bestPos = { x, y: this.sampleGroundY(x, z, sample.worldPos.y), z };
+      bestDir = { x: sample.right.x * sign, y: 0, z: sample.right.z * sign };
+    }
+
+    return { pos: bestPos, awayDir: bestDir };
+  }
+
   public setOriginOffset(newOriginOffset: Vec3): void {
     this.originOffset = { ...newOriginOffset };
     for (const p of this.pedestrians) {
-      this.syncBundleTransform(p.bundle, p.worldPos, p.yawRad);
+      this.syncBundleTransform(p.bundle, p.worldPos, p.yawRad, 0);
     }
     for (const w of this.wildlife) {
-      this.syncBundleTransform(w.bundle, w.worldPos, w.yawRad);
+      this.syncBundleTransform(w.bundle, w.worldPos, w.yawRad, w.pitchRad);
     }
   }
 
@@ -151,12 +286,17 @@ export class PedestrianAndWildlifeAI {
       }
 
       if (p.state === 'fleeing') {
-        const speedMs = 2.9;
+        const speedMs = 2.6;
         const distFromHome = vec3Distance(p.worldPos, p.homePos);
-        if (distFromHome < 12) {
-          p.worldPos.x += p.fleeDir.x * speedMs * safeDt;
-          p.worldPos.z += p.fleeDir.z * speedMs * safeDt;
+        if (distFromHome < 10) {
+          const nextX = p.worldPos.x + p.fleeDir.x * speedMs * safeDt;
+          const nextZ = p.worldPos.z + p.fleeDir.z * speedMs * safeDt;
+          if (this.isSafeStep(p.worldPos.x, p.worldPos.y, p.worldPos.z, nextX, nextZ, p.homePos.y, 0.55, 1.8)) {
+            p.worldPos.x = nextX;
+            p.worldPos.z = nextZ;
+          }
         }
+        p.worldPos.y = this.sampleGroundY(p.worldPos.x, p.worldPos.z, p.homePos.y);
         p.yawRad = Math.atan2(p.fleeDir.x, p.fleeDir.z);
         this.animateLimbs(p.bundle, this.clockS * 9.5, 0.55);
       } else {
@@ -171,17 +311,22 @@ export class PedestrianAndWildlifeAI {
         const dist = Math.hypot(dx, dz);
         if (dist > 0.05) {
           const step = Math.min(dist, 1.15 * safeDt);
-          p.worldPos.x += (dx / dist) * step;
-          p.worldPos.z += (dz / dist) * step;
+          const nextX = p.worldPos.x + (dx / dist) * step;
+          const nextZ = p.worldPos.z + (dz / dist) * step;
+          if (this.isSafeStep(p.worldPos.x, p.worldPos.y, p.worldPos.z, nextX, nextZ, p.homePos.y, 0.55, 1.8)) {
+            p.worldPos.x = nextX;
+            p.worldPos.z = nextZ;
+          }
           p.yawRad = Math.atan2(dx, dz);
         }
+        p.worldPos.y = this.sampleGroundY(p.worldPos.x, p.worldPos.z, p.homePos.y);
         this.animateLimbs(p.bundle, this.clockS * 4.2, moving ? 0.32 : 0.02);
       }
 
-      this.syncBundleTransform(p.bundle, p.worldPos, p.yawRad);
+      this.syncBundleTransform(p.bundle, p.worldPos, p.yawRad, 0);
     }
 
-    // Update Himalayan wildlife
+    // Update Himalayan wildlife (strictly terrain-grounded — never levitates into the sky!)
     for (const w of this.wildlife) {
       const playerDist = vec3Distance(w.worldPos, ctx.playerWorldPos);
       let startled =
@@ -208,20 +353,37 @@ export class PedestrianAndWildlifeAI {
       }
 
       if (w.state === 'fleeing') {
-        const distFromHome = vec3Distance(w.worldPos, w.homePos);
-        if (distFromHome < 16) {
-          const fleeSpeed = w.species === 'mountain_goat' ? 4.2 : 3.2;
-          w.worldPos.x += w.wallAwayDir.x * fleeSpeed * safeDt;
-          w.worldPos.y += 0.35 * fleeSpeed * safeDt;
-          w.worldPos.z += w.wallAwayDir.z * fleeSpeed * safeDt;
+        const distFromHome = Math.hypot(w.worldPos.x - w.homePos.x, w.worldPos.z - w.homePos.z);
+        if (distFromHome < 12) {
+          const fleeSpeed = w.species === 'mountain_goat' ? 3.8 : 2.9;
+          const nextX = w.worldPos.x + w.wallAwayDir.x * fleeSpeed * safeDt;
+          const nextZ = w.worldPos.z + w.wallAwayDir.z * fleeSpeed * safeDt;
+          // Move only over walkable ground; never run off sheer cliffs or straight up rock walls.
+          if (this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, nextX, nextZ, w.homePos.y, 0.72, 3.2)) {
+            w.worldPos.x = nextX;
+            w.worldPos.z = nextZ;
+            w.yawRad = Math.atan2(w.wallAwayDir.x, w.wallAwayDir.z);
+          } else {
+            // Deflect parallel to slope contour along the ridge instead of climbing cliffs or flying.
+            const tx = -w.wallAwayDir.z;
+            const tz = w.wallAwayDir.x;
+            const altX = w.worldPos.x + tx * fleeSpeed * safeDt;
+            const altZ = w.worldPos.z + tz * fleeSpeed * safeDt;
+            if (this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, altX, altZ, w.homePos.y, 0.72, 3.2)) {
+              w.worldPos.x = altX;
+              w.worldPos.z = altZ;
+              w.yawRad = Math.atan2(tx, tz);
+            }
+          }
         }
-        w.yawRad = Math.atan2(w.wallAwayDir.x, w.wallAwayDir.z);
+        w.worldPos.y = this.sampleGroundY(w.worldPos.x, w.worldPos.z, w.homePos.y);
+        w.pitchRad = this.computeTerrainPitch(w.worldPos.x, w.worldPos.z, w.yawRad, w.worldPos.y);
         this.animateLimbs(w.bundle, this.clockS * 11, 0.55);
       } else {
         w.wanderPhase += safeDt * 0.35;
         const moving = Math.sin(w.wanderPhase) > 0.15;
         w.state = moving ? 'walking' : 'idle';
-        const wanderRadius = 2.6;
+        const wanderRadius = 2.2;
         const targetX = w.homePos.x + Math.cos(w.wanderPhase * 0.7) * wanderRadius;
         const targetZ = w.homePos.z + Math.sin(w.wanderPhase * 0.7) * wanderRadius;
         const dx = targetX - w.worldPos.x;
@@ -229,16 +391,20 @@ export class PedestrianAndWildlifeAI {
         const dist = Math.hypot(dx, dz);
         if (dist > 0.05) {
           const step = Math.min(dist, 0.85 * safeDt);
-          w.worldPos.x += (dx / dist) * step;
-          w.worldPos.z += (dz / dist) * step;
-          // Gently relax elevation back to homePos.y
-          w.worldPos.y += (w.homePos.y - w.worldPos.y) * Math.min(1, safeDt * 1.5);
+          const nextX = w.worldPos.x + (dx / dist) * step;
+          const nextZ = w.worldPos.z + (dz / dist) * step;
+          if (this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, nextX, nextZ, w.homePos.y, 0.65, 2.4)) {
+            w.worldPos.x = nextX;
+            w.worldPos.z = nextZ;
+          }
           w.yawRad = Math.atan2(dx, dz);
         }
+        w.worldPos.y = this.sampleGroundY(w.worldPos.x, w.worldPos.z, w.homePos.y);
+        w.pitchRad = this.computeTerrainPitch(w.worldPos.x, w.worldPos.z, w.yawRad, w.worldPos.y);
         this.animateLimbs(w.bundle, this.clockS * 3.8, moving ? 0.28 : 0.03);
       }
 
-      this.syncBundleTransform(w.bundle, w.worldPos, w.yawRad);
+      this.syncBundleTransform(w.bundle, w.worldPos, w.yawRad, w.pitchRad);
     }
   }
 
@@ -284,14 +450,16 @@ export class PedestrianAndWildlifeAI {
 
       for (let i = 0; i < perVillage; i++) {
         const id = `ped-${String(counter).padStart(2, '0')}`;
-        const sideSign = i % 2 === 0 ? -1 : 1;
-        // Place along village road shoulders (outside main driving lane)
-        const latOffset = sideSign * (sample.widthM * 0.5 + 1.9 + (i % 2) * 0.8);
+        const sideSign = sample.cliffSide === 'left' ? 1 : sample.cliffSide === 'right' ? -1 : (i % 2 === 0 ? -1 : 1);
+        // Place along safe village road shoulders (wall/flat side, never hanging off cliff)
+        const latOffset = sideSign * (sample.widthM * 0.5 + 1.5 + (i % 2) * 0.6);
         const alongOffset = (i - (perVillage - 1) * 0.5) * 4.5;
+        const px = node.position.x + sample.right.x * latOffset + sample.tangent.x * alongOffset;
+        const pz = node.position.z + sample.right.z * latOffset + sample.tangent.z * alongOffset;
         const homePos: Vec3 = {
-          x: node.position.x + sample.right.x * latOffset + sample.tangent.x * alongOffset,
-          y: node.position.y,
-          z: node.position.z + sample.right.z * latOffset + sample.tangent.z * alongOffset,
+          x: px,
+          y: this.sampleGroundY(px, pz, node.position.y),
+          z: pz,
         };
 
         const jacket = JACKET_COLORS[(counter - 1) % JACKET_COLORS.length];
@@ -305,6 +473,7 @@ export class PedestrianAndWildlifeAI {
           homePos: { ...homePos },
           worldPos: { ...homePos },
           yawRad: Math.atan2(sample.tangent.x, sample.tangent.z),
+          pitchRad: 0,
           patrolOffset: {
             x: sample.tangent.x * 3.5,
             y: 0,
@@ -317,7 +486,7 @@ export class PedestrianAndWildlifeAI {
           bundle,
         };
 
-        this.syncBundleTransform(agent.bundle, agent.worldPos, agent.yawRad);
+        this.syncBundleTransform(agent.bundle, agent.worldPos, agent.yawRad, 0);
         this.pedestrians.push(agent);
         counter++;
       }
@@ -337,18 +506,12 @@ export class PedestrianAndWildlifeAI {
       const sample = this.roadGraph.sampleSegment(seg.id, sNorm);
       const species = speciesRotation[i % speciesRotation.length];
 
-      // Place on the inner mountain wall / alpine meadow side away from sheer cliff
-      const wallSign = sample.cliffSide === 'right' ? -1 : 1;
-      const offsetDist = sample.widthM * 0.5 + (species === 'yak' ? 6.5 : 5.0);
-      const elevationGain = species === 'mountain_goat' ? 1.8 : 0.6;
-      const homePos: Vec3 = {
-        x: sample.worldPos.x + sample.right.x * wallSign * offsetDist,
-        y: sample.worldPos.y + elevationGain,
-        z: sample.worldPos.z + sample.right.z * wallSign * offsetDist,
-      };
+      // Place on a genuinely walkable inner mountain terrace (exact terrain height, zero floating)
+      const grounded = this.pickWalkableWildlifeSpot(sample, species);
+      const homePos: Vec3 = grounded.pos;
       const wallAwayDir = vec3Normalize(
         vec3Sub(homePos, sample.worldPos),
-        { x: sample.right.x * wallSign, y: 0, z: sample.right.z * wallSign },
+        grounded.awayDir,
       );
 
       const id = `wild-${String(i + 1).padStart(2, '0')}`;
@@ -356,20 +519,23 @@ export class PedestrianAndWildlifeAI {
         ? this.meshFactory.createWildlifeMesh(id, species)
         : null;
 
+      const yawRad = i * 0.9;
+      const pitchRad = this.computeTerrainPitch(homePos.x, homePos.z, yawRad, homePos.y);
       const agent: WildlifeAgent = {
         id,
         species,
         homePos: { ...homePos },
         wallAwayDir: { x: wallAwayDir.x, y: 0, z: wallAwayDir.z },
         worldPos: { ...homePos },
-        yawRad: i * 0.9,
+        yawRad,
+        pitchRad,
         wanderPhase: i * 1.4,
         state: 'idle',
         fleeTimerS: 0,
         bundle,
       };
 
-      this.syncBundleTransform(agent.bundle, agent.worldPos, agent.yawRad);
+      this.syncBundleTransform(agent.bundle, agent.worldPos, agent.yawRad, agent.pitchRad);
       this.wildlife.push(agent);
     }
   }
@@ -390,6 +556,7 @@ export class PedestrianAndWildlifeAI {
     bundle: ArticulatedCreatureBundle | null,
     worldPos: Vec3,
     yawRad: number,
+    pitchRad = 0,
   ): void {
     if (!bundle) return;
     const local = worldToLocal(worldPos, this.originOffset);
@@ -397,6 +564,6 @@ export class PedestrianAndWildlifeAI {
     if (!bundle.root.rotationQuaternion) {
       bundle.root.rotationQuaternion = new Quaternion();
     }
-    Quaternion.FromEulerAnglesToRef(0, yawRad, 0, bundle.root.rotationQuaternion);
+    Quaternion.FromEulerAnglesToRef(pitchRad, yawRad, 0, bundle.root.rotationQuaternion);
   }
 }

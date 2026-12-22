@@ -516,15 +516,19 @@ export class AIMeshFactory {
         for (const m of glb.meshes) {
           if (m.getTotalVertices() <= 0) continue;
           m.computeWorldMatrix(true);
-          const minY = m.getBoundingInfo().boundingBox.minimumWorld.y;
+          m.refreshBoundingInfo(true);
+          const bi = m.getBoundingInfo();
+          bi.update(m.getWorldMatrix());
+          const minY = bi.boundingBox.minimumWorld.y;
           if (Number.isFinite(minY)) {
             minLocalY = Math.min(minLocalY, minY);
           }
         }
+        // Subtle 2 cm tire-tread tuck ensures wheels stay visibly planted on sloped gravel.
         if (Number.isFinite(minLocalY) && Math.abs(minLocalY) < 10) {
-          glbHost.position.y = -minLocalY;
+          glbHost.position.y = -minLocalY - 0.02;
         } else {
-          glbHost.position.y = 0;
+          glbHost.position.y = -0.02;
         }
 
         // Attach grounded GLB under the agent root (which Havok and TrafficAISystem drive).

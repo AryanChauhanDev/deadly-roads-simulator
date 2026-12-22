@@ -337,16 +337,33 @@ export function evaluateSingleLaneConflict(params: {
     approachDistM <= conflictDistanceM &&
     agentSample.widthM < SINGLE_LANE_WIDTH_THRESHOLD_M;
 
-  // Check if oncoming vehicle has already yielded into a passing bay or well off centerline
+  // Check if oncoming vehicle has already yielded into a passing bay or well off centerline.
+  // Use gentle hysteresis (1.60 m enter / 1.25 m exit) so lights & brakes never flicker when
+  // the oncoming driver hovers right around the threshold.
+  const yieldThresholdM =
+    agent.state === 'cruising' ? PLAYER_YIELD_LATERAL_M - 0.35 : PLAYER_YIELD_LATERAL_M;
   const oncomingYielded =
-    oncoming.inPassingBay || Math.abs(oncoming.lateralOffsetM) >= PLAYER_YIELD_LATERAL_M;
+    oncoming.inPassingBay || Math.abs(oncoming.lateralOffsetM) >= yieldThresholdM;
 
   if (oncomingYielded && agent.state !== 'reversing_to_bay' && agent.state !== 'waiting_in_bay') {
     const oppositeSign = oncoming.lateralOffsetM >= 0 ? -1 : 1;
-    const passOffset = oncoming.inPassingBay ? oppositeSign * 0.95 : oppositeSign * 0.75;
+    const safeOppositeOffset = maxSafeLateralOffsetM({
+      roadWidthM: agentSample.widthM,
+      vehicleWidthM: agent.widthM,
+      sideSign: oppositeSign as 1 | -1,
+      cliffSide: agentSample.cliffSide,
+    });
+    const passOffset =
+      oppositeSign *
+      Math.min(safeOppositeOffset, oncoming.inPassingBay ? 0.95 : 0.78);
+    // Smooth approach curve instead of fixed step speed when easing past a yielded vehicle.
+    const smoothPassSpeedMs = Math.min(
+      agent.maxCruiseMs,
+      Math.max(2.6, Math.min(5.2, 2.2 + Math.max(0, approachDistM) * 0.085)),
+    );
     return {
       nextState: 'cruising',
-      targetSpeedMs: Math.min(agent.maxCruiseMs, 4.8),
+      targetSpeedMs: smoothPassSpeedMs,
       targetLateralOffsetM: passOffset,
       targetBayId: null,
       targetBaySNorm: null,
@@ -354,9 +371,9 @@ export function evaluateSingleLaneConflict(params: {
       targetBayWidthM: agentSample.widthM,
       targetBaySide: 'wall',
       reversing: false,
-      braking: false,
+      braking: agent.speedMs > smoothPassSpeedMs + 0.6,
       hazardLights: false,
-      flashingHeadlights: true,
+      flashingHeadlights: approachDistM > 8 && approachDistM < 65,
       hornActive: false,
     };
   }
@@ -535,18 +552,23 @@ export function evaluateSingleLaneConflict(params: {
   }
 
   // Edge-over crawl shared by feasible side-pass and impossible-geometry
-  // standoff hold: approach while edging, crawl when separation allows,
-  // stop edged-over (giving room) rather than clip through the oncoming.
+  // standoff hold: smooth continuous deceleration ramp so AI behaves like a
+  // real mountain driver easing onto the shoulder instead of jerky step braking.
   const edgeOverDecision = (): ConflictDecision => {
     let speedMs: number;
     if (approachDistM > 42) {
-      speedMs = Math.min(agent.maxCruiseMs * 0.62, 5.2);
+      // Gradually slow from ~65% cruise down toward ~3.4 m/s as we reach 42 m.
+      const t = Math.min(1, (approachDistM - 42) / 48);
+      speedMs = Math.min(agent.maxCruiseMs * 0.68, 3.2 + t * 2.6);
     } else if (separationOk) {
-      speedMs = approachDistM < 22 ? SIDE_PASS_CRAWL_MS : 2.6;
+      // Smoothly crawl past once lateral clearance exists.
+      speedMs = approachDistM < 22 ? SIDE_PASS_CRAWL_MS : 1.7 + ((approachDistM - 22) / 20) * 1.4;
     } else if (approachDistM > 17) {
-      speedMs = 2.2; // still closing while both sides edge over
+      // Smooth linear ramp down to crawl while both vehicles edge sideways.
+      const t = Math.max(0, (approachDistM - 17) / 25);
+      speedMs = Math.max(1.2, 1.2 + t * 1.8);
     } else {
-      speedMs = 0; // guard stop: never squeeze through insufficient width
+      speedMs = 0; // guard stop: never clip through insufficient width
     }
     return {
       nextState: 'signaling_conflict',
@@ -558,9 +580,9 @@ export function evaluateSingleLaneConflict(params: {
       targetBayWidthM: agentSample.widthM,
       targetBaySide: 'wall',
       reversing: false,
-      braking: speedMs === 0 || agent.speedMs > speedMs + 0.5,
+      braking: speedMs === 0 || agent.speedMs > speedMs + 0.45,
       hazardLights: speedMs === 0,
-      flashingHeadlights: true,
+      flashingHeadlights: approachDistM > 10,
       hornActive,
     };
   };

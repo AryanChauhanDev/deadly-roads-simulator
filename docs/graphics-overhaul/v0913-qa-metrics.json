@@ -1,0 +1,78 @@
+{
+  "timestamp": "2026-12-22T11:39:20.555Z",
+  "version": "v0.9.13",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "captures": {
+    "aiTraffic": [
+      {
+        "id": "ai-01",
+        "role": "truck",
+        "speedKmh": 21.5,
+        "state": "cruising",
+        "y": 2882.66,
+        "segmentId": "seg-main-01"
+      },
+      {
+        "id": "ai-02",
+        "role": "bus",
+        "speedKmh": 21.2,
+        "state": "cruising",
+        "y": 2992.9,
+        "segmentId": "seg-main-02"
+      },
+      {
+        "id": "ai-03",
+        "role": "car",
+        "speedKmh": 30.2,
+        "state": "cruising",
+        "y": 3121.64,
+        "segmentId": "seg-main-03"
+      },
+      {
+        "id": "ai-04",
+        "role": "car",
+        "speedKmh": 24.8,
+        "state": "cruising",
+        "y": 3288.4,
+        "segmentId": "seg-main-04"
+      },
+      {
+        "id": "ai-05",
+        "role": "truck",
+        "speedKmh": 21,
+        "state": "cruising",
+        "y": 3435.1,
+        "segmentId": "seg-main-05"
+      }
+    ],
+    "maxWildlifeYDeltaM": 0.27,
+    "maxPedestrianYDeltaM": 0,
+    "wildlifeSample": [
+      {
+        "id": "wild-01",
+        "species": "mountain_goat",
+        "y": 2857.66,
+        "state": "fleeing"
+      },
+      {
+        "id": "wild-02",
+        "species": "yak",
+        "y": 3005.81,
+        "state": "walking"
+      },
+      {
+        "id": "wild-03",
+        "species": "mountain_goat",
+        "y": 3033.09,
+        "state": "idle"
+      },
+      {
+        "id": "wild-04",
+        "species": "snow_dog",
+        "y": 3120.61,
+        "state": "fleeing"
+      }
+    ]
+  }
+}
