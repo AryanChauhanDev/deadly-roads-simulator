@@ -581,7 +581,7 @@ export const App: React.FC = () => {
                 accessibility={uiState.saveGame.accessibility}
                 actionFeedback={uiState.actionFeedback}
                 tacticalStatus={uiState.tacticalStatus}
-                activeDisaster={uiState.activeDisaster ?? null}
+                activeDisaster={garageOpen ? null : (uiState.activeDisaster ?? null)}
                 onToggleQuickWinch={handleToggleQuickWinch}
                 swUpdatePending={swUpdatePending}
                 touchControlsActive={touchControlsActive}

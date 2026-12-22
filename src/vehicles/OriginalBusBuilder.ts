@@ -212,7 +212,9 @@ export function buildHimachalBusBundle(
   body.cyl(mats.creamMat, 0.04, 0.15, { pos: [0, 1.5, 5.07], rot: [Math.PI / 2, 0, 0] }, 18);
   body.cyl(mats.accentMat, 0.045, 0.095, { pos: [0, 1.5, 5.075], rot: [Math.PI / 2, 0, 0] }, 18);
   for (const side of [-1, 1]) {
-    body.cyl(mats.primaryMat, 1.02, 0.16, { pos: [side * 1.17, 1.33, 4.88] }, 14);
+    // Keep front rounded fascia corner cap tucked cleanly below the windshield beltline (top y = 1.58)
+    // so it never pokes up as a yellow stump inside the driver's cab view.
+    body.cyl(mats.primaryMat, 0.76, 0.10, { pos: [side * 1.19, 1.20, 4.92] }, 14);
     addHeadlightUnit(body, mats, side * 0.92, 1.18, 5.03, side, side < 0 ? mats.leftSignalMat : mats.rightSignalMat);
     headlightSpots.push(
       createHeadlightSpotlight(scene, `${prefix}-hl-spot-${side}`, bodyRoot, new Vector3(side * 0.92, 1.18, 5.15)),
@@ -630,7 +632,10 @@ export function buildHimachalBusBundle(
 
   const interiorRoot = new TransformNode(`${prefix}-cab-interior-root`, scene);
   interiorRoot.parent = bodyRoot;
-  const cabInteriorRig = createCabInteriorDetail(scene, prefix, interiorRoot, mats, allMeshes);
+  const cabInteriorRig = createCabInteriorDetail(scene, prefix, interiorRoot, mats, allMeshes, {
+    // Wide-windshield coach A-pillars sit at ±1.19; hide truck-width ±0.94 floating grab handles.
+    showGrabHandles: false,
+  });
   const cabCameraAnchor = new TransformNode(`${prefix}-cam-cab`, scene);
   cabCameraAnchor.parent = bodyRoot;
   const cabLookTarget = new TransformNode(`${prefix}-cam-cab-look`, scene);
@@ -662,8 +667,8 @@ export function buildHimachalBusBundle(
   });
 
   const mirrors: MirrorUnit[] = [
-    createMirrorUnit(scene, prefix, 'left', bodyRoot, new Vector3(-1.28, 2.2, 5.08), -0.38, 0.22, 0.44, true, mats, allMeshes),
-    createMirrorUnit(scene, prefix, 'right', bodyRoot, new Vector3(1.28, 2.2, 5.08), 0.38, 0.22, 0.44, true, mats, allMeshes),
+    createMirrorUnit(scene, prefix, 'left', bodyRoot, new Vector3(-1.35, 2.22, 5.10), -0.38, 0.22, 0.44, true, mats, allMeshes),
+    createMirrorUnit(scene, prefix, 'right', bodyRoot, new Vector3(1.35, 2.22, 5.10), 0.38, 0.22, 0.44, true, mats, allMeshes),
     createMirrorUnit(scene, prefix, 'interior', bodyRoot, new Vector3(0, 2.7, 4.86), 0, 0.3, 0.08, false, mats, allMeshes),
   ];
   for (const m of mirrors) {
@@ -746,17 +751,18 @@ export function buildHimachalBusBundle(
   const cameraAnchors: Record<CameraMode, TransformNode> = {
     chase: makeAnchor(`${prefix}-cam-chase`, new Vector3(0, 4.25, -12.4)),
     cab: cabCameraAnchor,
-    hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 1.54, 5.2)),
-    passenger: makeAnchor(`${prefix}-cam-passenger`, new Vector3(-0.42, 1.88, -1.65)),
-    wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(1.6, 0.92, spec.axles[0].zOffsetM - 1.95)),
+    hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 1.56, 5.2)),
+    // Centered aisle seat-clearing passenger view (avoids staring into seat back at x = -0.46, stays < 2.0m height)
+    passenger: makeAnchor(`${prefix}-cam-passenger`, new Vector3(0.0, 1.96, -0.55)),
+    wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(2.02, 0.96, spec.axles[0].zOffsetM - 2.45)),
     orbit: makeAnchor(`${prefix}-cam-orbit`, new Vector3(6.2, 3.4, -6.5)),
   };
   const cameraLookTargets: Record<CameraMode, TransformNode> = {
     chase: makeAnchor(`${prefix}-look-chase`, new Vector3(0, 1.8, 7.5)),
     cab: cabLookTarget,
-    hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.18, 20.0)),
-    passenger: makeAnchor(`${prefix}-look-passenger`, new Vector3(0.06, 1.66, 9.5)),
-    wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1.2, 0.55, spec.axles[0].zOffsetM + 7.5)),
+    hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.20, 20.5)),
+    passenger: makeAnchor(`${prefix}-look-passenger`, new Vector3(0.02, 1.78, 11.2)),
+    wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1.22, 0.56, spec.axles[0].zOffsetM + 9.2)),
     orbit: makeAnchor(`${prefix}-look-orbit`, new Vector3(0, 1.6, 0)),
   };
 
@@ -841,6 +847,7 @@ export function buildHimachalBusBundle(
       primaryMeshes,
       accentMeshes,
     },
+    sharedMaterials: mats,
     allMeshes,
     setDriveHand,
     setCameraMode: (mode) => {

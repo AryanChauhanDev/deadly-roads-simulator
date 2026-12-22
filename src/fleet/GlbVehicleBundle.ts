@@ -12,6 +12,8 @@ import type {
 import {
   buildGarudaTruckBundle,
   buildHimachalBusBundle,
+  buildTractorTrailerRig,
+  type TractorTrailerRig,
   type VehicleMeshBundle,
 } from '../vehicles/index.ts';
 import type { FleetVehicle } from './catalog.ts';
@@ -77,29 +79,41 @@ function estimateDriverPosition(
   const archetype = fleet.archetype.toLowerCase();
   let baseZ: number;
   let baseY: number;
+  let xOffset: number;
   if (fleet.category === 'bus') {
     baseZ = spec.lengthM / 2 - 1.2;
     baseY = clamp(spec.heightM * 0.35, 1.0, 1.4);
+    xOffset = clamp(spec.widthM * 0.25, 0.34, 0.66);
   } else if (fleet.category === 'tractor') {
-    // Operator sits just ahead of / above the rear axle.
-    baseZ = rearAxleZ + clamp((frontAxleZ - rearAxleZ) * 0.22, 0.25, 0.85);
-    baseY = clamp(rearRadius + 0.72, 0.95, 1.65);
+    // Real tractors seat the operator on the CENTERLINE, just ahead of / above
+    // the rear axle — never off-center hanging outside narrow orchard frames.
+    baseZ = rearAxleZ + clamp((frontAxleZ - rearAxleZ) * 0.20, 0.22, 0.72);
+    baseY = clamp(Math.min(rearRadius + 0.42, spec.heightM * 0.42), 0.78, 1.24);
+    xOffset = 0;
   } else if (/cabover|pickup/.test(archetype)) {
     baseZ = frontAxleZ + 0.15;
     baseY = clamp(spec.heightM * 0.36, 1.05, 1.45);
+    xOffset = clamp(spec.widthM * 0.25, 0.34, 0.66);
   } else if (/bonnet|army|logging|crane/.test(archetype)) {
     baseZ = frontAxleZ - 1.05;
     baseY = clamp(spec.heightM * 0.36, 1.05, 1.45);
+    xOffset = clamp(spec.widthM * 0.25, 0.34, 0.66);
   } else {
     baseZ = spec.lengthM / 2 - 2.35;
     baseY = clamp(spec.heightM * 0.36, 1.05, 1.45);
+    xOffset = clamp(spec.widthM * 0.25, 0.34, 0.66);
   }
   baseZ = clamp(baseZ, -spec.lengthM / 2 + 0.6, spec.lengthM / 2 - 0.55);
   return {
     baseY,
     baseZ,
-    xOffset: clamp(spec.widthM * 0.25, 0.34, 0.66),
+    xOffset,
   };
+}
+
+function isOpenStationTractor(fleet: FleetVehicle): boolean {
+  if (fleet.category !== 'tractor') return false;
+  return /orchard-narrow|vineyard|compact|vintage/.test(fleet.archetype.toLowerCase());
 }
 
 export async function buildGlbVehicleBundle(
@@ -130,24 +144,51 @@ export async function buildGlbVehicleBundle(
       : buildGarudaTruckBundle(scene, donorSpec, driveHand, paintHex, accentHex);
 
     /* ---- Reposition donor rig to fleet dimensions ---- */
+    const isTractor = fleet.category === 'tractor';
+    const openTractor = isOpenStationTractor(fleet);
     const driver = estimateDriverPosition(fleet, spec);
     donor.driverRig.baseY = driver.baseY;
     donor.driverRig.baseZ = driver.baseZ;
     donor.driverRig.lhdXOffset = -driver.xOffset;
     donor.driverRig.rhdXOffset = driver.xOffset;
+    if (isTractor) {
+      // Center-seated operator eye height tuned so road, hood & 6-dial dash all sit clearly in frame.
+      donor.driverRig.cabCameraOffset.set(0, 1.06, -0.14);
+      donor.driverRig.cabLookOffset.set(0, -0.52, 8.8);
+      const interiorScale = clamp(spec.widthM / 2.35, 0.62, 0.80);
+      donor.driverRig.interiorRoot.scaling.set(interiorScale, interiorScale * 0.9, interiorScale);
+      donor.driverRig.dashClusterPivot.scaling.set(0.58 * interiorScale, 0.58 * interiorScale, 1);
+    }
     donor.setDriveHand(driveHand);
+    if (isTractor) {
+      donor.driverRig.steeringColumnPivot.position.y = driver.baseY + 0.54;
+      donor.driverRig.dashClusterPivot.position.y = driver.baseY + 0.68;
+      donor.driverRig.interiorRoot.position.y = driver.baseY + 0.55;
+    }
 
     for (const mirror of donor.mirrors) {
       const pivot = mirror.mesh.parent as TransformNode | null;
       if (!pivot) continue;
+      if (openTractor) {
+        // Open-station tractors have no cab roof/pillars to hang giant truck mirrors on.
+        mirror.mesh.isVisible = false;
+        for (const c of pivot.getChildMeshes()) c.isVisible = false;
+        continue;
+      }
       if (mirror.id === 'interior') {
-        pivot.position.set(0, driver.baseY + 1.48, driver.baseZ + 0.78);
+        if (isTractor) {
+          // GLB tractor body shell is hidden in cab view, so an overhead rear-view mirror floats in sky.
+          mirror.mesh.isVisible = false;
+          for (const c of pivot.getChildMeshes()) c.isVisible = false;
+          continue;
+        }
+        pivot.position.set(0, driver.baseY + 1.48, Math.min(spec.lengthM / 2 - 0.18, driver.baseZ + 0.72));
       } else {
         const side = mirror.id === 'left' ? -1 : 1;
         pivot.position.set(
-          side * (spec.widthM / 2 + 0.14),
-          driver.baseY + 1.08,
-          driver.baseZ + 0.88,
+          side * (spec.widthM / 2 + (isTractor ? 0.10 : 0.18)),
+          driver.baseY + (isTractor ? 0.86 : 1.08),
+          Math.min(spec.lengthM / 2 - 0.12, driver.baseZ + (isTractor ? 0.68 : 0.88)),
         );
         pivot.rotation.y = side * 0.35;
       }
@@ -214,6 +255,30 @@ export async function buildGlbVehicleBundle(
       spec.heightM + 0.6,
       -spec.lengthM * 0.7,
     );
+
+    /* ---- Attach loaded tractor cargo trolley (rear load) for all tractors ---- */
+    let trailerRig: TractorTrailerRig | null = null;
+    if (isTractor && donor.sharedMaterials) {
+      trailerRig = buildTractorTrailerRig(
+        scene,
+        donor.bodyRoot,
+        `fleet-${fleet.id}`,
+        spec,
+        fleet.archetype,
+        donor.sharedMaterials,
+      );
+      const totalSpanM = spec.lengthM * 0.5 + trailerRig.rearExtentM;
+      donor.cameraAnchors.chase.position.set(
+        0,
+        Math.max(spec.heightM + 0.95, 3.6),
+        -(totalSpanM + 4.4),
+      );
+      donor.cameraAnchors.orbit.position.set(
+        totalSpanM * 0.72,
+        Math.max(spec.heightM + 0.75, 3.8),
+        -(totalSpanM * 0.85),
+      );
+    }
 
     /* ---- Hide donor exterior, keep rig ---- */
     const keepAncestors: TransformNode[] = [
@@ -324,6 +389,22 @@ export async function buildGlbVehicleBundle(
     const tailMaterial = glb.materialsByName.get('light_tail');
     const amberMaterial = glb.materialsByName.get('light_amber');
 
+    const donorRigOnlyNodes: TransformNode[] = [
+      donor.driverRig.seatGroup,
+      donor.driverRig.steeringColumnPivot,
+      donor.driverRig.dashClusterPivot,
+      donor.driverRig.pedalsPivot,
+      donor.driverRig.interiorRoot,
+    ];
+    const donorRigOnlyMeshes = keptDonorMeshes.filter((m) =>
+      donorRigOnlyNodes.some((ancestor) => isDescendantOf(m, ancestor)),
+    );
+    // Floating donor cab-shell details (roof console, sun visors, CB cord, A-pillar grab handles, wide side switch pods)
+    // have no matching GLB roof/pillars on tractors when glbBodyMeshes are hidden in cab mode.
+    const cabShellDetailMeshes = isTractor
+      ? donorRigOnlyMeshes.filter((m) => m.name.includes('cab-shell-detail'))
+      : [];
+
     let disposed = false;
     const bundle: GlbVehicleBundle = {
       ...donor,
@@ -342,18 +423,22 @@ export async function buildGlbVehicleBundle(
         primaryMeshes: paintMeshes,
         accentMeshes,
       },
+      trailerRig,
+      sharedMaterials: donor.sharedMaterials,
       allMeshes: [
         ...keptDonorMeshes,
         ...donor.wheels.flatMap((w) =>
           w.wheelMeshes.filter((m) => m.isVisible),
         ),
         ...glb.meshes,
+        ...(trailerRig?.meshes ?? []),
       ],
       setCargoLoadRatio: () => undefined,
       setPassengerCount: () => undefined,
       dispose: () => {
         if (disposed) return;
         disposed = true;
+        trailerRig?.dispose();
         glb.dispose();
         donor.dispose();
       },
@@ -364,9 +449,34 @@ export async function buildGlbVehicleBundle(
         // GLB bodies are solid shells: from inside, paint/accent panels
         // block the view just like glass (verified in M3 bus cab shot).
         // Hide the whole GLB body in interior modes; donor cab rig
-        // (dash, wheel, mirrors, seats) remains visible.
+        // (dash, wheel, mirrors, seats) and any rear tractor trailer remain visible.
         for (const mesh of glbBodyMeshes) {
           mesh.isVisible = !interior;
+        }
+        // Hide donor truck cab interior rig in exterior views so it never pokes
+        // through smaller tractor/truck/bus GLB shells or the Garage showroom turntable.
+        for (const mesh of donorRigOnlyMeshes) {
+          mesh.isVisible = interior;
+        }
+        // Always hide floating truck roof/visor/CB/grab-handle meshes on tractors.
+        for (const mesh of cabShellDetailMeshes) {
+          mesh.isVisible = false;
+        }
+        // Keep open-station tractor oversized donor mirrors & tractor floating interior mirror hidden.
+        for (const mirror of donor.mirrors) {
+          if (openTractor || (isTractor && mirror.id === 'interior')) {
+            mirror.mesh.isVisible = false;
+            const piv = mirror.mesh.parent as TransformNode | null;
+            if (piv) {
+              for (const c of piv.getChildMeshes()) c.isVisible = false;
+            }
+          }
+        }
+        // Keep driver head/torso hidden in cab view even after toggling donorRigOnlyMeshes.
+        if (mode === 'cab') {
+          for (const mesh of donor.driverRig.driverOccluderMeshes) {
+            mesh.isVisible = false;
+          }
         }
         void glassMeshes;
       },
@@ -392,6 +502,7 @@ export async function buildGlbVehicleBundle(
             ? new Color3(0.9, 0.55, 0.1)
             : new Color3(0.25, 0.12, 0.02);
         }
+        trailerRig?.setLightState(headlights, braking, reversing);
       },
     };
     bundle.setLightState(false, false, false);

@@ -32,6 +32,10 @@ import {
 } from '../schemas/index.ts';
 import { DustAndSpraySystem } from './DustAndSpraySystem.ts';
 import type { FloatingOriginManager } from './FloatingOriginManager.ts';
+import {
+  displaceFracturedBoulderVertices,
+  resolveUpslopeWallDirXZ,
+} from './MountainDisasterDirector.ts';
 import type { MountainHeightField } from './MountainHeightField.ts';
 import type { ProceduralPBRMaterials } from './ProceduralPBRMaterials.ts';
 
@@ -443,10 +447,23 @@ export class WeatherAndDisasterSystem {
 
     const sample = this.roadGraph.sampleSegment(zone.spec.segmentId, zone.spec.sNorm);
     const rand = seededRand(hashString(zone.spec.id));
-    const wallDir =
-      sample.cliffSide === 'left'
-        ? { ...sample.right }
-        : vec3Scale(sample.right, -1);
+    const tangentXZ = {
+      x: sample.tangent.x,
+      y: 0,
+      z: sample.tangent.z,
+    };
+    const tLen = Math.hypot(tangentXZ.x, tangentXZ.z) || 1;
+    tangentXZ.x /= tLen;
+    tangentXZ.z /= tLen;
+    const rightXZ = { x: sample.right.x, y: 0, z: sample.right.z };
+    const { innerWallDirXZ: wallDir, hasRealWall } = resolveUpslopeWallDirXZ(
+      this.heightField,
+      sample.worldPos,
+      tangentXZ,
+      rightXZ,
+      sample.cliffSide,
+      sample.widthM,
+    );
 
     const count = Math.max(1, zone.spec.boulderCount);
     const startPositions: Vec3[] = [];
@@ -454,14 +471,17 @@ export class WeatherAndDisasterSystem {
     const radii: number[] = [];
 
     for (let i = 0; i < count; i++) {
-      const radius = 0.65 + rand() * 0.55;
+      const radius = 0.62 + rand() * 0.56;
       radii.push(radius);
 
       // Keep boulder 0 centered on road sNorm so RockfallReactionPlanner resolves sNorm accurately
       const alongOffset = i === 0 ? 0 : (rand() - 0.5) * 11.0;
       const acrossOffset = i === 0 ? 0 : (rand() - 0.5) * (sample.widthM * 0.72);
-      const wallStartOffset = 2.6 + rand() * 3.8;
-      const dropHeight = 4.5 + rand() * 5.0 + i * 0.65;
+      const wallStartOffset = hasRealWall
+        ? sample.widthM * 0.5 + 2.6 + rand() * 3.8
+        : sample.widthM * 0.5 + 1.2 + rand() * 1.6;
+      // Keep drop seated right along the rock face instead of floating high in open sky.
+      const dropHeight = hasRealWall ? radius * (0.45 + rand() * 0.95) : radius * 0.42;
 
       const roadPos = vec3Add(
         vec3Add(sample.worldPos, vec3Scale(sample.tangent, alongOffset)),
@@ -472,17 +492,22 @@ export class WeatherAndDisasterSystem {
         : roadPos.y;
       const targetPos: Vec3 = {
         x: roadPos.x,
-        y: Math.max(roadPos.y, groundY) + radius * 0.72,
+        y: groundY + radius * 0.56,
         z: roadPos.z,
       };
 
-      const slopeStart = vec3Add(roadPos, vec3Scale(wallDir, wallStartOffset));
+      const slopeStart = vec3Add(
+        vec3Add(sample.worldPos, vec3Scale(sample.tangent, alongOffset)),
+        vec3Scale(wallDir, wallStartOffset),
+      );
       const slopeY = this.heightField
         ? this.heightField.sampleGroundHeight(slopeStart.x, slopeStart.z)
-        : roadPos.y;
+        : roadPos.y + (hasRealWall ? 3.8 : 0.4);
       const startPos: Vec3 = {
         x: slopeStart.x,
-        y: Math.max(roadPos.y, slopeY) + dropHeight,
+        y: hasRealWall
+          ? Math.max(groundY + radius * 0.5, slopeY + dropHeight)
+          : slopeY + radius * 0.42,
         z: slopeStart.z,
       };
 
@@ -641,20 +666,29 @@ export class WeatherAndDisasterSystem {
             this.burstRockfallDust(zone, 1.25);
           }
         } else {
-          // Headless or non-physics settle interpolation onto the road surface
+          // Headless or non-physics settle using gravity acceleration + terrain floor clamp + tumble
           const settleT = clamp(zone.elapsedSinceFallingS / 1.0, 0, 1);
           const eased = 1 - Math.pow(1 - settleT, 2);
+          const dropT = settleT * settleT;
           for (let i = 0; i < zone.boulders.length; i++) {
             const b = zone.boulders[i];
+            const bx = b.startWorldPos.x + (b.targetWorldPos.x - b.startWorldPos.x) * eased;
+            const bz = b.startWorldPos.z + (b.targetWorldPos.z - b.startWorldPos.z) * eased;
+            const rawY = b.startWorldPos.y + (b.targetWorldPos.y - b.startWorldPos.y) * dropT;
+            const floorY = this.heightField
+              ? this.heightField.sampleGroundHeight(bx, bz) + b.radiusM * 0.52
+              : b.targetWorldPos.y;
             const pos: Vec3 = {
-              x: b.startWorldPos.x + (b.targetWorldPos.x - b.startWorldPos.x) * eased,
-              y: b.startWorldPos.y + (b.targetWorldPos.y - b.startWorldPos.y) * eased,
-              z: b.startWorldPos.z + (b.targetWorldPos.z - b.startWorldPos.z) * eased,
+              x: bx,
+              y: Math.max(floorY, rawY),
+              z: bz,
             };
             zone.boulderPositions[i] = pos;
             if (b.mesh) {
               const local = this.originManager.worldToLocal(pos);
               b.mesh.position.set(local.x, local.y, local.z);
+              b.mesh.rotation.x += safeDt * 3.4 * (1 - settleT * 0.7);
+              b.mesh.rotation.z += safeDt * 2.1 * (i % 2 === 0 ? 1 : -1) * (1 - settleT * 0.7);
             }
           }
           if (settleT >= 1) {
@@ -845,11 +879,17 @@ export class WeatherAndDisasterSystem {
 
     if (this.scene) {
       const local = this.originManager.worldToLocal(startWorldPos);
-      mesh = MeshBuilder.CreatePolyhedron(
+      mesh = MeshBuilder.CreateIcoSphere(
         `rockfall-${zoneId}-${index}`,
-        { type: 1, size: radius },
+        { radius, subdivisions: 2, flat: true, updatable: true },
         this.scene,
       );
+      displaceFracturedBoulderVertices(
+        mesh,
+        hashString(zoneId) * 0.001 + (index + 1) * 4.13,
+        (index % 3) as 0 | 1 | 2,
+      );
+      mesh.receiveShadows = true;
       mesh.position.set(local.x, local.y, local.z);
       mesh.scaling.set(
         0.92 + rand() * 0.42,

@@ -2680,12 +2680,25 @@ export interface CabInteriorRig {
   gearShifterPivot: TransformNode;
   handbrakePivot: TransformNode;
   shifterHandleMesh: Mesh | null;
+  /** Cab-shell-mounted interior meshes (overhead console, sun visors, CB cord, A-pillar grab handles, wide side switch pods). */
+  shellOnlyMeshes: Mesh[];
+}
+
+export interface CabInteriorOptions {
+  /** Place A-pillar grab handles at a custom width/depth, or disable if the vehicle lacks matching A-pillars (e.g. wide-windshield coach). */
+  showGrabHandles?: boolean;
+  grabHandleX?: number;
+  grabHandleZ?: number;
 }
 
 export function createCabInteriorDetail(
   scene: Scene, prefix: string, parent: TransformNode,
   mats: SharedVehicleMaterials, allMeshes: Mesh[],
+  options: CabInteriorOptions = {},
 ): CabInteriorRig {
+  const showGrabHandles = options.showGrabHandles ?? true;
+  const grabX = options.grabHandleX ?? 1.04;
+  const grabZ = options.grabHandleZ ?? 0.08;
   const vinylMat = mats.dashVinylMat ?? mats.interiorTrimMat;
   const brushedMat = mats.brushedMetalMat ?? mats.darkSteelMat;
   const ribbedMat = mats.ribbedRubberMat ?? mats.rubberMat;
@@ -2741,20 +2754,6 @@ export function createCabInteriorDetail(
     b.cyl(chromeMat, 0.030, 0.048, { pos: [kx, -0.265, -0.16], rot: [Math.PI / 2, 0, 0] }, 12);
     b.box(mats.panelGapMat, 0.01, 0.024, 0.012, { pos: [kx, -0.265, -0.178], rot: [0, 0, 0.4] }, 0.002);
   }
-  // Driver-side auxiliary toggle switch pods flanking both LHD and RHD positions
-  for (const side of [-1, 1]) {
-    b.box(brushedMat, 0.17, 0.12, 0.035, { pos: [side * 0.90, 0.06, -0.055], rot: [0.10, side * -0.18, 0] }, 0.01);
-    for (let t = 0; t < 3; t++) {
-      b.cyl(chromeMat, 0.028, 0.012, {
-        pos: [side * 0.90 + (t - 1) * 0.046, 0.06, -0.082],
-        rot: [Math.PI / 2 - 0.35, 0, 0],
-      }, 8);
-      b.box(t === 0 ? mats.brakeMat : mats.markerMat, 0.026, 0.016, 0.012, {
-        pos: [side * 0.90 + (t - 1) * 0.046, 0.095, -0.075],
-      }, 0.003);
-    }
-  }
-
   // Side vents, glovebox, chrome latch & passenger steel grab bar
   for (const side of [-1, 1]) {
     for (let s = 0; s < 3; s++) {
@@ -2767,27 +2766,49 @@ export function createCabInteriorDetail(
     new Vector3(0.42, 0.02, -0.14), new Vector3(0.62, 0.065, -0.19), new Vector3(0.82, 0.02, -0.14),
   ], 0.019, undefined, 8);
 
-  // Twin bolted A-pillar vertical entry grab handles (classic SnowRunner cue)
+  // Build core dash/console first, then put cab-shell-mounted details in a separate
+  // batch so GLB tractors (whose solid body shell is hidden in cab cam) never show
+  // floating overhead visors, CB cords, A-pillar grab handles, or wide side switch pods.
+  b.build(parent, allMeshes);
+
+  const shellBatch = new MeshBatch(scene, `${prefix}-cab-shell-detail`);
+  // Driver-side auxiliary toggle switch pods flanking both LHD and RHD positions
   for (const side of [-1, 1]) {
-    b.tube(mats.darkSteelMat, [
-      new Vector3(side * 0.94, 0.24, 0.06),
-      new Vector3(side * 0.90, 0.44, 0.01),
-      new Vector3(side * 0.93, 0.64, 0.02),
-    ], 0.018, undefined, 8);
-    b.cyl(brushedMat, 0.025, 0.044, { pos: [side * 0.95, 0.24, 0.06], rot: [0, 0, Math.PI / 2] }, 8);
-    b.cyl(brushedMat, 0.025, 0.044, { pos: [side * 0.94, 0.64, 0.02], rot: [0, 0, Math.PI / 2] }, 8);
+    shellBatch.box(brushedMat, 0.17, 0.12, 0.035, { pos: [side * 0.90, 0.06, -0.055], rot: [0.10, side * -0.18, 0] }, 0.01);
+    for (let t = 0; t < 3; t++) {
+      shellBatch.cyl(chromeMat, 0.028, 0.012, {
+        pos: [side * 0.90 + (t - 1) * 0.046, 0.06, -0.082],
+        rot: [Math.PI / 2 - 0.35, 0, 0],
+      }, 8);
+      shellBatch.box(t === 0 ? mats.brakeMat : mats.markerMat, 0.026, 0.016, 0.012, {
+        pos: [side * 0.90 + (t - 1) * 0.046, 0.095, -0.075],
+      }, 0.003);
+    }
+  }
+
+  // Twin bolted A-pillar vertical entry grab handles (positioned flush on real A-pillars)
+  if (showGrabHandles) {
+    for (const side of [-1, 1]) {
+      shellBatch.tube(mats.darkSteelMat, [
+        new Vector3(side * grabX, 0.24, grabZ + 0.02),
+        new Vector3(side * (grabX - 0.03), 0.44, grabZ - 0.03),
+        new Vector3(side * (grabX - 0.01), 0.64, grabZ - 0.01),
+      ], 0.018, undefined, 8);
+      shellBatch.cyl(brushedMat, 0.025, 0.044, { pos: [side * (grabX + 0.01), 0.24, grabZ + 0.02], rot: [0, 0, Math.PI / 2] }, 8);
+      shellBatch.cyl(brushedMat, 0.025, 0.044, { pos: [side * grabX, 0.64, grabZ - 0.01], rot: [0, 0, Math.PI / 2] }, 8);
+    }
   }
 
   // Twin tinted sun visors + overhead console with CB radio box, channel LED, coiled mic cord & dome light
   for (const side of [-1, 1]) {
-    b.box(mats.headlinerMat, 0.68, 0.026, 0.18, { pos: [side * 0.52, 0.88, 0.18], rot: [0.32, 0, 0] }, 0.01);
+    shellBatch.box(mats.headlinerMat, 0.68, 0.026, 0.18, { pos: [side * 0.52, 0.88, 0.18], rot: [0.32, 0, 0] }, 0.01);
   }
-  b.box(vinylMat, 0.64, 0.085, 0.32, { pos: [0, 0.94, -0.02] }, 0.022);
+  shellBatch.box(vinylMat, 0.64, 0.085, 0.32, { pos: [0, 0.94, -0.02] }, 0.022);
   // CB radio unit mounted flush inside overhead console
-  b.box(mats.panelGapMat, 0.28, 0.056, 0.12, { pos: [-0.08, 0.89, -0.06] }, 0.01);
-  b.box(mats.markerMat, 0.068, 0.024, 0.012, { pos: [-0.14, 0.89, -0.122] }, 0.004);
+  shellBatch.box(mats.panelGapMat, 0.28, 0.056, 0.12, { pos: [-0.08, 0.89, -0.06] }, 0.01);
+  shellBatch.box(mats.markerMat, 0.068, 0.024, 0.012, { pos: [-0.14, 0.89, -0.122] }, 0.004);
   // Hanging coiled CB microphone cord dropping subtly at top-center
-  b.tube(ribbedMat, [
+  shellBatch.tube(ribbedMat, [
     new Vector3(-0.02, 0.86, -0.10),
     new Vector3(0.02, 0.78, -0.12),
     new Vector3(-0.01, 0.70, -0.11),
@@ -2795,10 +2816,10 @@ export function createCabInteriorDetail(
     new Vector3(0.08, 0.84, -0.08),
   ], 0.007, undefined, 6);
   // CB mic handset clip
-  b.box(vinylMat, 0.044, 0.072, 0.032, { pos: [0.085, 0.84, -0.09] }, 0.01);
+  shellBatch.box(vinylMat, 0.044, 0.072, 0.032, { pos: [0.085, 0.84, -0.09] }, 0.01);
   // Overhead dome light
-  b.box(mats.headlightMat, 0.18, 0.02, 0.10, { pos: [0.16, 0.895, -0.02] }, 0.008);
-  b.build(parent, allMeshes);
+  shellBatch.box(mats.headlightMat, 0.18, 0.02, 0.10, { pos: [0.16, 0.895, -0.02] }, 0.008);
+  const shellOnlyMeshes = shellBatch.build(parent, allMeshes);
 
   // Rugged Canvas-textured GPS/CB/Audio head unit replacing flat glowing white box
   const radioPlate = createTextPlate(
@@ -2882,6 +2903,7 @@ export function createCabInteriorDetail(
     gearShifterPivot,
     handbrakePivot,
     shifterHandleMesh: shifterMeshes[0] ?? null,
+    shellOnlyMeshes,
   };
 }
 

@@ -1,3 +1,5 @@
+import type { Material } from '@babylonjs/core/Materials/material';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -201,9 +203,12 @@ interface DisasterBoulderState {
   overshoots: boolean;
   settled: boolean;
   bounced: boolean;
-  delayS: number;
   released: boolean;
+  delayS: number;
   radius: number;
+  impactCooldownS: number;
+  bounceCount: number;
+  settledLatTargetM: number;
   startWorldPos: Vec3;
   worldPos: Vec3;
   targetWorldPos: Vec3;
@@ -212,6 +217,13 @@ interface DisasterBoulderState {
   angVel: Vec3;
   scaleBias: Vec3;
   hitCooldownS: number;
+}
+
+export interface MountainDisasterDirectorOptions {
+  /** Optional PBR boulder material from ProceduralPBRMaterials so falling rocks match cliff rock. */
+  boulderMaterial?: Material | null;
+  /** Optional callback fired when a falling boulder strikes terrain/road with speed > 2.2 m/s. */
+  onImpact?: (worldPos: Vec3, intensity: number) => void;
 }
 
 interface DisasterCloudState {
@@ -247,18 +259,199 @@ interface ActiveDisasterState {
   clouds: DisasterCloudState[];
 }
 
+/**
+ * Sample terrain height + finite-difference surface normal.
+ */
+function sampleGroundHeightAndNormal(
+  heightField: MountainHeightField | null,
+  x: number,
+  z: number,
+  fallbackY: number,
+): { y: number; nx: number; ny: number; nz: number } {
+  if (!heightField) {
+    return { y: fallbackY, nx: 0, ny: 1, nz: 0 };
+  }
+  const eps = 0.75;
+  const y = heightField.sampleGroundHeight(x, z);
+  const yL = heightField.sampleGroundHeight(x - eps, z);
+  const yR = heightField.sampleGroundHeight(x + eps, z);
+  const yD = heightField.sampleGroundHeight(x, z - eps);
+  const yU = heightField.sampleGroundHeight(x, z + eps);
+  const rawX = yL - yR;
+  const rawY = 2 * eps;
+  const rawZ = yD - yU;
+  const len = Math.hypot(rawX, rawY, rawZ) || 1;
+  return { y, nx: rawX / len, ny: rawY / len, nz: rawZ / len };
+}
+
+/**
+ * Resolve the genuine upslope cliff wall direction by probing real terrain height
+ * on both sides of the road centerline. Fixes valley/sky spawns on ridges and
+ * segments where cliffSide is 'both' or 'none'.
+ */
+export function resolveUpslopeWallDirXZ(
+  heightField: MountainHeightField | null,
+  centerPos: Vec3,
+  roadTangentXZ: Vec3,
+  roadRightXZ: Vec3,
+  cliffSide: 'left' | 'right' | 'both' | 'none',
+  roadWidthM: number,
+): { innerWallDirXZ: Vec3; hasRealWall: boolean } {
+  const perpX = -roadTangentXZ.z;
+  const perpZ = roadTangentXZ.x;
+  const halfW = Math.max(2.1, roadWidthM * 0.5);
+
+  if (heightField) {
+    const probeDists = [halfW + 4.5, halfW + 9.0, halfW + 14.0];
+    let posMaxRise = -Infinity;
+    let negMaxRise = -Infinity;
+    for (const d of probeDists) {
+      posMaxRise = Math.max(
+        posMaxRise,
+        heightField.sampleGroundHeight(centerPos.x + perpX * d, centerPos.z + perpZ * d) - centerPos.y,
+      );
+      negMaxRise = Math.max(
+        negMaxRise,
+        heightField.sampleGroundHeight(centerPos.x - perpX * d, centerPos.z - perpZ * d) - centerPos.y,
+      );
+    }
+    const bestRise = Math.max(posMaxRise, negMaxRise);
+    if (bestRise >= 1.2) {
+      const sign = posMaxRise >= negMaxRise ? 1 : -1;
+      return {
+        innerWallDirXZ: { x: perpX * sign, y: 0, z: perpZ * sign },
+        hasRealWall: true,
+      };
+    }
+  }
+
+  const rawInnerX = cliffSide === 'left' ? roadRightXZ.x : -roadRightXZ.x;
+  const rawInnerZ = cliffSide === 'left' ? roadRightXZ.z : -roadRightXZ.z;
+  const innerSign = rawInnerX * perpX + rawInnerZ * perpZ >= 0 ? 1 : -1;
+  return {
+    innerWallDirXZ: { x: perpX * innerSign, y: 0, z: perpZ * innerSign },
+    hasRealWall: heightField === null,
+  };
+}
+
+/**
+ * Deterministic fractured Himalayan rock displacement (planar cleavage cuts +
+ * multi-octave crag noise + recomputed hard normals) so boulders read as
+ * broken mountain slate/granite rather than lumpy spheres or geometric dice.
+ */
+export function displaceFracturedBoulderVertices(
+  mesh: Mesh,
+  seed: number,
+  archetype: 0 | 1 | 2 = 0,
+): void {
+  const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
+  const idx = mesh.getIndices();
+  if (!pos || !idx) return;
+  const displaced = new Float32Array(pos.length);
+  const colors = new Float32Array((pos.length / 3) * 4);
+
+  // Measure actual mesh base radius so cleavage cuts & noise scale identically
+  // regardless of whether the caller created a unit sphere or a sized boulder.
+  let maxRadius = 0;
+  for (let i = 0; i < pos.length; i += 3) {
+    const r = Math.hypot(pos[i], pos[i + 1], pos[i + 2]);
+    if (r > maxRadius) maxRadius = r;
+  }
+  const baseRadius = maxRadius > 1e-4 ? maxRadius : 1;
+  const invBase = 1 / baseRadius;
+
+  const rawAxes =
+    archetype === 0
+      ? [
+          [0.0, 1.0, 0.14],
+          [0.86, 0.25, -0.44],
+          [-0.75, -0.2, 0.62],
+        ]
+      : archetype === 1
+        ? [
+            [0.92, 0.18, 0.34],
+            [-0.45, 0.88, 0.12],
+            [0.12, -0.35, -0.92],
+          ]
+        : [
+            [0.65, 0.72, -0.22],
+            [-0.82, 0.1, 0.56],
+            [0.15, -0.96, 0.18],
+          ];
+  const cutAxes = rawAxes.map(([ax, ay, az]) => {
+    const l = Math.hypot(ax, ay, az) || 1;
+    return [ax / l, ay / l, az / l] as const;
+  });
+  const cutDist = archetype === 0 ? 0.68 : archetype === 1 ? 0.76 : 0.72;
+  const ySquash = archetype === 0 ? 0.62 : archetype === 1 ? 0.86 : 0.78;
+  const zStretch = archetype === 0 ? 1.18 : archetype === 1 ? 0.94 : 1.12;
+
+  for (let i = 0; i < pos.length; i += 3) {
+    let x = pos[i] * invBase;
+    let y = pos[i + 1] * invBase;
+    let z = pos[i + 2] * invBase;
+
+    const n1 =
+      Math.sin(x * 3.1 + seed * 1.7) *
+      Math.cos(y * 3.9 - seed * 0.9) *
+      Math.sin(z * 2.8 + seed * 1.3);
+    const n2 = Math.cos((x * 1.4 - z * 1.7) * 4.7 + seed * 2.1) * 0.5;
+    const strata = Math.sin(y * 7.8 + seed * 0.8) * 0.055;
+    const factor = 0.88 + n1 * 0.20 + n2 * 0.12 + strata;
+    x *= factor;
+    y *= factor;
+    z *= factor;
+
+    for (const [ax, ay, az] of cutAxes) {
+      const dot = x * ax + y * ay + z * az;
+      if (dot > cutDist) {
+        const push = (dot - cutDist) * 0.72;
+        x -= ax * push;
+        y -= ay * push;
+        z -= az * push;
+      }
+    }
+
+    displaced[i] = x * baseRadius;
+    displaced[i + 1] = y * ySquash * baseRadius;
+    displaced[i + 2] = z * zStretch * baseRadius;
+
+    // Keep rock vertex colors natural granite/slate (avoid crushing to near-black silhouettes).
+    const upBias = clamp(y * 0.5 + 0.5, 0, 1);
+    const speckle = 0.94 + 0.10 * Math.sin(x * 9.3 + z * 8.1 + seed * 3.4);
+    const shade = (0.86 + upBias * 0.18) * speckle;
+    const ci = (i / 3) * 4;
+    colors[ci] = clamp(shade * 1.03, 0, 1);
+    colors[ci + 1] = clamp(shade * 0.98, 0, 1);
+    colors[ci + 2] = clamp(shade * 0.92, 0, 1);
+    colors[ci + 3] = 1;
+  }
+
+  mesh.setVerticesData(VertexBuffer.PositionKind, displaced, true);
+  const normals = new Float32Array(displaced.length);
+  VertexData.ComputeNormals(displaced, idx, normals);
+  mesh.setVerticesData(VertexBuffer.NormalKind, normals, true);
+  mesh.setVerticesData(VertexBuffer.ColorKind, colors, false);
+  mesh.refreshBoundingInfo(true);
+}
+
 export class MountainDisasterDirector {
   private readonly scene: Scene | null;
   private readonly levelId: string;
   private readonly roadGraph: IRoadGraphQuery;
   private readonly originManager: FloatingOriginManager;
   private readonly heightField: MountainHeightField | null;
+  private readonly sharedBoulderMat: Material | null;
+  private readonly onImpact: ((worldPos: Vec3, intensity: number) => void) | null;
 
   private readonly boulderMeshes: Mesh[] = [];
   private readonly cloudMeshes: Mesh[] = [];
-  private rockMat: StandardMaterial | null = null;
-  private snowIceMat: StandardMaterial | null = null;
-  private mudMat: StandardMaterial | null = null;
+  private rockMat: PBRMaterial | StandardMaterial | null = null;
+  private ownsRockMat = false;
+  private rockAlbedoTex: DynamicTexture | null = null;
+  private rockBumpTex: DynamicTexture | null = null;
+  private snowIceMat: PBRMaterial | StandardMaterial | null = null;
+  private mudMat: PBRMaterial | StandardMaterial | null = null;
   private cloudMat: StandardMaterial | null = null;
   private cloudTex: DynamicTexture | null = null;
 
@@ -275,12 +468,15 @@ export class MountainDisasterDirector {
     roadGraph: IRoadGraphQuery,
     originManager: FloatingOriginManager,
     heightField: MountainHeightField | null = null,
+    options: MountainDisasterDirectorOptions = {},
   ) {
     this.scene = scene;
     this.levelId = levelId;
     this.roadGraph = roadGraph;
     this.originManager = originManager;
     this.heightField = heightField;
+    this.sharedBoulderMat = options.boulderMaterial ?? null;
+    this.onImpact = options.onImpact ?? null;
 
     if (this.scene && !this.isNullEngine(this.scene)) {
       this.initPooledVisuals(this.scene);
@@ -336,54 +532,121 @@ export class MountainDisasterDirector {
     }
   }
 
-  private displaceBoulderVertices(mesh: Mesh, seed: number): void {
-    const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
-    const idx = mesh.getIndices();
-    if (!pos || !idx) return;
-    const displaced = new Float32Array(pos.length);
-    for (let i = 0; i < pos.length; i += 3) {
-      const x = pos[i];
-      const y = pos[i + 1];
-      const z = pos[i + 2];
-      // Deterministic jagged crag displacement so boulders look fractured, never geometric dice.
-      const n1 = Math.sin(x * 3.7 + seed * 1.9) * Math.cos(y * 4.3 - seed * 0.7) * Math.sin(z * 3.1 + seed);
-      const n2 = Math.cos((x + z) * 5.9 + seed * 2.3) * 0.5;
-      const factor = 0.82 + (n1 * 0.22 + n2 * 0.14);
-      displaced[i] = x * factor;
-      displaced[i + 1] = y * factor * 0.88;
-      displaced[i + 2] = z * factor;
+  private createRockTextures(scene: Scene): { albedo: DynamicTexture; bump: DynamicTexture } | null {
+    if (typeof document === 'undefined' || this.isNullEngine(scene)) return null;
+    try {
+      const size = 128;
+      const albedo = new DynamicTexture('v0916-boulder-albedo', size, scene, true);
+      const aCtx = albedo.getContext() as unknown as CanvasRenderingContext2D | null;
+      const bump = new DynamicTexture('v0916-boulder-bump', size, scene, true);
+      const bCtx = bump.getContext() as unknown as CanvasRenderingContext2D | null;
+      if (!aCtx || !bCtx) {
+        albedo.dispose();
+        bump.dispose();
+        return null;
+      }
+      const rand = seededRand(91607);
+      // Stratified Himalayan slate/granite base.
+      aCtx.fillStyle = '#5a534b';
+      aCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+      // Rock bedding bands.
+      for (let band = 0; band < 18; band++) {
+        const y = rand() * size;
+        const h = 2 + rand() * 8;
+        const warm = rand() > 0.45;
+        const alpha = 0.08 + rand() * 0.16;
+        aCtx.fillStyle = warm ? `rgba(128,112,92,${alpha})` : `rgba(42,40,38,${alpha})`;
+        aCtx.fillRect(0, y, size, h);
+        bCtx.fillStyle = warm ? `rgba(210,210,210,${alpha * 1.4})` : `rgba(45,45,45,${alpha * 1.5})`;
+        bCtx.fillRect(0, y, size, h);
+      }
+      // Fractures and mineral flecks.
+      for (let i = 0; i < 16; i++) {
+        const x0 = rand() * size;
+        const y0 = rand() * size;
+        const x1 = x0 + (rand() - 0.5) * 44;
+        const y1 = y0 + (rand() - 0.5) * 24;
+        aCtx.strokeStyle = 'rgba(28,25,22,0.45)';
+        aCtx.lineWidth = 1 + rand() * 1.4;
+        aCtx.beginPath();
+        aCtx.moveTo(x0, y0);
+        aCtx.lineTo(x1, y1);
+        aCtx.stroke();
+        bCtx.strokeStyle = 'rgba(20,20,20,0.65)';
+        bCtx.lineWidth = 1.2 + rand() * 1.4;
+        bCtx.beginPath();
+        bCtx.moveTo(x0, y0);
+        bCtx.lineTo(x1, y1);
+        bCtx.stroke();
+      }
+      for (let i = 0; i < 240; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const r = 0.8 + rand() * 2.2;
+        const light = rand() > 0.5;
+        aCtx.fillStyle = light ? 'rgba(165,152,136,0.2)' : 'rgba(34,32,30,0.24)';
+        aCtx.beginPath();
+        aCtx.arc(x, y, r, 0, Math.PI * 2);
+        aCtx.fill();
+        bCtx.fillStyle = light ? 'rgba(235,235,235,0.25)' : 'rgba(40,40,40,0.25)';
+        bCtx.beginPath();
+        bCtx.arc(x, y, r, 0, Math.PI * 2);
+        bCtx.fill();
+      }
+      albedo.update(true);
+      bump.update(true);
+      return { albedo, bump };
+    } catch {
+      return null;
     }
-    mesh.updateVerticesData(VertexBuffer.PositionKind, displaced);
-    const normals = new Float32Array(displaced.length);
-    VertexData.ComputeNormals(displaced, idx, normals);
-    mesh.updateVerticesData(VertexBuffer.NormalKind, normals);
-    mesh.refreshBoundingInfo(true);
   }
 
   private initPooledVisuals(scene: Scene): void {
-    this.rockMat = new StandardMaterial('v0912-disaster-rock-mat', scene);
-    this.rockMat.diffuseColor = Color3.FromHexString('#4a433c');
-    this.rockMat.specularColor = new Color3(0.06, 0.055, 0.05);
-    this.rockMat.emissiveColor = Color3.Black();
+    if (this.sharedBoulderMat) {
+      this.rockMat = this.sharedBoulderMat as PBRMaterial;
+      this.ownsRockMat = false;
+    } else {
+      const mat = new PBRMaterial('v0916-disaster-rock-mat', scene);
+      mat.albedoColor = Color3.FromHexString('#968877');
+      mat.metallic = 0.0;
+      mat.roughness = 0.92;
+      mat.environmentIntensity = 0.85;
+      const tex = this.createRockTextures(scene);
+      if (tex) {
+        this.rockAlbedoTex = tex.albedo;
+        this.rockBumpTex = tex.bump;
+        mat.albedoTexture = tex.albedo;
+        mat.bumpTexture = tex.bump;
+        mat.bumpTexture.level = 0.75;
+      }
+      this.rockMat = mat;
+      this.ownsRockMat = true;
+    }
 
-    this.snowIceMat = new StandardMaterial('v0912-disaster-snow-mat', scene);
-    this.snowIceMat.diffuseColor = Color3.FromHexString('#dce6f0');
-    this.snowIceMat.specularColor = new Color3(0.18, 0.22, 0.26);
-    this.snowIceMat.emissiveColor = Color3.Black();
+    const snowMat = new PBRMaterial('v0916-disaster-snow-mat', scene);
+    snowMat.albedoColor = Color3.FromHexString('#cfd8e3');
+    snowMat.metallic = 0.0;
+    snowMat.roughness = 0.86;
+    snowMat.environmentIntensity = 0.72;
+    this.snowIceMat = snowMat;
 
-    this.mudMat = new StandardMaterial('v0912-disaster-mud-mat', scene);
-    this.mudMat.diffuseColor = Color3.FromHexString('#36281c');
-    this.mudMat.specularColor = new Color3(0.14, 0.11, 0.08);
-    this.mudMat.emissiveColor = Color3.Black();
+    const mudMat = new PBRMaterial('v0916-disaster-mud-mat', scene);
+    mudMat.albedoColor = Color3.FromHexString('#57402c');
+    mudMat.metallic = 0.0;
+    mudMat.roughness = 0.48;
+    mudMat.environmentIntensity = 0.8;
+    this.mudMat = mudMat;
 
     this.cloudTex = this.createSoftPlumeTexture(scene);
     this.cloudMat = new StandardMaterial('v0912-disaster-cloud-mat', scene);
     this.cloudMat.diffuseColor = new Color3(0.72, 0.68, 0.62);
-    this.cloudMat.emissiveColor = new Color3(0.04, 0.035, 0.03);
+    this.cloudMat.emissiveColor = new Color3(0.03, 0.025, 0.02);
     this.cloudMat.specularColor = Color3.Black();
     this.cloudMat.backFaceCulling = false;
     this.cloudMat.disableDepthWrite = true;
-    this.cloudMat.alpha = 0.36;
+    this.cloudMat.alpha = 0.28;
     if (this.cloudTex) {
       this.cloudMat.diffuseTexture = this.cloudTex;
       this.cloudMat.useAlphaFromDiffuseTexture = true;
@@ -392,11 +655,12 @@ export class MountainDisasterDirector {
     for (let i = 0; i < POOL_BOULDER_COUNT; i++) {
       const mesh = MeshBuilder.CreateIcoSphere(
         `v0912-disaster-boulder-${i}`,
-        { radius: 0.95, subdivisions: 2, flat: true },
+        { radius: 0.96, subdivisions: 2, flat: true, updatable: true },
         scene,
       );
-      this.displaceBoulderVertices(mesh, (i + 1) * 3.17);
+      displaceFracturedBoulderVertices(mesh, (i + 1) * 3.17, (i % 3) as 0 | 1 | 2);
       mesh.material = this.rockMat;
+      mesh.receiveShadows = true;
       mesh.isPickable = false;
       mesh.isVisible = false;
       this.boulderMeshes.push(mesh);
@@ -405,7 +669,7 @@ export class MountainDisasterDirector {
     for (let i = 0; i < POOL_CLOUD_COUNT; i++) {
       const mesh = MeshBuilder.CreatePlane(
         `v0912-disaster-cloud-${i}`,
-        { width: 2.2, height: 1.5, sideOrientation: Mesh.DOUBLESIDE },
+        { width: 1.85, height: 1.25, sideOrientation: Mesh.DOUBLESIDE },
         scene,
       );
       mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
@@ -454,18 +718,24 @@ export class MountainDisasterDirector {
       { x: sample.tangent.x, y: 0, z: sample.tangent.z },
       fwdXZ,
     );
-    // Guarantee innerWallDirXZ is strictly orthogonal to roadTangentXZ in the XZ plane
-    // so slope/bank cannot shrink the settled shoulder drivable gap.
-    const perpX = -roadTangentXZ.z;
-    const perpZ = roadTangentXZ.x;
-    const rawInnerX = sample.cliffSide === 'left' ? sample.right.x : -sample.right.x;
-    const rawInnerZ = sample.cliffSide === 'left' ? sample.right.z : -sample.right.z;
-    const innerSign = rawInnerX * perpX + rawInnerZ * perpZ >= 0 ? 1 : -1;
-    const innerWallDirXZ: Vec3 = { x: perpX * innerSign, y: 0, z: perpZ * innerSign };
-    const cliffDirXZ = vec3Scale(innerWallDirXZ, -1);
-
     const roadWidthM = Math.max(4.2, sample.widthM || 5.2);
     const halfW = roadWidthM * 0.5;
+    const roadRightXZ = vec3Normalize(
+      { x: sample.right.x, y: 0, z: sample.right.z },
+      { x: -roadTangentXZ.z, y: 0, z: roadTangentXZ.x },
+    );
+    // Probe real terrain heights on BOTH sides of the road so boulders ALWAYS
+    // break loose from an actual rising mountain cut wall — never from valley air.
+    const { innerWallDirXZ, hasRealWall } = resolveUpslopeWallDirXZ(
+      this.heightField,
+      sample.worldPos,
+      roadTangentXZ,
+      roadRightXZ,
+      sample.cliffSide,
+      roadWidthM,
+    );
+    const cliffDirXZ = vec3Scale(innerWallDirXZ, -1);
+
     const rand = seededRand(seq * 7919 + kind.length * 131 + Math.round(sample.sNorm * 10000));
 
     const activeBoulderCount = kind === 'tremor' ? 6 : POOL_BOULDER_COUNT;
@@ -473,61 +743,114 @@ export class MountainDisasterDirector {
 
     for (let i = 0; i < POOL_BOULDER_COUNT; i++) {
       const active = i < activeBoulderCount;
-      const radius = 0.6 + rand() * 0.8; // 0.6..1.4 m
+      const radius = 0.52 + rand() * 0.68; // 0.52..1.20 m realistic Himalayan scree/boulder range
       const overshoots = kind === 'tremor' ? true : i < 4;
 
       const alongOffset = (rand() - 0.5) * 14;
-      const wallOffset = 6.0 + rand() * 5.0;
-      const dropHeight = 14.0 + rand() * 7.0; // +14..21 m up the inner wall
+      let wallOffset = halfW + 3.2 + rand() * 4.8;
+      let startX = sample.worldPos.x + roadTangentXZ.x * alongOffset + innerWallDirXZ.x * wallOffset;
+      let startZ = sample.worldPos.z + roadTangentXZ.z * alongOffset + innerWallDirXZ.z * wallOffset;
+      let startY = sample.worldPos.y + (hasRealWall ? 8.5 + rand() * 6.5 : radius * 0.45);
 
-      const startPos: Vec3 = {
-        x: sample.worldPos.x + roadTangentXZ.x * alongOffset + innerWallDirXZ.x * wallOffset,
-        y: sample.worldPos.y + dropHeight,
-        z: sample.worldPos.z + roadTangentXZ.z * alongOffset + innerWallDirXZ.z * wallOffset,
-      };
+      if (this.heightField) {
+        const roadCenterY = this.heightField.sampleGroundHeight(
+          sample.worldPos.x + roadTangentXZ.x * alongOffset,
+          sample.worldPos.z + roadTangentXZ.z * alongOffset,
+        );
+        if (hasRealWall) {
+          // Walk outward along the inner rock wall until we find genuine rising slope face.
+          let bestWallY = this.heightField.sampleGroundHeight(startX, startZ);
+          if (bestWallY < roadCenterY + 2.4) {
+            for (let step = 1; step <= 6; step++) {
+              const probeOffset = wallOffset + step * 1.8;
+              const px = sample.worldPos.x + roadTangentXZ.x * alongOffset + innerWallDirXZ.x * probeOffset;
+              const pz = sample.worldPos.z + roadTangentXZ.z * alongOffset + innerWallDirXZ.z * probeOffset;
+              const py = this.heightField.sampleGroundHeight(px, pz);
+              if (py > bestWallY) {
+                bestWallY = py;
+                wallOffset = probeOffset;
+                startX = px;
+                startZ = pz;
+              }
+              if (bestWallY >= roadCenterY + 3.5) break;
+            }
+          }
+          // Seat boulder right on the rising rock wall face (never floating out in thin sky).
+          startY = bestWallY + radius * 0.42;
+        } else {
+          // No steep cliff wall on either side (ridge/plateau): keep scree seated directly
+          // on the shoulder ground instead of floating 2.2 m in open air.
+          wallOffset = halfW + 1.4 + rand() * 1.8;
+          startX = sample.worldPos.x + roadTangentXZ.x * alongOffset + innerWallDirXZ.x * wallOffset;
+          startZ = sample.worldPos.z + roadTangentXZ.z * alongOffset + innerWallDirXZ.z * wallOffset;
+          startY = this.heightField.sampleGroundHeight(startX, startZ) + radius * 0.42;
+        }
+      }
+
+      const startPos: Vec3 = { x: startX, y: startY, z: startZ };
 
       // Guarantee >= 3.1 m drivable gap between settled shoulder boulders
       // (inner edge of each shoulder boulder sits at least 1.62 m from centerline -> >= 3.24 m clear gap).
       const shoulderSideSign = i % 2 === 0 ? 1 : -1;
       const settledLatM = shoulderSideSign * Math.max(halfW * 0.84, 1.62 + radius);
-      // Overshot boulders arc to bounce on the road deck before plunging off the outer cliff edge.
-      const bounceLatM = -halfW * (0.1 + rand() * 0.35);
+      // Overshot boulders roll/bounce onto the road deck before tumbling over the outer valley drop.
+      const bounceLatM = -halfW * (0.12 + rand() * 0.34);
       const targetLatM = overshoots ? bounceLatM : settledLatM;
 
-      const targetAlong = alongOffset + (rand() - 0.5) * 2.4;
+      const targetAlong = alongOffset + (rand() - 0.5) * 2.6;
+      const targetX = sample.worldPos.x + roadTangentXZ.x * targetAlong + innerWallDirXZ.x * targetLatM;
+      const targetZ = sample.worldPos.z + roadTangentXZ.z * targetAlong + innerWallDirXZ.z * targetLatM;
+      const targetGroundY = this.heightField
+        ? this.heightField.sampleGroundHeight(targetX, targetZ)
+        : sample.worldPos.y;
       const targetPos: Vec3 = {
-        x: sample.worldPos.x + roadTangentXZ.x * targetAlong + innerWallDirXZ.x * targetLatM,
-        y: sample.worldPos.y + radius * 0.72,
-        z: sample.worldPos.z + roadTangentXZ.z * targetAlong + innerWallDirXZ.z * targetLatM,
+        x: targetX,
+        y: targetGroundY + radius * 0.54,
+        z: targetZ,
       };
 
-      const flightTime = overshoots ? 0.9 + rand() * 0.25 : 1.25 + rand() * 0.3;
-      const vx = (targetPos.x - startPos.x) / flightTime;
-      const vz = (targetPos.z - startPos.z) / flightTime;
-      const vy = (targetPos.y - startPos.y + 0.5 * GRAVITY_MPS2 * flightTime * flightTime) / flightTime;
+      // Realistic breakaway velocity: small push straight out/down off the rock wall
+      // so gravity & real cliff normal drive the tumble (not a cannonball horizontal arc).
+      const alongSpeed = (targetAlong - alongOffset) * (0.28 + rand() * 0.25);
+      const outwardSpeed = this.heightField
+        ? (overshoots ? 2.6 + rand() * 1.4 : 1.4 + rand() * 1.1)
+        : (targetPos.x - startPos.x) * cliffDirXZ.x + (targetPos.z - startPos.z) * cliffDirXZ.z;
+      const fallbackFlight = overshoots ? 0.9 + rand() * 0.25 : 1.25 + rand() * 0.3;
+      const vx = this.heightField
+        ? cliffDirXZ.x * outwardSpeed + roadTangentXZ.x * alongSpeed
+        : (targetPos.x - startPos.x) / fallbackFlight;
+      const vz = this.heightField
+        ? cliffDirXZ.z * outwardSpeed + roadTangentXZ.z * alongSpeed
+        : (targetPos.z - startPos.z) / fallbackFlight;
+      const vy = this.heightField
+        ? -0.8 - rand() * 0.9
+        : (targetPos.y - startPos.y + 0.5 * GRAVITY_MPS2 * fallbackFlight * fallbackFlight) / fallbackFlight;
 
       boulders.push({
         active,
         overshoots,
         settled: false,
         bounced: false,
-        delayS: i * 0.14 + rand() * 0.16,
         released: false,
+        delayS: i * 0.16 + rand() * 0.18,
         radius,
+        impactCooldownS: 0,
+        bounceCount: 0,
+        settledLatTargetM: settledLatM,
         startWorldPos: { ...startPos },
         worldPos: { ...startPos },
         targetWorldPos: targetPos,
         velocity: { x: vx, y: vy, z: vz },
         rot: { x: rand() * Math.PI, y: rand() * Math.PI, z: rand() * Math.PI },
         angVel: {
-          x: (rand() - 0.5) * 6.5,
-          y: (rand() - 0.5) * 5.0,
-          z: (rand() - 0.5) * 6.5,
+          x: (rand() - 0.5) * 3.8,
+          y: (rand() - 0.5) * 2.4,
+          z: (rand() - 0.5) * 3.8,
         },
         scaleBias: {
-          x: 0.92 + rand() * 0.24,
-          y: 0.78 + rand() * 0.22,
-          z: 0.92 + rand() * 0.24,
+          x: 0.90 + rand() * 0.28,
+          y: 0.72 + rand() * 0.24,
+          z: 0.90 + rand() * 0.28,
         },
         hitCooldownS: 0,
       });
@@ -535,34 +858,33 @@ export class MountainDisasterDirector {
 
     const clouds: DisasterCloudState[] = [];
     for (let i = 0; i < POOL_CLOUD_COUNT; i++) {
-      const alongOffsetM = (i - 1.5) * 5.8;
-      const startLatM = kind === 'avalanche' ? 9 + i * 1.2 : kind === 'mudslide' ? 6.5 + i : 3.8 + i * 0.9;
-      const endLatM = kind === 'avalanche' ? -10 - i * 1.2 : kind === 'mudslide' ? -7.5 - i : -4.2 - i * 0.8;
+      const alongOffsetM = (i - 1.5) * 5.2;
+      const startLatM = kind === 'avalanche' ? 7.5 + i * 1.1 : kind === 'mudslide' ? 5.5 + i * 0.8 : 3.2 + i * 0.75;
+      const endLatM = kind === 'avalanche' ? -8.5 - i * 1.1 : kind === 'mudslide' ? -6.0 - i * 0.8 : -3.4 - i * 0.65;
+      // Avalanche snow wall & mudslide wash plumes read fuller and hug the slope closely.
       const baseScale =
         kind === 'avalanche'
-          ? 2.8 + (i % 2) * 0.8
+          ? 2.8 + (i % 2) * 0.9
           : kind === 'mudslide'
             ? 1.9 + (i % 2) * 0.55
             : kind === 'tremor'
-              ? 1.5 + (i % 2) * 0.35
-              : 1.7 + (i % 2) * 0.45;
+              ? 1.05 + (i % 2) * 0.25
+              : 1.25 + (i % 2) * 0.35;
       const baseHeightM =
-        kind === 'avalanche' ? 1.35 + (i % 2) * 0.5 : kind === 'mudslide' ? 0.72 + (i % 2) * 0.25 : 0.88 + (i % 2) * 0.32;
+        kind === 'avalanche' ? 0.95 + (i % 2) * 0.35 : kind === 'mudslide' ? 0.48 + (i % 2) * 0.18 : 0.55 + (i % 2) * 0.2;
+      const cx = sample.worldPos.x + roadTangentXZ.x * alongOffsetM + innerWallDirXZ.x * startLatM;
+      const cz = sample.worldPos.z + roadTangentXZ.z * alongOffsetM + innerWallDirXZ.z * startLatM;
+      const cy = (this.heightField ? this.heightField.sampleGroundHeight(cx, cz) : sample.worldPos.y) + baseHeightM;
 
       clouds.push({
-        // Tremors keep dust wisps subtle & low rather than giant hovering blobs.
         active: kind === 'tremor' ? i < 2 : true,
         alongOffsetM,
         startLatM,
         endLatM,
         baseHeightM,
         baseScale,
-        worldPos: {
-          x: sample.worldPos.x + roadTangentXZ.x * alongOffsetM + innerWallDirXZ.x * startLatM,
-          y: sample.worldPos.y + baseHeightM,
-          z: sample.worldPos.z + roadTangentXZ.z * alongOffsetM + innerWallDirXZ.z * startLatM,
-        },
-        scale: baseScale * 0.35,
+        worldPos: { x: cx, y: cy, z: cz },
+        scale: baseScale * 0.3,
         phaseOffset: i * 0.12,
       });
     }
@@ -613,20 +935,20 @@ export class MountainDisasterDirector {
     if (this.cloudMat) {
       if (kind === 'avalanche') {
         this.cloudMat.diffuseColor.set(0.88, 0.92, 0.96);
-        this.cloudMat.emissiveColor.set(0.06, 0.08, 0.1);
-        this.cloudMat.alpha = 0.44;
+        this.cloudMat.emissiveColor.set(0.05, 0.06, 0.08);
+        this.cloudMat.alpha = 0.34;
       } else if (kind === 'mudslide') {
         this.cloudMat.diffuseColor.set(0.32, 0.24, 0.16);
         this.cloudMat.emissiveColor.set(0, 0, 0);
-        this.cloudMat.alpha = 0.36;
+        this.cloudMat.alpha = 0.28;
       } else if (kind === 'tremor') {
         this.cloudMat.diffuseColor.set(0.56, 0.5, 0.44);
         this.cloudMat.emissiveColor.set(0, 0, 0);
-        this.cloudMat.alpha = 0.24;
+        this.cloudMat.alpha = 0.18;
       } else {
         this.cloudMat.diffuseColor.set(0.62, 0.57, 0.51);
         this.cloudMat.emissiveColor.set(0, 0, 0);
-        this.cloudMat.alpha = 0.34;
+        this.cloudMat.alpha = 0.24;
       }
     }
   }
@@ -736,21 +1058,31 @@ export class MountainDisasterDirector {
     const halfW = d.roadWidthM * 0.5;
 
     if (d.phase === 'warning') {
-      const jitter = Math.sin(d.totalElapsedS * 28) * 0.14;
+      const jitter = Math.sin(d.totalElapsedS * 26) * 0.07;
       for (let i = 0; i < d.boulders.length; i++) {
         const b = d.boulders[i];
         if (!b.active) continue;
-        const t = d.phaseElapsedS / Math.max(0.1, timings.warningS);
-        b.worldPos.x = b.startWorldPos.x + d.cliffDirXZ.x * (t * 0.7) + jitter * (i % 2 === 0 ? 1 : -1);
-        b.worldPos.y = b.startWorldPos.y - t * 0.8 + Math.sin(d.totalElapsedS * 16 + i) * 0.08;
-        b.worldPos.z = b.startWorldPos.z + d.cliffDirXZ.z * (t * 0.7);
+        const t = clamp(d.phaseElapsedS / Math.max(0.1, timings.warningS), 0, 1);
+        // Cling right against the real rock face with subtle loosening creep.
+        const creepM = t * 0.42;
+        const bx = b.startWorldPos.x + d.cliffDirXZ.x * creepM + jitter * (i % 2 === 0 ? 1 : -1) * d.roadTangentXZ.x;
+        const bz = b.startWorldPos.z + d.cliffDirXZ.z * creepM + jitter * (i % 2 === 0 ? 1 : -1) * d.roadTangentXZ.z;
+        const groundY = this.heightField
+          ? this.heightField.sampleGroundHeight(bx, bz)
+          : b.startWorldPos.y - b.radius * 0.42 - t * 0.35;
+        b.worldPos.x = bx;
+        b.worldPos.y = groundY + b.radius * 0.42;
+        b.worldPos.z = bz;
+        b.rot.x += jitter * 0.25 * dt * 10;
       }
       for (const c of d.clouds) {
-        const lat = c.startLatM;
-        c.worldPos.x = d.centerWorldPos.x + d.roadTangentXZ.x * c.alongOffsetM + d.innerWallDirXZ.x * lat;
-        c.worldPos.y = d.centerWorldPos.y + c.baseHeightM + 4.5 - (d.phaseElapsedS / Math.max(0.1, timings.warningS)) * 1.8;
-        c.worldPos.z = d.centerWorldPos.z + d.roadTangentXZ.z * c.alongOffsetM + d.innerWallDirXZ.z * lat;
-        c.scale = c.baseScale * (0.45 + 0.25 * (d.phaseElapsedS / Math.max(0.1, timings.warningS)));
+        const cx = d.centerWorldPos.x + d.roadTangentXZ.x * c.alongOffsetM + d.innerWallDirXZ.x * c.startLatM;
+        const cz = d.centerWorldPos.z + d.roadTangentXZ.z * c.alongOffsetM + d.innerWallDirXZ.z * c.startLatM;
+        const groundY = this.heightField ? this.heightField.sampleGroundHeight(cx, cz) : d.centerWorldPos.y;
+        c.worldPos.x = cx;
+        c.worldPos.y = groundY + c.baseHeightM;
+        c.worldPos.z = cz;
+        c.scale = c.baseScale * 0.35;
       }
       return;
     }
@@ -758,6 +1090,9 @@ export class MountainDisasterDirector {
     if (d.phase === 'active') {
       for (const b of d.boulders) {
         if (!b.active || b.settled) continue;
+        if (b.impactCooldownS > 0) {
+          b.impactCooldownS = Math.max(0, b.impactCooldownS - dt);
+        }
         if (!b.released) {
           if (d.phaseElapsedS >= b.delayS) {
             b.released = true;
@@ -770,47 +1105,117 @@ export class MountainDisasterDirector {
         b.worldPos.x += b.velocity.x * dt;
         b.worldPos.y += b.velocity.y * dt;
         b.worldPos.z += b.velocity.z * dt;
-        b.rot.x += b.angVel.x * dt;
-        b.rot.y += b.angVel.y * dt;
-        b.rot.z += b.angVel.z * dt;
 
         const relX = b.worldPos.x - d.centerWorldPos.x;
         const relZ = b.worldPos.z - d.centerWorldPos.z;
         const latOnInner = relX * d.innerWallDirXZ.x + relZ * d.innerWallDirXZ.z;
         const isPastCliffEdge = latOnInner < -(halfW + 0.9);
 
-        if (!isPastCliffEdge) {
-          const sampleY = this.heightField
-            ? this.heightField.sampleGroundHeight(b.worldPos.x, b.worldPos.z)
-            : d.centerWorldPos.y;
-          const roadFloorY = Math.max(d.centerWorldPos.y, sampleY) + b.radius * 0.72;
+        const ground = sampleGroundHeightAndNormal(
+          this.heightField,
+          b.worldPos.x,
+          b.worldPos.z,
+          d.centerWorldPos.y,
+        );
+        const embedHeight = b.radius * 0.56;
+        const floorY = ground.y + embedHeight;
 
-          if (b.worldPos.y <= roadFloorY) {
-            b.worldPos.y = roadFloorY;
-            if (!b.bounced) {
-              b.bounced = true;
-              b.velocity.y = Math.max(2.1, Math.abs(b.velocity.y) * 0.34);
-              if (b.overshoots) {
-                // Ensure strong kick off the cliff edge into the valley
-                b.velocity.x += d.cliffDirXZ.x * 3.2;
-                b.velocity.z += d.cliffDirXZ.z * 3.2;
-              } else {
-                b.velocity.x *= 0.42;
-                b.velocity.z *= 0.42;
+        if (!isPastCliffEdge || !b.overshoots) {
+          if (b.worldPos.y <= floorY) {
+            b.worldPos.y = floorY;
+            const vn =
+              b.velocity.x * ground.nx +
+              b.velocity.y * ground.ny +
+              b.velocity.z * ground.nz;
+
+            if (vn < 0) {
+              const impactSpeed = -vn;
+              if (impactSpeed > 2.2 && b.impactCooldownS <= 0 && this.onImpact) {
+                b.impactCooldownS = 0.28;
+                this.onImpact(
+                  { x: b.worldPos.x, y: ground.y + 0.15, z: b.worldPos.z },
+                  clamp(impactSpeed / 12, 0.35, 1.4),
+                );
               }
-            } else if (!b.overshoots) {
-              b.settled = true;
-              b.worldPos.x = b.targetWorldPos.x;
-              b.worldPos.y = roadFloorY;
-              b.worldPos.z = b.targetWorldPos.z;
-              b.velocity.x = 0;
-              b.velocity.y = 0;
-              b.velocity.z = 0;
+              b.bounced = true;
+              b.bounceCount++;
+              const restitution = b.overshoots ? 0.36 : Math.max(0.14, 0.32 - b.bounceCount * 0.08);
+              // Reflect velocity off the REAL terrain surface normal.
+              b.velocity.x -= (1 + restitution) * vn * ground.nx;
+              b.velocity.y -= (1 + restitution) * vn * ground.ny;
+              b.velocity.z -= (1 + restitution) * vn * ground.nz;
+
+              // Tangential rock-on-rock friction / energy dissipation.
+              const tangDamp = b.overshoots ? 0.88 : 0.62;
+              const vNewN =
+                b.velocity.x * ground.nx +
+                b.velocity.y * ground.ny +
+                b.velocity.z * ground.nz;
+              const tx = b.velocity.x - vNewN * ground.nx;
+              const ty = b.velocity.y - vNewN * ground.ny;
+              const tz = b.velocity.z - vNewN * ground.nz;
+              b.velocity.x = vNewN * ground.nx + tx * tangDamp;
+              b.velocity.y = vNewN * ground.ny + ty * tangDamp;
+              b.velocity.z = vNewN * ground.nz + tz * tangDamp;
+
+              if (b.overshoots && b.bounceCount === 1) {
+                // Keep overshooting rocks carrying cleanly over the valley drop edge.
+                b.velocity.x += d.cliffDirXZ.x * 2.4;
+                b.velocity.z += d.cliffDirXZ.z * 2.4;
+              }
             }
+
+            // Rolling deceleration on flat road/shoulder for non-overshooting boulders.
+            if (!b.overshoots) {
+              const horizSpeed = Math.hypot(b.velocity.x, b.velocity.z);
+              const rollFriction = Math.exp(-2.8 * dt);
+              b.velocity.x *= rollFriction;
+              b.velocity.z *= rollFriction;
+
+              // Gentle lateral check on road deck so shoulder rocks naturally come to rest
+              // outside the >= 3.1m center drivable gap without teleporting.
+              if (Math.abs(latOnInner) < 1.62 + b.radius && b.bounced) {
+                const desiredSign = b.settledLatTargetM >= 0 ? 1 : -1;
+                b.velocity.x += d.innerWallDirXZ.x * desiredSign * 4.5 * dt;
+                b.velocity.z += d.innerWallDirXZ.z * desiredSign * 4.5 * dt;
+              }
+
+              if (horizSpeed < 0.5 && b.bounceCount >= 2 && Math.abs(b.velocity.y) < 1.1) {
+                b.settled = true;
+                // Keep the boulder grounded right where it rolled — no sudden teleport snap.
+                // If still slightly inside the center lane, bias only its target metadata
+                // and nudge gently via rolling force on earlier frames.
+                const settleY = this.heightField
+                  ? this.heightField.sampleGroundHeight(b.worldPos.x, b.worldPos.z)
+                  : d.centerWorldPos.y;
+                b.worldPos.y = settleY + b.radius * 0.50;
+                if (Math.abs(latOnInner) >= 1.62 + b.radius) {
+                  b.targetWorldPos.x = b.worldPos.x;
+                  b.targetWorldPos.y = b.worldPos.y;
+                  b.targetWorldPos.z = b.worldPos.z;
+                }
+                b.velocity.x = 0;
+                b.velocity.y = 0;
+                b.velocity.z = 0;
+                b.angVel.x = 0;
+                b.angVel.y = 0;
+                b.angVel.z = 0;
+              }
+            }
+
+            // Couple tumbling spin to actual rolling velocity over ground (v / r).
+            const invR = 1 / Math.max(0.25, b.radius);
+            b.angVel.x = b.velocity.z * invR;
+            b.angVel.z = -b.velocity.x * invR;
+            b.angVel.y *= 0.96;
           }
         } else if (b.overshoots && b.worldPos.y < d.centerWorldPos.y - 45) {
           b.active = false;
         }
+
+        b.rot.x += b.angVel.x * dt;
+        b.rot.y += b.angVel.y * dt;
+        b.rot.z += b.angVel.z * dt;
       }
 
       const activeT = clamp(d.phaseElapsedS / Math.max(0.1, timings.activeS), 0, 1);
@@ -818,37 +1223,58 @@ export class MountainDisasterDirector {
         const localT = clamp((activeT - c.phaseOffset * 0.4) / (1 - c.phaseOffset * 0.4), 0, 1);
         const eased = 1 - Math.pow(1 - localT, 2);
         const lat = c.startLatM + (c.endLatM - c.startLatM) * eased;
-        c.worldPos.x = d.centerWorldPos.x + d.roadTangentXZ.x * c.alongOffsetM + d.innerWallDirXZ.x * lat;
-        c.worldPos.y = d.centerWorldPos.y + c.baseHeightM + Math.sin(localT * Math.PI) * 0.35;
-        c.worldPos.z = d.centerWorldPos.z + d.roadTangentXZ.z * c.alongOffsetM + d.innerWallDirXZ.z * lat;
-        c.scale = c.baseScale * (0.85 + Math.sin(localT * Math.PI) * 0.45);
+        const cx = d.centerWorldPos.x + d.roadTangentXZ.x * c.alongOffsetM + d.innerWallDirXZ.x * lat;
+        const cz = d.centerWorldPos.z + d.roadTangentXZ.z * c.alongOffsetM + d.innerWallDirXZ.z * lat;
+        const groundY = this.heightField ? this.heightField.sampleGroundHeight(cx, cz) : d.centerWorldPos.y;
+        c.worldPos.x = cx;
+        c.worldPos.y = groundY + c.baseHeightM + Math.sin(localT * Math.PI) * 0.25;
+        c.worldPos.z = cz;
+        c.scale = c.baseScale * (0.7 + Math.sin(localT * Math.PI) * 0.45);
       }
       return;
     }
 
-    // Aftermath: settle shoulder boulders & gently dissipate clouds
+    // Aftermath: let moving shoulder boulders settle naturally right where they rest
+    // on real terrain (never teleporting to targetWorldPos) & fade dust plumes.
     for (const b of d.boulders) {
       if (!b.active) continue;
       if (b.overshoots) {
         b.active = false;
       } else if (!b.settled) {
-        b.settled = true;
-        b.worldPos.x = b.targetWorldPos.x;
-        b.worldPos.y = d.centerWorldPos.y + b.radius * 0.72;
-        b.worldPos.z = b.targetWorldPos.z;
-        b.velocity.x = 0;
-        b.velocity.y = 0;
-        b.velocity.z = 0;
+        const settleGroundY = this.heightField
+          ? this.heightField.sampleGroundHeight(b.worldPos.x, b.worldPos.z)
+          : d.centerWorldPos.y;
+        const floorY = settleGroundY + b.radius * 0.50;
+        if (b.worldPos.y > floorY) {
+          b.velocity.y -= GRAVITY_MPS2 * dt;
+          b.worldPos.x += b.velocity.x * dt;
+          b.worldPos.y = Math.max(floorY, b.worldPos.y + b.velocity.y * dt);
+          b.worldPos.z += b.velocity.z * dt;
+          b.velocity.x *= Math.exp(-3.2 * dt);
+          b.velocity.z *= Math.exp(-3.2 * dt);
+        } else {
+          b.settled = true;
+          b.worldPos.y = floorY;
+          b.velocity.x = 0;
+          b.velocity.y = 0;
+          b.velocity.z = 0;
+          b.angVel.x = 0;
+          b.angVel.y = 0;
+          b.angVel.z = 0;
+        }
       }
     }
 
     const fade = 1 - clamp(d.phaseElapsedS / Math.max(0.1, timings.aftermathS), 0, 1);
     for (const c of d.clouds) {
-      c.scale = c.baseScale * (0.28 + 0.52 * fade);
-      c.worldPos.y = d.centerWorldPos.y + c.baseHeightM * (0.65 + 0.35 * fade);
+      const groundY = this.heightField
+        ? this.heightField.sampleGroundHeight(c.worldPos.x, c.worldPos.z)
+        : d.centerWorldPos.y;
+      c.scale = c.baseScale * (0.24 + 0.48 * fade);
+      c.worldPos.y = groundY + c.baseHeightM * (0.55 + 0.45 * fade);
     }
     if (this.cloudMat) {
-      this.cloudMat.alpha = (d.kind === 'avalanche' ? 0.5 : 0.42) * fade;
+      this.cloudMat.alpha = (d.kind === 'avalanche' ? 0.36 : 0.26) * fade;
     }
   }
 
@@ -1077,8 +1503,14 @@ export class MountainDisasterDirector {
     }
     this.cloudMeshes.length = 0;
 
-    this.rockMat?.dispose();
+    if (this.ownsRockMat) {
+      this.rockMat?.dispose();
+    }
     this.rockMat = null;
+    this.rockAlbedoTex?.dispose();
+    this.rockAlbedoTex = null;
+    this.rockBumpTex?.dispose();
+    this.rockBumpTex = null;
     this.snowIceMat?.dispose();
     this.snowIceMat = null;
     this.mudMat?.dispose();

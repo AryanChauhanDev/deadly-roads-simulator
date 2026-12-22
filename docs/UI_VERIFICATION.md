@@ -42,6 +42,13 @@ Every screenshot below was visually inspected directly after the final build:
 - **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,088/1,088 tests** (up from 454 baseline; +634 real tests, 0 skipped, 0 failed).
 - **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing warning on 5 models > 400 KB).
+- **v0.9.16 Grounded Fractured Rockfalls, Bus/Truck/Tractor Camera Fixes & Loaded Tractor Trailers (`2026-12-22`)**:
+  - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
+  - `npm run typecheck`: **PASS** (`0` errors).
+  - `npm run test:unit`: **PASS — 41 files, 1,335/1,335 tests** (includes new `tests/unit/rockfallCameraTractorV0916.test.ts`, 9 tests covering bus aisle passenger cam, `showGrabHandles: false`, `cab-shell-detail` hiding in GLB tractors, textured trailer cargo & matte cobbles/lugs, radius-scaled boulder cleavage, and flat/no-wall zero-floating grounding).
+  - `npm run build`: **PASS** (`818 ms`, VitePWA precache `183` entries).
+  - Desktop E2E (`expedition-boot` + `deadly-roads`): **3/4 PASS** (`expedition-boot` 2/2 PASS, `Truck & Bus Driving` PASS; `Passenger Bus Mission` timed out at 300s `waitRenderFrames` under SwiftShader CPU load).
+  - Visual QA: `DeepCoder` inspected 26 Chromium WebGL2 screenshots (0 console/page errors) across rockslide/avalanche/mudslide/tremor, truck, bus, and all 3 tractor cargo types; post-restart final check captured `v0916-truck-cab-clean-1280.png` & `v0916-rockslide-chase-1280.png` (`errs: []`). Added `garageOpen` gate hiding disaster banners over the Garage modal.
 - **v0.9.15 Realistic Mountain Disasters Visual Overhaul (`2026-12-22`)**:
   - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
   - `npm run typecheck`: **PASS** (`0` errors).

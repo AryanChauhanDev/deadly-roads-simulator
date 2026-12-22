@@ -552,6 +552,15 @@ export class GameController {
         this.roadGraph,
         this.originManager,
         this.heightField,
+        {
+          boulderMaterial: this.materials.boulderMaterial,
+          onImpact: (worldPos, intensity) => {
+            if (this.dustSpray) {
+              const local = this.originManager.worldToLocal(worldPos);
+              this.dustSpray.burst(local, 28, intensity);
+            }
+          },
+        },
       );
       this.unsubs.push(
         this.originManager.onShift((shiftDelta) => {
@@ -570,9 +579,9 @@ export class GameController {
       // Tighter depth range than the old 0.25/8000: cab dash/wheel framing
       // needs the near plane, SSAO depth precision needs the far plane
       // pulled in (sky dome radius is 3000, fog visibility ~1800).
-      this.camera.minZ = 0.15;
+      this.camera.minZ = 0.12;
       this.camera.maxZ = 4000;
-      this.camera.fov = 0.92;
+      this.camera.fov = 0.88;
       scene.activeCamera = this.camera;
       this.attachCameraPointerControls();
 
@@ -940,7 +949,10 @@ export class GameController {
     this.vehicleBundle.setPassengerCount(initialPax);
 
     this.vehicleAnim = new VehicleAnimationController(scene, this.vehicleBundle, spec);
-    this.vehicleBundle.setCameraMode(this.cameraMode);
+    // Exterior preview modes (Garage Showroom, Main Menu, Photo Mode) must always
+    // show the full GLB exterior shell even if the player was previously in Cab cam.
+    const forceExterior = this.showroomActive || this.inMenu || this.photoMode;
+    this.vehicleBundle.setCameraMode(forceExterior ? 'chase' : this.cameraMode);
     this.camSmoothedReady = false;
     this.cameraSmoother.reset();
     if (this.vehicleBundle.chassisRoot.rotationQuaternion) {
@@ -1702,10 +1714,11 @@ export class GameController {
     const originOffset = this.originManager.getOriginOffset();
     const groundAt = (x: number, z: number): number =>
       this.heightField.sampleGroundHeight(x + originOffset.x, z + originOffset.z) - originOffset.y;
+    const g25 = groundAt(rootPos.x + (pos.x - rootPos.x) * 0.25, rootPos.z + (pos.z - rootPos.z) * 0.25);
+    const g50 = groundAt(rootPos.x + (pos.x - rootPos.x) * 0.50, rootPos.z + (pos.z - rootPos.z) * 0.50);
+    const g75 = groundAt(rootPos.x + (pos.x - rootPos.x) * 0.75, rootPos.z + (pos.z - rootPos.z) * 0.75);
     const gEnd = groundAt(pos.x, pos.z);
-    const g35 = groundAt(rootPos.x + (pos.x - rootPos.x) * 0.35, rootPos.z + (pos.z - rootPos.z) * 0.35);
-    const g65 = groundAt(rootPos.x + (pos.x - rootPos.x) * 0.65, rootPos.z + (pos.z - rootPos.z) * 0.65);
-    const maxGround = Math.max(gEnd, g35, g65);
+    const maxGround = Math.max(g25, g50, g75, gEnd);
     if (pos.y < maxGround + clearanceM) {
       pos.y = maxGround + clearanceM;
     }
@@ -1781,6 +1794,12 @@ export class GameController {
     const specLengthM = spec?.lengthM ?? (bundle.category === 'bus' ? 10.2 : 7.9);
     const specWidthM = spec?.widthM ?? 2.48;
     const specHeightM = spec?.heightM ?? (bundle.category === 'bus' ? 3.35 : 3.15);
+    // Include any hitched tractor trolley so chase/orbit/menu cams frame the entire load cleanly.
+    const extraRearM = bundle.trailerRig
+      ? Math.max(0, bundle.trailerRig.rearExtentM - specLengthM * 0.5)
+      : 0;
+    const framedLengthM = specLengthM + extraRearM;
+    const rigCenterShiftM = bundle.trailerRig ? -extraRearM * 0.48 : 0;
     const cliffSide = this.vehiclePhysics?.lastRoadSample?.cliffSide ?? 'none';
     const steerAngleRad = this.vehiclePhysics?.getTelemetry().steerAngleRad ?? 0;
     const driveHand = this.vehiclePhysics?.getDriveHand() ?? 'RHD';
@@ -1807,15 +1826,19 @@ export class GameController {
       lookRate = 14;
       shakeModeAmp = 0;
     } else if (this.showroomActive) {
-      // Garage showroom turntable.
+      // Garage showroom turntable centered on the full vehicle+trailer combo.
       this.orbitYaw += safeDt * 0.16;
-      const r = Math.max(9, Math.min(20, specLengthM * 1.55));
+      const r = Math.max(9.5, Math.min(22, framedLengthM * 1.62));
       desiredPos.set(
-        rootPos.x + Math.sin(this.orbitYaw) * r,
-        rootPos.y + 2.4,
-        rootPos.z + Math.cos(this.orbitYaw) * r,
+        rootPos.x + hForward.x * rigCenterShiftM + Math.sin(this.orbitYaw) * r,
+        rootPos.y + (bundle.trailerRig ? 2.75 : 2.4),
+        rootPos.z + hForward.z * rigCenterShiftM + Math.cos(this.orbitYaw) * r,
       );
-      desiredLook.set(rootPos.x, rootPos.y + 1.2, rootPos.z);
+      desiredLook.set(
+        rootPos.x + hForward.x * rigCenterShiftM,
+        rootPos.y + 1.2,
+        rootPos.z + hForward.z * rigCenterShiftM,
+      );
       targetFov = 0.86;
       posRate = 8;
       lookRate = 10;
@@ -1826,8 +1849,8 @@ export class GameController {
       // with full bumper margin inside 16:9 desktop viewports.
       if (!snap) this.menuCameraPhase += safeDt * 0.28;
       const sway = Math.sin(this.menuCameraPhase) * 0.14;
-      const frontDist = Math.max(7.8, Math.min(11.2, specLengthM * 1.03));
-      const sideDist = Math.max(5.8, Math.min(8.6, specLengthM * 0.77)) + sway;
+      const frontDist = Math.max(7.8, Math.min(13.2, framedLengthM * 1.03));
+      const sideDist = Math.max(5.8, Math.min(10.0, framedLengthM * 0.77)) + sway;
       const heroHeight = bundle.category === 'bus' ? 2.8 : 2.45;
       desiredPos.copyFrom(rootPos)
         .addInPlace(hForward.scaleToRef(frontDist, this.camTmpD))
@@ -1862,65 +1885,76 @@ export class GameController {
       shakeModeAmp = 0;
     } else if (this.cameraMode === 'orbit') {
       // Vehicle-relative 3/4 valley-side cliff-scout camera (no world auto-spin).
-      // relYaw = heading + PI + offset moves toward -hRight for offset > 0, so
-      // positive offset frames a left-side valley and negative offset frames right.
       const valleySign = cliffSide === 'left' ? 1 : -1;
       const relYaw = heading + Math.PI + valleySign * 0.56 + this.camUserYawOffset;
-      const r = Math.max(9.6, Math.min(14.6, specLengthM * 1.26)) * this.camUserZoom;
-      const elev = (specHeightM + 2.05 + this.camUserPitchOffset * 4.0) * this.camUserZoom;
+      const r = Math.max(8.4, Math.min(15.2, framedLengthM * 1.04)) * this.camUserZoom;
+      const elev = (specHeightM + (bundle.trailerRig ? 1.85 : 1.95) + this.camUserPitchOffset * 4.0) * this.camUserZoom;
       desiredPos.set(
-        rootPos.x + Math.sin(relYaw) * r,
+        rootPos.x + hForward.x * (rigCenterShiftM * 0.55) + Math.sin(relYaw) * r,
         rootPos.y + elev,
-        rootPos.z + Math.cos(relYaw) * r,
+        rootPos.z + hForward.z * (rigCenterShiftM * 0.55) + Math.cos(relYaw) * r,
       );
-      this.clampAboveTerrain(desiredPos, rootPos, 1.15);
-      desiredLook.copyFrom(rootPos).addInPlace(hForward.scaleToRef(2.4, this.camTmpD));
+      this.clampAboveTerrain(desiredPos, rootPos, 1.2);
+      desiredLook.copyFrom(rootPos).addInPlace(hForward.scaleToRef(bundle.trailerRig ? rigCenterShiftM + 0.4 : 1.8, this.camTmpD));
       desiredLook.y = rootPos.y + specHeightM * 0.44;
       targetFov = 0.84;
       posRate = 7.5;
       lookRate = 10.0;
       shakeModeAmp = 0.3;
     } else if (this.cameraMode === 'chase') {
-      // Centered, roof-clearing chase cam with apex peek and drag free-look.
-      const backBase = Math.max(8.8, Math.min(13.4, specLengthM * 1.15)) * this.camUserZoom;
-      const back = backBase + speedFactor * 1.5;
-      const height = (specHeightM + 0.56 + speedFactor * 0.28 + this.camUserPitchOffset * 3.2) * this.camUserZoom;
+      // Centered, roof-clearing chase cam tuned to SnowRunner/ETS2 framing across
+      // buses, trucks, and loaded tractor+trolley combinations.
+      const backBase =
+        Math.max(
+          6.8,
+          Math.min(18.2, framedLengthM * (bundle.trailerRig ? 1.20 : 1.08) + (bundle.trailerRig ? 2.2 : 1.4)),
+        ) * this.camUserZoom;
+      const back = backBase + speedFactor * 1.3;
+      const height =
+        (Math.max(specHeightM + 0.52, bundle.category === 'tractor' ? 4.15 : specHeightM + 0.52) +
+          speedFactor * 0.24 +
+          this.camUserPitchOffset * 3.0) *
+        this.camUserZoom;
       const yawFade = 1 - Math.min(1, Math.abs(this.camUserYawOffset) * 2);
       const lateralPeek = Math.max(-0.42, Math.min(0.42, -this.camYawRateSmoothed * 0.55)) * yawFade;
       const orbitYaw = heading + Math.PI + this.camUserYawOffset;
       desiredPos.set(
-        rootPos.x + Math.sin(orbitYaw) * back + hRight.x * lateralPeek,
+        rootPos.x + Math.sin(orbitYaw) * back + hForward.x * (rigCenterShiftM * 0.55) + hRight.x * lateralPeek,
         rootPos.y + height,
-        rootPos.z + Math.cos(orbitYaw) * back + hRight.z * lateralPeek,
+        rootPos.z + Math.cos(orbitYaw) * back + hForward.z * (rigCenterShiftM * 0.55) + hRight.z * lateralPeek,
       );
-      this.clampAboveTerrain(desiredPos, rootPos, 1.15);
-      const lookAheadM = forwardSpeedMs < -1 ? -3.2 : 6.2 + speedFactor * 3.4;
+      this.clampAboveTerrain(desiredPos, rootPos, 1.2);
+      const lookAheadM =
+        forwardSpeedMs < -1
+          ? -3.4
+          : (bundle.trailerRig ? 1.4 + rigCenterShiftM * 0.3 : 6.0) + speedFactor * 3.2;
       desiredLook.copyFrom(rootPos)
         .addInPlace(hForward.scaleToRef(lookAheadM, this.camTmpD))
         .addInPlace(hRight.scaleToRef(turnLookM * yawFade, this.camTmpD));
-      desiredLook.y = rootPos.y + specHeightM * 0.58 + forward.y * 3.4;
-      targetFov = 0.86 + speedFactor * 0.13;
+      desiredLook.y = rootPos.y + specHeightM * (bundle.trailerRig ? 0.44 : 0.54) + forward.y * 3.2;
+      targetFov = 0.84 + speedFactor * 0.10;
       posRate = 7.2 + speedFactor * 1.8;
       lookRate = 10.5 + speedFactor * 2.0;
       shakeModeAmp = 1;
     } else if (this.cameraMode === 'wheel') {
-      // Dynamic cliff-side front-fender rock-crawl cam looking down the road edge.
+      // Dynamic SnowRunner-style cliff-side front-fender rock-crawl cam: pulled back
+      // & out so the tire never clips 45% of the screen or hides the cliff road edge.
       const sideSign = cliffSide === 'left' ? -1 : cliffSide === 'right' ? 1 : (driveHand === 'LHD' ? -1 : 1);
       const frontAxle = spec?.axles[0];
       const frontZ = frontAxle?.zOffsetM ?? specLengthM * 0.34;
       const wheelR = frontAxle?.wheelRadiusM ?? 0.52;
       desiredPos.copyFrom(rootPos)
-        .addInPlace(right.scaleToRef(sideSign * (specWidthM * 0.5 + 0.58), this.camTmpD))
-        .addInPlace(up.scaleToRef(wheelR * 1.48, this.camTmpG))
-        .addInPlace(forward.scaleToRef(frontZ - 1.38, this.camTmpD));
+        .addInPlace(right.scaleToRef(sideSign * (specWidthM * 0.5 + 1.16), this.camTmpD))
+        .addInPlace(up.scaleToRef(Math.max(0.92, wheelR * 1.72), this.camTmpG))
+        .addInPlace(forward.scaleToRef(frontZ - 2.25, this.camTmpD));
       desiredLook.copyFrom(rootPos)
-        .addInPlace(right.scaleToRef(sideSign * (specWidthM * 0.5 + 0.02), this.camTmpD))
-        .addInPlace(up.scaleToRef(wheelR * 0.92, this.camTmpG))
-        .addInPlace(forward.scaleToRef(frontZ + 8.5, this.camTmpD));
-      this.clampAboveTerrain(desiredPos, rootPos, 0.38);
+        .addInPlace(right.scaleToRef(sideSign * (specWidthM * 0.5 - 0.04), this.camTmpD))
+        .addInPlace(up.scaleToRef(wheelR * 1.0, this.camTmpG))
+        .addInPlace(forward.scaleToRef(frontZ + 9.5, this.camTmpD));
+      this.clampAboveTerrain(desiredPos, rootPos, 0.45);
       rigid = true;
-      targetFov = 0.92;
-      shakeModeAmp = 0.45;
+      targetFov = 0.90;
+      shakeModeAmp = 0.42;
     } else {
       const anchorNode = bundle.cameraAnchors[this.cameraMode];
       const lookNode = bundle.cameraLookTargets[this.cameraMode];
@@ -1943,9 +1977,9 @@ export class GameController {
             desiredPos.addInPlace(right.scaleToRef(driverSide * lean, this.camTmpD));
             desiredPos.addInPlace(up.scaleToRef(0.03 * (lean / 0.22), this.camTmpD));
           }
-          // Natural SnowRunner/ETS2 cockpit FOV (~57.9° vert = ~89° horiz at 16:9):
+          // Natural SnowRunner/ETS2 cockpit FOV (~56.2° vert = ~87° horiz at 16:9):
           // shows sky/peaks, road ahead, hood, wing mirror, 6-dial cluster & steering wheel.
-          targetFov = (1.01 + speedFactor * 0.03) * Math.max(0.82, Math.min(1.18, this.camUserZoom));
+          targetFov = (0.98 + speedFactor * 0.03) * Math.max(0.82, Math.min(1.18, this.camUserZoom));
           shakeModeAmp = 0.45;
         } else {
           targetFov = 0.95 * Math.max(0.82, Math.min(1.18, this.camUserZoom));
@@ -2605,11 +2639,17 @@ export class GameController {
     this.emitUiState();
   }
 
+  private syncVehicleVisualMode(): void {
+    const forceExterior = this.showroomActive || this.inMenu || this.photoMode;
+    this.vehicleBundle?.setCameraMode(forceExterior ? 'chase' : this.cameraMode);
+  }
+
   public continueJourney(): void {
     void this.unlockAudio();
     this.applyLevelHeadlights();
     this.inMenu = false;
     this.paused = false;
+    this.syncVehicleVisualMode();
     this.camSmoothedReady = false;
     this.frameGen.resetHistory();
     this.updateCamera(0.016, true);
@@ -2620,6 +2660,7 @@ export class GameController {
   public openMenu(): void {
     this.inMenu = true;
     this.paused = true;
+    this.syncVehicleVisualMode();
     this.camSmoothedReady = false;
     this.frameGen.resetHistory();
     this.updateCamera(0.016, true);
@@ -2723,6 +2764,7 @@ export class GameController {
 
   public setShowroomMode(active: boolean): void {
     this.showroomActive = active;
+    this.syncVehicleVisualMode();
     this.frameGen.resetHistory();
     this.camSmoothedReady = false;
     this.syncInputContext();
@@ -2733,6 +2775,7 @@ export class GameController {
   public setPhotoMode(active: boolean): void {
     if (active === this.photoMode) return;
     this.photoMode = active;
+    this.syncVehicleVisualMode();
     this.frameGen.resetHistory();
     this.frameGenPresenter?.detach();
     if (active) {

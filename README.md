@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.15-D5B278?style=for-the-badge" alt="Build v0.9.15" />
-<img src="https://img.shields.io/badge/tests-1%2C326%20passing-brightgreen?style=for-the-badge" alt="1,326 tests passing" />
-<img src="https://img.shields.io/badge/E2E-4%2F4%20desktop%20%2B%20v0.9.14%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.14 QA passing" />
+<img src="https://img.shields.io/badge/build-v0.9.16-D5B278?style=for-the-badge" alt="Build v0.9.16" />
+<img src="https://img.shields.io/badge/tests-1%2C335%20passing-brightgreen?style=for-the-badge" alt="1,335 tests passing" />
+<img src="https://img.shields.io/badge/E2E-3%2F4%20desktop%20%2B%20v0.9.16%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.16 QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -27,6 +27,9 @@
 
 Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
+| **Truck Cab — Flush A-Pillar Handles & Clear Glass (`v0.9.16`)** | **Rockslide Warning Chase — Grounded Shelf (`v0.9.16`)** |
+| --- | --- |
+| ![Truck Cab v0.9.16](docs/graphics-overhaul/screenshots/v0916-truck-cab-clean-1280.png) | ![Rockslide Chase v0.9.16](docs/graphics-overhaul/screenshots/v0916-rockslide-chase-1280.png) |
 | **Clean Tremor Warning Cab (`v0.9.15`, Zero Balloon Cloud)** | **Rockslide Warning Chase (`v0.9.15`, Displaced Rocks)** |
 | --- | --- |
 | ![Realistic Tremor Warning v0.9.15](docs/graphics-overhaul/screenshots/v0915-tremor-realistic-cab-1280.png) | ![Realistic Rockslide Warning v0.9.15](docs/graphics-overhaul/screenshots/v0915-rockslide-realistic-chase-1280.png) |
@@ -95,7 +98,11 @@ Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.15` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.16` marker).*
+- **What's New in `v0.9.16` (Grounded Fractured Rockfalls, Bus/Truck/Tractor Camera Fixes & Loaded Tractor Trailers):**
+  - **Realistic Grounded Rockfalls & Disasters (`MountainDisasterDirector`, `WeatherAndDisasterSystem`):** Normalized radius-scaled fractured boulder cleavage + lifted matte granite/mud/snow tones, seated scree directly on road shoulders when no rock wall exists (eliminating floating rocks on flat/ridge segments), removed settle/`aftermath` teleport snaps, and upgraded non-physics fallback rockfalls to gravity ease-in + floor clamping + tumble rotation.
+  - **Bus, Truck & Tractor Camera Cleanup (`OriginalBusBuilder`, `OriginalTruckBuilder`, `VehicleBuilderShared`, `GlbVehicleBundle`, `GameController`):** Eliminated floating truck-shell roof/visor/CB/pipe/switch clutter in GLB tractor `Cab` views, removed floating windshield poles & lowered fascia cap in the bus `Cab`, moved bus `Passenger` camera (`6`) into the clear center aisle (no seat back blocking view), aligned Garuda truck A-pillar grab handles flush, clamped GLB mirrors inside vehicle length, and centered `Chase`, `Orbit`, and Garage Showroom framing on the full tractor+trailer midpoint (plus hid disaster banner while Garage modal is open).
+  - **Loaded Tractor Rear Cargo Trailers (`TractorTrailerBuilder`, `VehicleAnimationController`):** Added procedural textured rear trailers behind fleet tractors — bark-and-growth-ring **timber logs** with angled ratchet straps, **orchard sacks**, and low faceted heaped **quarry gravel** with matte angular rocks and rubber tyre tread lugs — with spinning trailer wheels.
 - **What's New in `v0.9.15` (Realistic Mountain Disasters Visual Overhaul):**
   - **Soft Radial Dust/Snow Plumes (`MountainDisasterDirector`):** Replaced flat low-poly floating `CreateSphere` cloud balloons with soft organic multi-lobe radial alpha **billboard plumes** (`disableDepthWrite = true`, zero emissive washout), hidden during `warning` phases so nothing hovers mid-air before rocks impact, and kept low along the deck (`+0.35 m` max billow).
   - **Jagged Displaced Rock Boulders:** Replaced geometric polyhedral dice with deterministic **noise-displaced fractured `IcoSphere` boulders** with recomputed normals and matte dark granite/mud/snow materials (zero cartoonish glow).

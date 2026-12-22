@@ -41,6 +41,7 @@ export class VehicleAnimationController {
   private readonly mirrorRuntimes: MirrorRuntime[] = [];
 
   private simTimeS = 0;
+  private trailerWheelAngleRad = 0;
   private wiperPhase = 0;
   private wiperCurrentNorm = 0;
   private doorOpenAlpha = 0;
@@ -144,6 +145,16 @@ export class VehicleAnimationController {
         wheel.baseLocalPos.y + 0.24 + suspOff * 0.55;
       wheel.suspensionArmPivot.rotation.z =
         (wheel.side === 'left' ? -1 : 1) * suspOff * 0.65;
+    }
+
+    // Spin hitched tractor trolley wheels directly from forward ground speed.
+    if (this.bundle.trailerRig && this.bundle.trailerRig.wheelSpinPivots.length > 0) {
+      const speedMps = telemetry.speedKmh / 3.6;
+      const wheelR = Math.max(0.2, this.bundle.trailerRig.wheelRadiusM);
+      this.trailerWheelAngleRad += (speedMps / wheelR) * safeDt;
+      for (const piv of this.bundle.trailerRig.wheelSpinPivots) {
+        piv.rotation.x = this.trailerWheelAngleRad;
+      }
     }
 
     // 3. Wipers (active in rain/storm or manual wipersActive toggle)

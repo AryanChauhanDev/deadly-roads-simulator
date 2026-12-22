@@ -675,7 +675,11 @@ export function buildGarudaTruckBundle(
 
   const interiorRoot = new TransformNode(`${prefix}-cab-interior-root`, scene);
   interiorRoot.parent = bodyRoot;
-  const cabInteriorRig = createCabInteriorDetail(scene, prefix, interiorRoot, mats, allMeshes);
+  const cabInteriorRig = createCabInteriorDetail(scene, prefix, interiorRoot, mats, allMeshes, {
+    // Align vertical grab handles flush with the Garuda cab A-pillars.
+    grabHandleX: 1.07,
+    grabHandleZ: 0.10,
+  });
   const cabCameraAnchor = new TransformNode(`${prefix}-cam-cab`, scene);
   cabCameraAnchor.parent = bodyRoot;
   const cabLookTarget = new TransformNode(`${prefix}-cam-cab-look`, scene);
@@ -781,17 +785,17 @@ export function buildGarudaTruckBundle(
   const cameraAnchors: Record<CameraMode, TransformNode> = {
     chase: makeAnchor(`${prefix}-cam-chase`, new Vector3(0, 3.85, -9.6)),
     cab: cabCameraAnchor,
-    hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 2.06, 2.78)),
+    hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 2.08, 2.78)),
     passenger: makeAnchor(`${prefix}-cam-passenger`, new Vector3(0, 2.5, 0)),
-    wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(1.56, 0.92, spec.axles[0].zOffsetM - 1.95)),
+    wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(1.92, 0.96, spec.axles[0].zOffsetM - 2.45)),
     orbit: makeAnchor(`${prefix}-cam-orbit`, new Vector3(5.8, 4.8, -6.2)),
   };
   const cameraLookTargets: Record<CameraMode, TransformNode> = {
     chase: makeAnchor(`${prefix}-look-chase`, new Vector3(0, 1.65, 6.5)),
     cab: cabLookTarget,
-    hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.38, 18.5)),
+    hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.38, 19.0)),
     passenger: makeAnchor(`${prefix}-look-passenger`, new Vector3(0.18, 1.85, 3)),
-    wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1.18, 0.55, spec.axles[0].zOffsetM + 7.5)),
+    wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1.22, 0.56, spec.axles[0].zOffsetM + 9.2)),
     orbit: makeAnchor(`${prefix}-look-orbit`, new Vector3(0, 1.35, 2.2)),
   };
 
@@ -870,6 +874,7 @@ export function buildGarudaTruckBundle(
       primaryMeshes,
       accentMeshes,
     },
+    sharedMaterials: mats,
     allMeshes,
     setDriveHand,
     setCameraMode: (mode) => {
