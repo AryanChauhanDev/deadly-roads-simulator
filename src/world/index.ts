@@ -17,3 +17,4 @@ export * from './SnowfallSystem.ts';
 export * from './BridgesAndTunnels.ts';
 export * from './WaterfallsAndMud.ts';
 export * from './TacticalHazards.ts';
+export * from './MountainDisasterDirector.ts';

@@ -84,6 +84,7 @@ import {
   DustAndSpraySystem,
   TyreTrackSystem,
   FloatingOriginManager,
+  MountainDisasterDirector,
   MountainHeightField,
   ProceduralPBRMaterials,
   RoadGraphSampler,
@@ -92,6 +93,8 @@ import {
   TacticalHazardsSystem,
   TerrainChunkBuilder,
   WaterfallsAndMudSystem,
+  type ActiveDisasterSnapshot,
+  type MountainDisasterKind,
   type TacticalHazardQueryResult,
   WeatherAndDisasterSystem,
   buildLevelProps,
@@ -188,6 +191,10 @@ export interface UIStateSnapshot {
   actionFeedback: ActionFeedbackNotice | null;
   /** v0.9.9 tactical hazard advisory, Quick-Winch & live Skill Chain state. */
   tacticalStatus?: TacticalStatusSnapshot;
+  /** v0.9.12 active dynamic 3D mountain disaster alert. */
+  activeDisaster?: ActiveDisasterSnapshot | null;
+  /** v0.9.12 vertical drop below road shelf when off-cliff / immobilized. */
+  recoveryDropDepthM?: number;
 }
 
 /** Mesh-name fragments that never earn a shadow-map draw (see GameController.isShadowCasterCandidate). */
@@ -250,6 +257,8 @@ export class GameController {
   private waterfallsAndMud: WaterfallsAndMudSystem | null = null;
   private tacticalHazards: TacticalHazardsSystem | null = null;
   private drivingFun: DrivingFunDirector | null = null;
+  private disasterDirector: MountainDisasterDirector | null = null;
+  private lastActiveDisaster: ActiveDisasterSnapshot | null = null;
   private lastTacticalStatus: TacticalStatusSnapshot | undefined = undefined;
   private lastHazardRumble = 0;
   private prevThrottleVal = 0;
@@ -537,6 +546,13 @@ export class GameController {
         this.saveGame.credits += credits;
         this.pushActionFeedback(`Skill bonus banked: +${credits} CR`, 'info', 2400);
       });
+      this.disasterDirector = new MountainDisasterDirector(
+        scene,
+        this.activeLevel.id,
+        this.roadGraph,
+        this.originManager,
+        this.heightField,
+      );
       this.unsubs.push(
         this.originManager.onShift((shiftDelta) => {
           this.tyreTracks?.shiftBy(shiftDelta);
@@ -546,6 +562,7 @@ export class GameController {
           this.bridgesAndTunnels?.rebase(shiftDelta);
           this.waterfallsAndMud?.rebase(shiftDelta);
           this.tacticalHazards?.rebase(shiftDelta);
+          this.disasterDirector?.rebase(shiftDelta);
         }),
       );
 
@@ -1047,6 +1064,7 @@ export class GameController {
           surfaceOverride: null,
         };
     const preMud = this.waterfallsAndMud?.getMudDragAt(worldPos);
+    const preDisaster = this.disasterDirector?.queryPhysicsEffectAt(worldPos);
     const mudDragScale = winchOn
       ? 0.25
       : preDrivetrain.lowRange && preDrivetrain.diffLock
@@ -1055,9 +1073,23 @@ export class GameController {
           ? 0.72
           : 1.0;
 
+    if (preDisaster?.boulderHitImpulse && this.vehiclePhysics.physicsBody) {
+      const vel = new Vector3();
+      this.vehiclePhysics.physicsBody.getLinearVelocityToRef(vel);
+      vel.x += preDisaster.boulderHitImpulse.x;
+      vel.y += preDisaster.boulderHitImpulse.y;
+      vel.z += preDisaster.boulderHitImpulse.z;
+      this.vehiclePhysics.physicsBody.setLinearVelocity(vel);
+      this.camImpactShake = Math.max(this.camImpactShake, 0.85);
+      this.audio.triggerChassisClatter(0.95);
+    }
+
     const telemetry = this.vehiclePhysics.step(dt, effectiveInput, {
       sampleRoad: (wp, hint) => {
         const s = this.roadGraph.findClosestSample(wp, hint);
+        if (preDisaster?.surfaceOverride) {
+          return { ...s, surface: preDisaster.surfaceOverride };
+        }
         if (preHazard.surfaceOverride) {
           return { ...s, surface: preHazard.surfaceOverride };
         }
@@ -1068,22 +1100,28 @@ export class GameController {
       },
       getWeatherState: () => {
         const ws = this.weatherSystem.getWeatherState();
-        if (!preHazard.active) return ws;
+        if (!preHazard.active && !preDisaster?.active) return ws;
         const friBoost = winchOn ? 1.25 : 1.0;
+        const disasterFri = preDisaster?.active ? preDisaster.frictionMultiplier : 1.0;
+        const disasterPush = preDisaster?.active ? preDisaster.lateralPushMps : 0;
         return {
           ...ws,
           surfaceFrictionMultiplier: Math.max(
             0.35,
-            Math.min(1.15, ws.surfaceFrictionMultiplier * preHazard.frictionMultiplier * friBoost),
+            Math.min(
+              1.15,
+              ws.surfaceFrictionMultiplier * preHazard.frictionMultiplier * disasterFri * friBoost,
+            ),
           ),
-          crosswindMps: ws.crosswindMps + preHazard.lateralGustMps,
+          crosswindMps: ws.crosswindMps + preHazard.lateralGustMps + disasterPush,
         };
       },
       getWaterDepthM: (wp) => {
         const fordDepth = this.chunkBuilder.getWaterCrossingDepth(wp).depthM;
         const mudDepth = preMud?.inMud ? preMud.depthM * mudDragScale : 0;
         const hzDepth = preHazard.equivalentFluidDepthM * mudDragScale;
-        return Math.max(fordDepth, mudDepth, hzDepth);
+        const disasterDepth = (preDisaster?.equivalentFluidDepthM ?? 0) * mudDragScale;
+        return Math.max(fordDepth, mudDepth, hzDepth, disasterDepth);
       },
       getOriginOffset: () => this.originManager.getOriginOffset(),
       sampleTerrainFallback: (wp) => {
@@ -1184,7 +1222,11 @@ export class GameController {
     }
 
     // 5b. v0.9.9 Tactical Quick-Winch pull & Live Skill Chain Director
-    this.lastHazardRumble = Math.max(preHazard.rumbleAmp, preMud?.inMud ? 0.45 : 0);
+    this.lastHazardRumble = Math.max(
+      preHazard.rumbleAmp,
+      preMud?.inMud ? 0.45 : 0,
+      preDisaster?.rumbleAmp ?? 0,
+    );
     if (this.drivingFun && this.tacticalHazards) {
       Vector3.TransformNormalToRef(
         this.simUnitForward,
@@ -1227,6 +1269,48 @@ export class GameController {
           vel.z += funRes.winchPull.dirZ * boost;
           this.vehiclePhysics.physicsBody.setLinearVelocity(vel);
         }
+      }
+    }
+
+    // 5c. v0.9.12 Dynamic 3D Mountain Disaster Director
+    if (this.disasterDirector) {
+      Vector3.TransformNormalToRef(
+        this.simUnitForward,
+        this.vehicleBundle.chassisRoot.getWorldMatrix(),
+        this.simForwardVec,
+      );
+      const fwdDir = { x: this.simForwardVec.x, y: this.simForwardVec.y, z: this.simForwardVec.z };
+      const disasterRes = this.disasterDirector.update({
+        dt,
+        playerWorldPos: newWorldPos,
+        playerForward: fwdDir,
+        speedKmh: telemetry.speedKmh,
+        weather: updatedWeather.weather,
+        autoSpawnEnabled:
+          !this.inMenu &&
+          !this.paused &&
+          !this.photoMode &&
+          !this.inputOverride &&
+          !this.recoverySystem.getStatus().immobilized,
+      });
+      this.lastActiveDisaster = this.disasterDirector.getSnapshot(newWorldPos);
+      if (disasterRes.event === 'warning') {
+        this.audio.triggerRockfallRumble(2.6);
+      } else if (disasterRes.event === 'strike') {
+        this.audio.triggerRockfallRumble(2.6);
+        this.camImpactShake = Math.max(this.camImpactShake, 0.55);
+        if (this.lastActiveDisaster && this.dustSpray) {
+          const localCenter = this.originManager.worldToLocal(this.lastActiveDisaster.centerWorldPos);
+          this.dustSpray.burst(localCenter, 64, 2.2);
+        }
+      }
+      if (disasterRes.survivedBonusCr > 0) {
+        this.saveGame.credits += disasterRes.survivedBonusCr;
+        this.pushActionFeedback(
+          `DISASTER SURVIVOR +${disasterRes.survivedBonusCr} CR`,
+          'info',
+          2600,
+        );
       }
     }
 
@@ -2251,6 +2335,15 @@ export class GameController {
       activeLevel: this.activeLevel,
       actionFeedback: activeFeedback,
       tacticalStatus: this.lastTacticalStatus,
+      activeDisaster: this.lastActiveDisaster,
+      recoveryDropDepthM:
+        this.recoverySystem.getStatus().immobilized || snap.vehicle.cliffEdgeDistM < 0
+          ? Math.max(
+              0,
+              (this.vehiclePhysics?.lastRoadSample?.worldPos.y ?? snap.playerPose.worldPos.y) -
+                snap.playerPose.worldPos.y,
+            )
+          : 0,
     });
   }
 
@@ -2314,6 +2407,7 @@ export class GameController {
       setGraphicsPreset: (preset) => this.setGraphicsPreset(preset),
       triggerRockfall: (zoneId) => this.triggerRockfall(zoneId),
       clearRockfall: (zoneId) => this.clearRockfall(zoneId),
+      triggerDisasterForTest: (kind) => this.triggerMountainDisaster(kind),
       setVehicleInputOverride: (input) => {
         this.inputOverride = input;
       },
@@ -2790,10 +2884,17 @@ export class GameController {
       ECONOMY_CONFIG.winchRecoveryFee,
     );
     this.saveGame.credits = Math.max(0, this.saveGame.credits - res.deductedCredits);
+    this.disasterDirector?.clearDisaster();
+    this.lastActiveDisaster = null;
     this.response.dispose();
     this.missionManager.recordRecovery();
+    this.poseSmoother.reset();
+    this.cameraSmoother.reset();
     this.camSmoothedReady = false;
     this.updateCamera(0.016, true);
+    this.audio.triggerWinchChirp(true);
+    this.audio.triggerAirBrakeHiss(0.85);
+    this.pushActionFeedback('Heavy Crane Recovery — back on road', 'info', 2600);
     void this.persistSaveNow();
     this.emitUiState();
     return res;
@@ -2809,10 +2910,17 @@ export class GameController {
       ECONOMY_CONFIG.towRecoveryFee,
     );
     this.saveGame.credits = Math.max(0, this.saveGame.credits - res.deductedCredits);
+    this.disasterDirector?.clearDisaster();
+    this.lastActiveDisaster = null;
     this.response.dispose();
     this.missionManager.recordRecovery();
+    this.poseSmoother.reset();
+    this.cameraSmoother.reset();
     this.camSmoothedReady = false;
     this.updateCamera(0.016, true);
+    this.audio.triggerWinchChirp(true);
+    this.audio.triggerAirBrakeHiss(0.85);
+    this.pushActionFeedback('Towed to Base Depot', 'info', 2600);
     void this.persistSaveNow();
     this.emitUiState();
     return res;
@@ -2906,6 +3014,25 @@ export class GameController {
     this.emitUiState();
   }
 
+  public triggerMountainDisaster(kind?: MountainDisasterKind): void {
+    if (!this.disasterDirector || !this.vehiclePhysics) return;
+    const worldPos = this.vehiclePhysics.getWorldPosition(this.originManager.getOriginOffset());
+    if (this.vehicleBundle) {
+      Vector3.TransformNormalToRef(
+        this.simUnitForward,
+        this.vehicleBundle.chassisRoot.getWorldMatrix(),
+        this.simForwardVec,
+      );
+    } else {
+      this.simForwardVec.set(0, 0, 1);
+    }
+    const fwdDir = { x: this.simForwardVec.x, y: this.simForwardVec.y, z: this.simForwardVec.z };
+    this.disasterDirector.trigger(kind, worldPos, fwdDir);
+    this.lastActiveDisaster = this.disasterDirector.getSnapshot(worldPos);
+    this.audio.triggerRockfallRumble(2.4);
+    this.emitUiState();
+  }
+
   public clearRockfall(zoneId: string): void {
     this.weatherSystem?.clearRockfall(zoneId);
     this.emitUiState();
@@ -2981,6 +3108,9 @@ export class GameController {
     this.tacticalHazards = null;
     this.drivingFun?.dispose();
     this.drivingFun = null;
+    this.disasterDirector?.dispose();
+    this.disasterDirector = null;
+    this.lastActiveDisaster = null;
     this.aiGlbAdapter?.dispose();
     this.aiGlbAdapter = null;
     this.livingWorld?.dispose();

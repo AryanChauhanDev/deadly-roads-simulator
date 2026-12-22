@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.11-D5B278?style=for-the-badge" alt="Build v0.9.11" />
-<img src="https://img.shields.io/badge/tests-1%2C314%20passing-brightgreen?style=for-the-badge" alt="1,314 tests passing" />
-<img src="https://img.shields.io/badge/E2E-2%2F2%20boot%20%2B%204%2F4%20cab-brightgreen?style=for-the-badge" alt="E2E and cab QA passing" />
+<img src="https://img.shields.io/badge/build-v0.9.12-D5B278?style=for-the-badge" alt="Build v0.9.12" />
+<img src="https://img.shields.io/badge/tests-1%2C319%20passing-brightgreen?style=for-the-badge" alt="1,319 tests passing" />
+<img src="https://img.shields.io/badge/E2E-4%2F4%20desktop%20%2B%204%2F4%20v0.9.12%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.12 QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -19,14 +19,19 @@
 
 </div>
 
-<img src="docs/graphics-overhaul/screenshots/v0911-truck-cab-outward-1280.png" alt="DEADLY ROADS v0.9.11 Truck Driving-Seat Outward View — clear glass, visible hood + amber corner poles, live wing mirror, 6-dial cockpit" width="100%" />
+<img src="docs/graphics-overhaul/screenshots/v0912-sach-avalanche-surge-1280.png" alt="DEADLY ROADS v0.9.12 Sach Pass Snow Avalanche Surge — rolling snow cloud plunging off the cliff edge, active crimson disaster alert, contextual Rescue button" width="100%" />
 
 ---
 
-## Screenshots (`v0.9.11` Genuine Gameplay Captures)
+## Screenshots (`v0.9.12` Genuine Gameplay Captures)
 
-Every screenshot below is captured directly from the live `v0.9.11` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
+Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
+| **Cliff-Fall Heavy Crane Rescue Modal (`v0.9.12`, `DROP: 41 M`)** | **Recovered Upright on Road (`v0.9.12`, `CLIFF EDGE 1.38 M`)** |
+| --- | --- |
+| ![Cliff Fall Rescue Modal v0.9.12](docs/graphics-overhaul/screenshots/v0912-cliff-fall-rescue-modal-1280.png) | ![Recovered On Road v0.9.12](docs/graphics-overhaul/screenshots/v0912-recovered-on-road-1280.png) |
+| **Live Rockslide Strike (`v0.9.12`, Flying Boulders + Dust)** | **Sach Pass Avalanche Surge (`v0.9.12`, Snow Wall + Alerts)** |
+| ![Live Rockslide Strike v0.9.12](docs/graphics-overhaul/screenshots/v0912-live-rockslide-strike-1280.png) | ![Sach Pass Avalanche Surge v0.9.12](docs/graphics-overhaul/screenshots/v0912-sach-avalanche-surge-1280.png) |
 | **Truck Driving-Seat Outward View (`v0.9.11`, Clear Glass + Guide Poles)** | **Bus Driving-Seat Outward View (`v0.9.11`, Live Coach Mirror)** |
 | --- | --- |
 | ![Truck Cab Outward View v0.9.11](docs/graphics-overhaul/screenshots/v0911-truck-cab-outward-1280.png) | ![Bus Cab Outward View v0.9.11](docs/graphics-overhaul/screenshots/v0911-bus-cab-outward-1280.png) |
@@ -81,7 +86,10 @@ Every screenshot below is captured directly from the live `v0.9.11` WebGL2 build
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.11` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.12` marker).*
+- **What's New in `v0.9.12` (Cliff-Fall Rescue Recovery & Dynamic 3D Mountain Disasters):**
+  - **Himalayan Heavy Crane Rescue Recovery (`RECOVERY_DIALOG_ENABLED = true`):** Falling off a cliff or rolling over now triggers the interactive `OFF-ROAD CLIFF FALL` rescue modal showing exact vertical `Drop: N m below road` and `BRO Himalayan Heavy Crane Unit` responder info. Recover cleanly upright onto the nearest road segment via **Winch (`Enter` / `1`)** or **Tow (`2` / `T`)**, open on demand via **`R`**, the contextual HUD **`Rescue`** button (appears on cliff danger or extreme roll/pitch), the inline **`Rescue (R)`** cliff-warning button, or mobile **`VEH → Rescue`**.
+  - **Dynamic 3D Mountain Disasters (`MountainDisasterDirector`):** Biome-matched live hazards across all 12 maps — **`rockslide`** (craggy boulders + dust plunging across the shelf), **`avalanche`** (rolling whiteout snow clouds + ice chunks), **`mudslide`** (debris & wet slick), and **`tremor`** (alpine seismic shock) — with 12 pooled 3D meshes, gravity/bounce trajectories that leave a `>= 3.1 m` drivable gap, physical boulder-hit impulse (`3.2–4.8 m/s`, `1.1 s` cooldown) + camera shake + chassis clatter, pulsing warning/active/aftermath HUD banners (`role="alert"`), **`+180 CR` Disaster Survivor bonus**, and Inspector test triggers (`F9`).
 - **What's New in `v0.9.11` (Driving-Seat Outward View & Live Mirrors Overhaul):**
   - **Crystal-Clear Interior Glass (`interiorGlassMat`):** Eliminated the murky double-walled 40%-opaque slate windshield haze in `Cab` & `Passenger` views while keeping reflective tinted `glassMat` from exterior cameras.
   - **Unobstructed Sightlines, Hood & Corner Guide Poles:** Slimmed A-pillars, removed center split-windshield bars and the bus mid-cockpit `4.38` pillar, relocated the truck snorkel to the rear-cab corner, lifted sun visors/CB console `+0.10 m`, and added twin front-bumper chrome width-guide poles with amber balls.
@@ -114,7 +122,7 @@ Every screenshot below is captured directly from the live `v0.9.11` WebGL2 build
   - **Himachal Sherpa 420 Alpine Coach** (320 HP, 1,420 Nm, 4x4, passenger interior cabin, folding doors, roof luggage rack)
   - **150 Parametric GLB Fleet Models** (`50` trucks + `50` buses + `50` tractors), validated `150/150` by `scripts/validate-fleet.mjs`, browsable and drivable from the split-rail **Fleet Garage & 3D Showroom** (`44.5%` open center live turntable).
 - **Principled Steering & Heavy Vehicle Physics:** Ackermann geometry, Pacejka-lite tyre model (peak/post-peak slip, load sensitivity, friction ellipse), bicycle-model yaw with understeer gradient, self-aligning return-to-center, weight transfer, rollover caps, `4L` low-range, diff-lock, AWD, retarder, air brakes, and hydrodynamic water drag.
-- **Outer-Only Visual Damage Policy:** Collisions deform outer body panels and crack windshields visually without degrading engine power, top speed, or immobilizing the player (`RECOVERY_DIALOG_ENABLED = false` until endgame approval).
+- **Outer-Only Visual Damage Policy + Active Rescue Recovery:** Collisions deform outer body panels and crack windshields visually without degrading engine power or top speed (`INTERNAL_DAMAGE_ENABLED = false`), while cliff-falls and rollovers now open the Heavy Crane Recovery modal (`RECOVERY_DIALOG_ENABLED = true`) so drivers can winch or tow back onto the road.
 - **World Realism & Infrastructure (`v0.9.6` M11):** Camera-anchored `SnowfallSystem` (preset-scaled primary flakes + blowing spindrift on *Snow Summit*/winter passes), `BridgesAndTunnelsSystem` (thin-instanced timber/Bailey gorge bridges with low wheel curbs & zero cliff guardrails + cantilevered rock-cut mountain half-tunnels with `>= 5.2 m` clearance), `WaterfallsAndMudSystem` (scrolling-foam cliffside waterfalls on *Monsoon Valley* & *Himalayan Pass* + road-surface mud/snow-rut zones), and upgraded layered pine/broadleaf/shrub foliage silhouettes.
 - **Cross-Platform Input, Full UI Suite & Hindi i18n (`v0.9.6` M9/M13):**
   - Authoritative 24-action `InputActionRegistry` with live keyboard remapping (`H → J`, `P → K` Photo Mode, conflict swap, per-action unbind, locked `F9`/`Escape` protection), OS modifier chord & `Shift+H` guards, modal focus trapping (`useModalFocusTrap`), and menu-context gamepad navigation.

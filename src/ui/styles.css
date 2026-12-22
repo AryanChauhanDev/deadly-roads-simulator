@@ -2240,6 +2240,80 @@ body {
   .dr-cliff-fill, .dr-progress-fill, .dr-rpm-fill { background: Highlight; }
 }
 
+/* ─── v0.9.12 Dynamic 3D Mountain Disaster Alert Banner ─── */
+.dr-disaster-alert-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(560px, 86vw);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #f4f2ec;
+  background: rgba(14, 15, 18, 0.9);
+  border: 1px solid rgba(164, 156, 140, 0.55);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(8px);
+}
+.dr-disaster-alert-banner.is-warning {
+  color: #ffdfa0;
+  border-color: rgba(245, 179, 66, 0.9);
+  background: rgba(28, 21, 10, 0.9);
+  animation: drDisasterWarningPulse 1.2s ease-in-out infinite;
+}
+.dr-disaster-alert-banner.is-active {
+  color: #ffe4e2;
+  border-color: rgba(235, 87, 87, 0.95);
+  background: rgba(54, 12, 14, 0.92);
+  box-shadow: 0 4px 20px rgba(180, 32, 32, 0.32);
+}
+.dr-disaster-alert-banner.is-aftermath {
+  color: #d6cfc2;
+  border-color: rgba(168, 154, 132, 0.55);
+  background: rgba(22, 21, 20, 0.88);
+}
+.dr-disaster-alert-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.dr-disaster-alert-headline {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dr-disaster-alert-advisory {
+  font-weight: 500;
+  opacity: 0.92;
+}
+.dr-disaster-alert-dist {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+@keyframes drDisasterWarningPulse {
+  0%, 100% {
+    border-color: rgba(245, 179, 66, 0.95);
+    box-shadow: 0 0 0 0 rgba(245, 179, 66, 0.38);
+  }
+  50% {
+    border-color: rgba(245, 179, 66, 0.45);
+    box-shadow: 0 0 0 4px rgba(245, 179, 66, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dr-disaster-alert-banner.is-warning {
+    animation: none;
+  }
+}
 /* ─── v0.9.9 Tactical Hazard Callouts, Quick-Winch & Live Skill Chain ─── */
 .dr-tactical-hazard-pill {
   display: inline-flex;

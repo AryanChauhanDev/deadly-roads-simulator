@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import type { ImmobilizedReason, RecoveryStatus } from '../physics/RecoverySystem.ts';
 import type { EconomyConfigSpec } from '../schemas/index.ts';
 
@@ -7,6 +7,7 @@ export interface RecoveryModalProps {
   recoveryStatus: RecoveryStatus;
   credits: number;
   economy: EconomyConfigSpec;
+  dropDepthM?: number;
   onWinchRecover: () => void;
   onTowRecover: () => void;
   onClose?: () => void;
@@ -36,11 +37,39 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
   recoveryStatus,
   credits,
   economy,
+  dropDepthM,
   onWinchRecover,
   onTowRecover,
   onClose,
 }) => {
-  if (!isOpen && !recoveryStatus.immobilized) return null;
+  const isVisible = isOpen || recoveryStatus.immobilized;
+  const canDismiss = !recoveryStatus.immobilized && Boolean(onClose);
+
+  useEffect(() => {
+    if (!isVisible) return;
+    const handler = (ev: KeyboardEvent) => {
+      if (ev.repeat) return;
+      if (ev.code === 'Enter' || ev.code === 'Digit1') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        onWinchRecover();
+      } else if (ev.code === 'Digit2' || ev.code === 'KeyT') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        onTowRecover();
+      } else if (ev.code === 'Escape' && canDismiss && onClose) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handler, true);
+    return () => {
+      window.removeEventListener('keydown', handler, true);
+    };
+  }, [isVisible, canDismiss, onWinchRecover, onTowRecover, onClose]);
+
+  if (!isVisible) return null;
 
   const reasonInfo = recoveryStatus.reason
     ? REASON_LABELS[recoveryStatus.reason]
@@ -49,7 +78,10 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
         detail: 'Select Winch to pull onto the nearest road centerline or Tow to Baltal Base Garage.',
       };
 
-  const canDismiss = !recoveryStatus.immobilized && Boolean(onClose);
+  const responderName = 'BRO Himalayan Heavy Crane Unit';
+  const showCustomResponder = Boolean(
+    recoveryStatus.responder && recoveryStatus.responder !== responderName,
+  );
 
   return (
     <div
@@ -82,7 +114,15 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
             {reasonInfo.detail}
           </p>
 
-          {recoveryStatus.responder && <strong>{recoveryStatus.responder}</strong>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            <span className="dr-badge dr-badge-amber">{responderName}</span>
+            {showCustomResponder && <strong>{recoveryStatus.responder}</strong>}
+            {typeof dropDepthM === 'number' && dropDepthM > 0.5 && (
+              <span className="dr-badge dr-badge-danger dr-mono">
+                Drop: {Math.round(dropDepthM)} m below road
+              </span>
+            )}
+          </div>
           <div className="dr-card">
             <div className="dr-row-between">
               <div>
@@ -97,7 +137,7 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
                 data-testid="recovery-winch-btn"
                 onClick={onWinchRecover}
               >
-                Winch ({economy.winchRecoveryFee} CR)
+                [Enter] Winch ({economy.winchRecoveryFee} CR)
               </button>
             </div>
           </div>
@@ -116,7 +156,7 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
                 data-testid="recovery-tow-btn"
                 onClick={onTowRecover}
               >
-                Tow ({economy.towRecoveryFee} CR)
+                [2] Tow ({economy.towRecoveryFee} CR)
               </button>
             </div>
           </div>

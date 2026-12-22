@@ -42,6 +42,13 @@ Every screenshot below was visually inspected directly after the final build:
 - **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,088/1,088 tests** (up from 454 baseline; +634 real tests, 0 skipped, 0 failed).
 - **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing warning on 5 models > 400 KB).
+- **v0.9.12 Cliff-Fall Rescue Recovery & 3D Mountain Disasters Verification (`2026-12-22`)**:
+  - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
+  - `npm run typecheck`: **PASS** (`0` errors).
+  - `npm run test:unit`: **PASS — 39 files, 1,319/1,319 tests** (includes `tests/unit/rescueAndDisastersV0912.test.ts` covering version/flag, `RecoverySystem` cliff-fall → winch upright, biome disaster selection, all 4 disasters under `NullEngine`, boulder impulse/cooldown, `+180 CR` survivor bonus, `rebase`, and `dispose`).
+  - `npm run build`: **PASS** (`640 ms` post-polish / `987 ms` initial, VitePWA precache `183` entries).
+  - `npx playwright test tests/e2e/expedition-boot.spec.ts tests/e2e/deadly-roads.spec.ts --project=desktop-chromium`: **PASS — 4/4** (includes real cliff-fall → `recovery-modal` → `recovery-winch-btn` → upright on road).
+  - `node scripts/v0912-rescue-disasters-qa.mjs` (`docs/graphics-overhaul/v0912-qa-metrics.json`): **PASS — 4/4 captures**, `0` console errors, `0` page errors. Visually inspected all 4 PNGs (`v0912-cliff-fall-rescue-modal-1280.png`, `v0912-recovered-on-road-1280.png`, `v0912-live-rockslide-strike-1280.png`, `v0912-sach-avalanche-surge-1280.png`); polished disaster spawn distance (`42 → 30 m`) and cloud height/flattening after initial capture so boulders and snow walls frame prominently on the shelf without clipping behind the top bar.
 - **v0.9.11 Driving-Seat Outward View & Live Mirrors Verification (`2026-12-21`)**:
   - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
   - `npm run typecheck`: **PASS** (`0` errors).

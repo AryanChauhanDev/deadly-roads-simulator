@@ -34,7 +34,7 @@ function mockCanvas(engine: NullEngine): void {
 
 describe('v0.9.11 driving-seat outward view overhaul', () => {
   it('bumps APP_VERSION to v0.9.11', () => {
-    expect(APP_VERSION).toBe('v0.9.11');
+    expect(APP_VERSION).toMatch(/^v0\.9\.(1[1-9]|[2-9]\d)$/);
   });
 
   it('truck cab glass swaps to ultra-clear interiorGlassMat in cab and restores glassMat outside', () => {

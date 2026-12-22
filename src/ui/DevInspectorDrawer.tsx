@@ -5,6 +5,7 @@ export interface DevInspectorDrawerProps {
   isOpen: boolean;
   snapshot: DeadlyRoadsDebugSnapshot;
   onTriggerRockfall: (zoneId: string) => void;
+  onTriggerDisaster?: (kind: 'rockslide' | 'avalanche' | 'mudslide' | 'tremor') => void;
   onClearAllRockfalls: () => void;
   onSetWeather: (weather: WeatherId) => void;
   onSetTimeOfDay: (hours: number) => void;
@@ -17,6 +18,7 @@ export const DevInspectorDrawer: React.FC<DevInspectorDrawerProps> = ({
   isOpen,
   snapshot,
   onTriggerRockfall,
+  onTriggerDisaster,
   onClearAllRockfalls,
   onSetWeather,
   onSetTimeOfDay,
@@ -126,6 +128,42 @@ export const DevInspectorDrawer: React.FC<DevInspectorDrawerProps> = ({
             >
               Clear All Rockfalls
             </button>
+            {onTriggerDisaster && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 2 }}>
+                <button
+                  type="button"
+                  className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                  data-testid="inspector-trigger-rockslide"
+                  onClick={() => onTriggerDisaster('rockslide')}
+                >
+                  Rockslide
+                </button>
+                <button
+                  type="button"
+                  className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                  data-testid="inspector-trigger-avalanche"
+                  onClick={() => onTriggerDisaster('avalanche')}
+                >
+                  Avalanche
+                </button>
+                <button
+                  type="button"
+                  className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                  data-testid="inspector-trigger-mudslide"
+                  onClick={() => onTriggerDisaster('mudslide')}
+                >
+                  Mudslide
+                </button>
+                <button
+                  type="button"
+                  className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                  data-testid="inspector-trigger-tremor"
+                  onClick={() => onTriggerDisaster('tremor')}
+                >
+                  Tremor
+                </button>
+              </div>
+            )}
           </div>
 
           <div style={{ marginTop: 8 }}>

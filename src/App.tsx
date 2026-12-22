@@ -168,9 +168,28 @@ export const App: React.FC = () => {
   // Enforce strict modal input isolation (§24.6 / §24.8): modals never leak inputs to vehicle.
   useEffect(() => {
     controllerRef.current?.setModalInputLock(
-      garageOpen || settingsOpen || worldMapOpen || touchEditorOpen || tutorialOpen || recoveryOpen,
+      garageOpen ||
+        settingsOpen ||
+        worldMapOpen ||
+        touchEditorOpen ||
+        tutorialOpen ||
+        recoveryOpen ||
+        Boolean(
+          RECOVERY_DIALOG_ENABLED &&
+            !uiState?.inMenu &&
+            uiState?.recoveryStatus.immobilized,
+        ),
     );
-  }, [garageOpen, settingsOpen, worldMapOpen, touchEditorOpen, tutorialOpen, recoveryOpen]);
+  }, [
+    garageOpen,
+    settingsOpen,
+    worldMapOpen,
+    touchEditorOpen,
+    tutorialOpen,
+    recoveryOpen,
+    uiState?.inMenu,
+    uiState?.recoveryStatus.immobilized,
+  ]);
 
   const inMenuRef = useRef(true);
   inMenuRef.current = uiState?.inMenu ?? true;
@@ -562,6 +581,7 @@ export const App: React.FC = () => {
                 accessibility={uiState.saveGame.accessibility}
                 actionFeedback={uiState.actionFeedback}
                 tacticalStatus={uiState.tacticalStatus}
+                activeDisaster={uiState.activeDisaster ?? null}
                 onToggleQuickWinch={handleToggleQuickWinch}
                 swUpdatePending={swUpdatePending}
                 touchControlsActive={touchControlsActive}
@@ -637,6 +657,7 @@ export const App: React.FC = () => {
                   onGearDown={handleGearDown}
                   onCycleCamera={handleCycleCamera}
                   onOpenMenu={handleOpenMenu}
+                  onOpenRecovery={RECOVERY_DIALOG_ENABLED ? handleOpenRecovery : undefined}
                   onRecenterTilt={handleRecenterTilt}
                 />
               )}
@@ -775,10 +796,11 @@ export const App: React.FC = () => {
             onClose={closeTutorial}
           />
 
-          {RECOVERY_DIALOG_ENABLED && (
+          {RECOVERY_DIALOG_ENABLED && !uiState.inMenu && (
             <RecoveryModal
-              isOpen={recoveryOpen && !uiState.inMenu}
+              isOpen={recoveryOpen}
               recoveryStatus={uiState.recoveryStatus}
+              dropDepthM={uiState.recoveryDropDepthM ?? 0}
               credits={uiState.saveGame.credits}
               economy={ECONOMY_CONFIG}
               onWinchRecover={() => {
@@ -797,6 +819,7 @@ export const App: React.FC = () => {
             isOpen={inspectorOpen}
             snapshot={uiState.debugSnapshot}
             onTriggerRockfall={(zoneId) => ctrl?.triggerRockfall(zoneId)}
+            onTriggerDisaster={(kind) => ctrl?.triggerMountainDisaster(kind)}
             onClearAllRockfalls={() => ctrl?.clearAllRockfalls()}
             onSetWeather={(w) => ctrl?.setWeather(w)}
             onSetTimeOfDay={(h) => ctrl?.setTimeOfDay(h)}

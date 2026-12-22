@@ -12,6 +12,7 @@ import type {
 } from '../schemas/index.ts';
 import type { ActionFeedbackNotice, MinimapData } from '../game/GameController.ts';
 import type { TacticalStatusSnapshot } from '../game/DrivingFunDirector.ts';
+import type { ActiveDisasterSnapshot } from '../world/MountainDisasterDirector.ts';
 import {
   formatActionPrimaryKey,
   getActionCapability,
@@ -58,6 +59,7 @@ export interface GameplayHudProps {
   accessibility: AccessibilitySettings;
   actionFeedback?: ActionFeedbackNotice | null;
   tacticalStatus?: TacticalStatusSnapshot;
+  activeDisaster?: ActiveDisasterSnapshot | null;
   onToggleQuickWinch?: () => void;
   swUpdatePending?: boolean;
   touchControlsActive?: boolean;
@@ -151,6 +153,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   accessibility,
   actionFeedback = null,
   tacticalStatus,
+  activeDisaster = null,
   onToggleQuickWinch,
   swUpdatePending = false,
   touchControlsActive = false,
@@ -499,17 +502,18 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
           >
             QA
           </button>
-          {onOpenRecovery && (
-            <button
-              type="button"
-              className="dr-hud-icon-btn"
-              data-testid="hud-recovery-btn"
-              onClick={onOpenRecovery}
-              title="Recovery Options (R)"
-            >
-              Recover
-            </button>
-          )}
+          {onOpenRecovery &&
+            (cliffDanger || Math.abs(vehicle.rollDeg) > 25 || Math.abs(vehicle.pitchDeg) > 32) && (
+              <button
+                type="button"
+                className="dr-hud-icon-btn"
+                data-testid="hud-recovery-btn"
+                onClick={onOpenRecovery}
+                title="Recovery Options (R)"
+              >
+                Rescue
+              </button>
+            )}
           <button
             type="button"
             className="dr-hud-icon-btn dr-hud-menu-primary"
@@ -525,6 +529,27 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
 
       {/* Reserved Upper-Center Warning Band (never overlaps central vanishing point) */}
       <div className="dr-hud-warning-band" aria-live="polite">
+        {activeDisaster &&
+          (activeDisaster.phase === 'warning' ||
+            activeDisaster.phase === 'active' ||
+            (activeDisaster.phase === 'aftermath' && activeDisaster.distanceAheadM < 36)) && (
+            <div
+              className={`dr-disaster-alert-banner is-${activeDisaster.phase}`}
+              role="alert"
+              data-testid="hud-disaster-alert"
+            >
+              <IconHazard size={15} />
+              <div className="dr-disaster-alert-body">
+                <span className="dr-disaster-alert-headline">{activeDisaster.headline}</span>
+                <span className="dr-disaster-alert-advisory">{activeDisaster.advisory}</span>
+              </div>
+              {activeDisaster.distanceAheadM > 1 && (
+                <span className="dr-disaster-alert-dist dr-mono">
+                  {Math.round(activeDisaster.distanceAheadM)} m
+                </span>
+              )}
+            </div>
+          )}
         {tacticalStatus?.activeHazard && !cliffFall && (
           <div
             className={`dr-tactical-hazard-pill${tacticalStatus.activeHazard.inCleanLine ? ' is-clean' : ''}`}
@@ -564,6 +589,17 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
           <div className="dr-cliff-fall-banner" role="alert" data-testid="hud-cliff-fall-warning">
             <IconHazard size={16} />
             <span>OFF CLIFF EDGE — BRAKE AND STEER TOWARD MOUNTAIN WALL</span>
+            {onOpenRecovery && (
+              <button
+                type="button"
+                className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                data-testid="hud-cliff-rescue-btn"
+                style={{ pointerEvents: 'auto' }}
+                onClick={onOpenRecovery}
+              >
+                Rescue (R)
+              </button>
+            )}
           </div>
         )}
         {!cliffFall && blockedNotice && (

@@ -194,6 +194,7 @@ export interface MobileTouchControlsProps {
   onGearDown?: () => void;
   onCycleCamera: () => void;
   onOpenMenu?: () => void;
+  onOpenRecovery?: () => void;
   onRecenterTilt?: () => void;
 }
 
@@ -269,6 +270,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   onGearDown,
   onCycleCamera,
   onOpenMenu,
+  onOpenRecovery,
   onRecenterTilt,
 }) => {
   const [isTouchDevice, setIsTouchDevice] = useState(detectTouchDevice);
@@ -987,6 +989,17 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             >
               <IconDoors size={18} />
               <span>Doors</span>
+            </button>
+          )}
+          {onOpenRecovery && (
+            <button
+              type="button"
+              className="dr-touch-drawer-btn"
+              data-testid="touch-recovery-btn"
+              aria-label="Open recovery rescue dispatch"
+              {...tapAction('recovery', onOpenRecovery)}
+            >
+              <span>Rescue</span>
             </button>
           )}
           <button
