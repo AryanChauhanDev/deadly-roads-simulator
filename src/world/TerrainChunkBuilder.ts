@@ -2,7 +2,6 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import '@babylonjs/core/Physics/v2/physicsEngineComponent';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { PhysicsMotionType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
@@ -578,23 +577,67 @@ export class TerrainChunkBuilder {
     parent: Mesh,
     chunkId: string,
   ): Mesh {
-    const fordMesh = MeshBuilder.CreateBox(
-      `${chunkId}_${ford.id}`,
-      {
-        width: ford.widthM * 1.35,
-        height: 0.05,
-        depth: ford.lengthM * 0.92,
-      },
-      this.scene,
-    );
+    // Slope-following water ribbon (instead of a flat horizontal box that juts
+    // out of steep 10-14% mountain roads like a giant cyan guardrail).
+    const rows = 10;
+    const cols = 2;
+    const halfLen = ford.lengthM * 0.48;
+    const halfW = ford.widthM * 0.56;
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+
+    const horizLen = Math.max(1e-4, Math.hypot(ford.tangent.x, ford.tangent.z));
+    const tx = ford.tangent.x / horizLen;
+    const tz = ford.tangent.z / horizLen;
+    const rx = ford.right.x;
+    const rz = ford.right.z;
+
+    for (let r = 0; r <= rows; r++) {
+      const v = r / rows;
+      const along = (v - 0.5) * (halfLen * 2);
+      const centerX = ford.centerWorldPos.x + tx * along;
+      const centerZ = ford.centerWorldPos.z + tz * along;
+      const centerY = this.heightField.sampleGroundHeight(centerX, centerZ) + 0.08;
+      // Taper depth softly at entry/exit ends so water merges smoothly into dirt.
+      const endFade = Math.sin(v * Math.PI);
+      const waterY = centerY - 0.04 + endFade * 0.05;
+
+      for (let c = 0; c <= cols; c++) {
+        const u = c / cols;
+        const lat = (u - 0.5) * (halfW * 2);
+        const wx = centerX + rx * lat;
+        const wz = centerZ + rz * lat;
+        const groundAtEdge = this.heightField.sampleGroundHeight(wx, wz);
+        // Never poke more than 0.14 m above local terrain bank so edges hug the shelf.
+        const wy = Math.min(waterY, groundAtEdge + 0.12);
+
+        positions.push(wx - chunkCenter.x, wy - chunkCenter.y, wz - chunkCenter.z);
+        normals.push(0, 1, 0);
+        uvs.push(u, v * Math.max(1, ford.lengthM / 8));
+      }
+    }
+
+    const stride = cols + 1;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const a = r * stride + c;
+        const b = a + 1;
+        const d = a + stride;
+        const e = d + 1;
+        indices.push(a, d, b, b, d, e);
+      }
+    }
+
+    const fordMesh = new Mesh(`${chunkId}_${ford.id}`, this.scene);
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.normals = normals;
+    vd.uvs = uvs;
+    vd.indices = indices;
+    vd.applyToMesh(fordMesh, false);
     fordMesh.parent = parent;
-    fordMesh.position.set(
-      ford.centerWorldPos.x - chunkCenter.x,
-      ford.waterSurfaceY - chunkCenter.y,
-      ford.centerWorldPos.z - chunkCenter.z,
-    );
-    const yaw = Math.atan2(ford.tangent.x, ford.tangent.z);
-    fordMesh.rotationQuaternion = Quaternion.FromEulerAngles(0, yaw, 0);
     fordMesh.material = this.materials.waterCrossingMaterial;
     fordMesh.isPickable = false;
     fordMesh.receiveShadows = true;

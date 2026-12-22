@@ -536,17 +536,17 @@ export class MountainDisasterDirector {
 
     if (this.cloudMat) {
       if (kind === 'avalanche') {
-        this.cloudMat.diffuseColor.set(0.95, 0.97, 1.0);
-        this.cloudMat.emissiveColor.set(0.32, 0.36, 0.42);
-        this.cloudMat.alpha = 0.54;
+        this.cloudMat.diffuseColor.set(0.92, 0.95, 0.98);
+        this.cloudMat.emissiveColor.set(0.14, 0.17, 0.21);
+        this.cloudMat.alpha = 0.5;
       } else if (kind === 'mudslide') {
-        this.cloudMat.diffuseColor.set(0.36, 0.27, 0.19);
-        this.cloudMat.emissiveColor.set(0.08, 0.05, 0.03);
-        this.cloudMat.alpha = 0.52;
+        this.cloudMat.diffuseColor.set(0.28, 0.21, 0.14);
+        this.cloudMat.emissiveColor.set(0.01, 0.008, 0.005);
+        this.cloudMat.alpha = 0.42;
       } else {
-        this.cloudMat.diffuseColor.set(0.76, 0.72, 0.67);
-        this.cloudMat.emissiveColor.set(0.18, 0.16, 0.14);
-        this.cloudMat.alpha = 0.48;
+        this.cloudMat.diffuseColor.set(0.68, 0.64, 0.58);
+        this.cloudMat.emissiveColor.set(0.04, 0.035, 0.03);
+        this.cloudMat.alpha = 0.44;
       }
     }
   }

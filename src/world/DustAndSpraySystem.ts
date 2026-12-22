@@ -133,7 +133,8 @@ export class DustAndSpraySystem {
     this.material.pointsCloud = true;
     this.material.setFloat('uPixelScale', 900);
     this.mesh.material = this.material;
-    this.mesh.renderingGroupId = 2;
+    // Keep in rendering group 0 so dust/spray respects scene depth occlusion.
+    this.mesh.renderingGroupId = 0;
   }
 
   public setQuality(quality: number): void {

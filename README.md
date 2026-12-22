@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.13-D5B278?style=for-the-badge" alt="Build v0.9.13" />
-<img src="https://img.shields.io/badge/tests-1%2C325%20passing-brightgreen?style=for-the-badge" alt="1,325 tests passing" />
-<img src="https://img.shields.io/badge/E2E-4%2F4%20desktop%20%2B%20v0.9.13%20AI%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.13 AI QA passing" />
+<img src="https://img.shields.io/badge/build-v0.9.14-D5B278?style=for-the-badge" alt="Build v0.9.14" />
+<img src="https://img.shields.io/badge/tests-1%2C326%20passing-brightgreen?style=for-the-badge" alt="1,326 tests passing" />
+<img src="https://img.shields.io/badge/E2E-4%2F4%20desktop%20%2B%20v0.9.14%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.14 QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -27,6 +27,9 @@
 
 Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
+| **Clean Yungas Cab View (`v0.9.14`, Zero X-Ray Tracks / Cyan Shelf)** | **Yungas Chase — Oncoming AI Truck (`v0.9.14`, True Steering)** |
+| --- | --- |
+| ![Clean Yungas Cab v0.9.14](docs/graphics-overhaul/screenshots/v0914-yungas-cab-clean-1280.png) | ![Yungas Chase Oncoming AI v0.9.14](docs/graphics-overhaul/screenshots/v0914-yungas-tracks-ford-chase-1280.png) |
 | **Grounded AI Truck — Flush Tires on Cliff Shelf (`v0.9.13`)** | **Grounded Wildlife & Terrain Shelf (`v0.9.13`, `ΔY 0.27 m`)** |
 | --- | --- |
 | ![Grounded AI Truck v0.9.13](docs/graphics-overhaul/screenshots/v0913-ai-traffic-grounded-1280.png) | ![Grounded Wildlife v0.9.13](docs/graphics-overhaul/screenshots/v0913-wildlife-grounded-1280.png) |
@@ -89,7 +92,12 @@ Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.13` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.14` marker).*
+- **What's New in `v0.9.14` (True Ackermann AI Steering + Track/Water/Mudslide Visual Fixes):**
+  - **True Bicycle-Model Ackermann AI Steering (`TrafficAISystem`):** Replaced direct lateral shifting with true front-wheel steering physics — visible front wheels crank up to `±30°`, heading yaw turns via `(speed / wheelbase) * tan(steer)`, oncoming `-Z` and reversing directions compute accurate left/right arcs, and lateral movement comes **strictly** from `sin(headingYaw) * speed * direction * dt` (zero sideways sliding!).
+  - **Fixed X-Ray Tire Tracks & Dust (`TyreTrackSystem`, `DustAndSpraySystem`):** Moved both meshes from `renderingGroupId = 1/2` (which cleared Babylon's depth buffer and drew tracks right across the windshield, dashboard, hood, and box-truck roof) back to **`renderingGroupId = 0`** so depth occlusion works properly.
+  - **Fixed Stretched Cyan Water Shelf (`TerrainChunkBuilder`, `HeroRouteDetail`):** Replaced the flat horizontal `buildWaterFordMesh` box (which poked horizontally out of steep 10–14% mountain slopes) with a **10-row slope-following curved water ribbon** hugging local terrain banks, and tilted crossing foam streaks to match slope pitch.
+  - **Grounded Matte Mudslide Plumes (`MountainDisasterDirector`):** Toned down emissive glow on mudslide/dust clouds so they blend naturally into mountain earth instead of glowing pancakes.
 - **What's New in `v0.9.13` (AI Grounding & Real-Life Traffic Passing Overhaul):**
   - **Zero Floating Animals & Villagers (`PedestrianAndWildlifeAI`):** Removed the sky-launch flee bug (`y += 0.35 * speed * dt`), wired `MountainHeightField` directly into `LivingWorldEngine` (shared with traffic), added walkable inner-terrace spawning, per-frame terrain grounding (`-0.04 m` foot tuck), slope-pitch alignment, and slope-gradient caps (`<= 37°`, `maxWildlifeYDeltaM: 8.77 m → 0.27 m` while actively fleeing from the horn).
   - **Zero Floating AI Cars, Trucks & Buses (`TrafficAISystem` + `AIMeshFactory`):** Added 4-wheel terrain contact plane sampling across roadbeds, passing bays, and river ford dips, refreshed GLB bounding boxes before computing ground offset (`-0.02 m` tread tuck), and clamped non-pushed AI tires safely onto the road shelf.

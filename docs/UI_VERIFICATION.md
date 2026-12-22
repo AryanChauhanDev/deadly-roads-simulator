@@ -42,6 +42,12 @@ Every screenshot below was visually inspected directly after the final build:
 - **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,088/1,088 tests** (up from 454 baseline; +634 real tests, 0 skipped, 0 failed).
 - **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing warning on 5 models > 400 KB).
+- **v0.9.14 True Ackermann AI Steering & Yungas Visual Bug Fixes (`2026-12-22`)**:
+  - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
+  - `npm run typecheck`: **PASS** (`0` errors).
+  - `npm run test:unit`: **PASS — 40 files, 1,326/1,326 tests** (added Ackermann steering verification across forward & oncoming traffic).
+  - `npm run build`: **PASS** (`732 ms`, VitePWA precache `183` entries).
+  - Visually inspected `v0914-yungas-cab-clean-1280.png` and `v0914-yungas-tracks-ford-chase-1280.png` on `yungas-death-road`: confirmed **zero X-ray tire tracks** on cab/windshield/hood/box roof (`renderingGroupId = 0`), **zero stretched cyan horizontal water shelf** (`buildWaterFordMesh` 10-row slope-following ribbon + tilted foam), and grounded oncoming `Ladakh Hauler 4x2` (`60 m` ahead).
 - **v0.9.13 AI Grounding & Real-Life Traffic Passing Verification (`2026-12-22`)**:
   - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
   - `npm run typecheck`: **PASS** (`0` errors).

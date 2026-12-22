@@ -636,48 +636,70 @@ export class TrafficAISystem implements IAICollisionProbe {
       agent.hornActive = hornActive;
       agent.targetLateralOffsetM = targetLat;
 
-      // Smooth real-life lateral steering coupled to actual wheel speed:
-      // - Never crab-walks sideways magically while stationary (speed ≈ 0).
-      // - Turns nose into the lane shift (headingYawRad) and counter-steers when reversing.
-      const prevLat = agent.lateralOffsetM;
+      // TRUE bicycle-model Ackermann steering (ZERO magic sideways sliding!):
+      // 1. Pick a target nose heading angle pointing smoothly toward targetLateralOffsetM.
+      // 2. Steer the visible front wheels (steerAngleRad) to turn the body onto that heading.
+      // 3. Advance lateral position ONLY from sin(headingYawRad) * signedSpeed * dt.
       const latDiff = agent.targetLateralOffsetM - agent.lateralOffsetM;
       const absSpeed = Math.abs(agent.speedMs);
-      const canSteerLat = absSpeed > 0.06 || Math.abs(agent.pushLatVelMs) > 0.08;
-      if (canSteerLat) {
-        const maxLatRate = Math.min(1.65, Math.max(0.28, absSpeed * 0.44));
-        const latStep = Math.min(Math.abs(latDiff), maxLatRate * safeDt);
-        agent.lateralOffsetM += Math.sign(latDiff) * latStep;
+      const wheelbaseM = Math.max(2.6, agent.lengthM * 0.62);
+      const travelSign = agent.speedMs >= 0 ? 1 : -1;
+
+      if (absSpeed > 0.08) {
+        // Desired nose yaw relative to road travel direction.
+        // Multiply by agent.direction so oncoming traffic (-Z) turns its nose toward world +X/-X accurately.
+        const desiredHeadingRad = Math.max(
+          -0.36,
+          Math.min(0.36, latDiff * 0.34 * travelSign * agent.direction),
+        );
+        const headingErr = desiredHeadingRad - agent.headingYawRad;
+        // Front wheels crank smoothly up to ±30° (0.52 rad) proportional to heading error.
+        const targetSteerRad = Math.max(
+          -0.52,
+          Math.min(0.52, headingErr * 2.2 * travelSign),
+        );
+        agent.steerAngleRad +=
+          (targetSteerRad - agent.steerAngleRad) * (1 - Math.exp(-10 * safeDt));
+
+        // Integrate yaw angle via kinematic bicycle model (turn rate scales with real speed).
+        const yawRateRadS = (agent.speedMs / wheelbaseM) * Math.tan(agent.steerAngleRad);
+        agent.headingYawRad = Math.max(
+          -0.42,
+          Math.min(0.42, agent.headingYawRad + yawRateRadS * safeDt),
+        );
+
+        // Lateral displacement strictly comes from actual steered motion along the arc.
+        const latDelta = Math.sin(agent.headingYawRad) * agent.speedMs * agent.direction * safeDt;
+        const maxLatDelta = Math.abs(latDiff) + 0.04;
+        if (Math.sign(latDelta) === Math.sign(latDiff) && Math.abs(latDelta) > maxLatDelta) {
+          agent.lateralOffsetM = agent.targetLateralOffsetM;
+          agent.headingYawRad *= Math.exp(-8 * safeDt);
+        } else {
+          agent.lateralOffsetM += latDelta;
+        }
+      } else {
+        // Stationary: zero lateral slide; relax wheels subtly when stopped.
+        agent.steerAngleRad *= Math.exp(-3.5 * safeDt);
       }
+
       // Keep non-pushed cruising/passing AI tires firmly on the road shelf (never overhanging cliff abyss).
       if (Math.abs(agent.pushLatVelMs) <= 0.05) {
         const halfRoad = sample.widthM * 0.5;
         const halfVeh = agent.widthM * 0.5;
         if (sample.cliffSide === 'right') {
           const maxValleyLat = Math.max(0, halfRoad - halfVeh + 0.08);
-          agent.lateralOffsetM = Math.min(agent.lateralOffsetM, maxValleyLat);
+          if (agent.lateralOffsetM > maxValleyLat) {
+            agent.lateralOffsetM = maxValleyLat;
+            agent.headingYawRad = Math.min(0, agent.headingYawRad);
+          }
         } else if (sample.cliffSide === 'left') {
           const maxValleyLat = Math.max(0, halfRoad - halfVeh + 0.08);
-          agent.lateralOffsetM = Math.max(agent.lateralOffsetM, -maxValleyLat);
+          if (agent.lateralOffsetM < -maxValleyLat) {
+            agent.lateralOffsetM = -maxValleyLat;
+            agent.headingYawRad = Math.max(0, agent.headingYawRad);
+          }
         }
       }
-      const actualLatVelMs = (agent.lateralOffsetM - prevLat) / safeDt;
-      const desiredSteerRad = Math.max(-0.42, Math.min(0.42, latDiff * 0.36));
-      agent.steerAngleRad += (desiredSteerRad - agent.steerAngleRad) * (1 - Math.exp(-8.5 * safeDt));
-
-      const targetHeadingYawRad =
-        absSpeed > 0.25 && Math.abs(actualLatVelMs) > 0.03
-          ? Math.max(
-              -0.32,
-              Math.min(
-                0.32,
-                Math.atan2(actualLatVelMs, Math.max(1.8, absSpeed)) *
-                  (agent.speedMs >= 0 ? 1 : -1) *
-                  agent.direction,
-              ),
-            )
-          : 0;
-      agent.headingYawRad +=
-        (targetHeadingYawRad - agent.headingYawRad) * (1 - Math.exp(-7.5 * safeDt));
 
       // Advance along spline (positive = travel direction, negative = smooth spline reversing)
       const deltaMeters = (agent.speedMs + agent.pushLongVelMs) * safeDt;

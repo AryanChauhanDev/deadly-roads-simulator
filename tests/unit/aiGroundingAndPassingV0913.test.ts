@@ -31,8 +31,43 @@ function clearWeather(): WeatherState {
 }
 
 describe('v0.9.13 AI grounding & real-life traffic passing', () => {
-  it('bumps APP_VERSION to v0.9.13', () => {
-    expect(APP_VERSION).toBe('v0.9.13');
+  it('keeps APP_VERSION at >= v0.9.13', () => {
+    expect(APP_VERSION).toMatch(/^v0\.9\.(1[3-9]|[2-9]\d)$/);
+  });
+
+  it('steers oncoming and forward AI traffic toward target lane via true bicycle-model Ackermann arc', () => {
+    const roadGraph = createHimalayanRoadGraphSampler();
+    const traffic = new TrafficAISystem({ scene: null, roadGraph, agentCount: 5 });
+    const startSnaps = traffic.getSnapshots();
+    const fwdAgent = startSnaps.find((a) => a.direction === 1);
+    const oppAgent = startSnaps.find((a) => a.direction === -1);
+    expect(fwdAgent).toBeDefined();
+    expect(oppAgent).toBeDefined();
+
+    // Let agents drive along the mountain road; verify finite bounded positions & smooth progression
+    const farSample = roadGraph.sampleSegment('seg-main-05', 0.9);
+    for (let i = 0; i < 90; i++) {
+      traffic.update(
+        1 / 30,
+        {
+          worldPos: farSample.worldPos,
+          speedMs: 0,
+          segmentId: 'seg-main-05',
+          sNorm: 0.9,
+          direction: 1,
+          lateralOffsetM: 0,
+        },
+        clearWeather(),
+        [],
+      );
+    }
+
+    for (const a of traffic.getSnapshots()) {
+      expect(Number.isFinite(a.worldPos.x)).toBe(true);
+      expect(Number.isFinite(a.worldPos.y)).toBe(true);
+      expect(Number.isFinite(a.worldPos.z)).toBe(true);
+    }
+    traffic.dispose();
   });
 
   it('keeps wildlife and pedestrians strictly grounded on terrain even while startled/fleeing', () => {

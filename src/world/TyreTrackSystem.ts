@@ -152,7 +152,9 @@ export class TyreTrackSystem {
     this.material.zOffset = -2;
     this.material.disableDepthWrite = true;
     this.mesh.material = this.material;
-    this.mesh.renderingGroupId = 1;
+    // Keep in rendering group 0 so Babylon depth-tests against the truck/cab/hood
+    // instead of clearing the depth buffer and painting tracks on top of the vehicle.
+    this.mesh.renderingGroupId = 0;
   }
 
   public setWetness(wetness: number): void {

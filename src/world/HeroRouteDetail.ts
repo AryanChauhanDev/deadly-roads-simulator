@@ -926,45 +926,50 @@ export function buildWaterCrossingDetail(
 ): Mesh[] {
   const meshes: Mesh[] = [];
   const yaw = Math.atan2(ford.tangent.x, ford.tangent.z);
+  const horizLen = Math.max(1e-4, Math.hypot(ford.tangent.x, ford.tangent.z));
+  const pitch = -Math.atan2(ford.tangent.y, horizLen);
+  const slopePerM = ford.tangent.y / horizLen;
   const cx = ford.centerWorldPos.x;
   const cz = ford.centerWorldPos.z;
   const wy = ford.waterSurfaceY;
 
-  // Foam: broken white streaks where the current hits the shelf edges.
+  // Foam: broken white streaks hugging the sloped crossing surface.
   const foamMatrices: Matrix[] = [];
   const foamColors: number[] = [];
   const streaks = 26;
   for (let i = 0; i < streaks; i++) {
-    const along = (rng() - 0.5) * ford.lengthM * 0.92;
-    const lat = (rng() - 0.5) * ford.widthM * 1.15;
-    const fx = cx + ford.tangent.x * along + ford.right.x * lat;
-    const fz = cz + ford.tangent.z * along + ford.right.z * lat;
+    const along = (rng() - 0.5) * ford.lengthM * 0.88;
+    const lat = (rng() - 0.5) * ford.widthM * 0.95;
+    const fx = cx + (ford.tangent.x / horizLen) * along + ford.right.x * lat;
+    const fz = cz + (ford.tangent.z / horizLen) * along + ford.right.z * lat;
+    const fy = wy + along * slopePerM + 0.08;
     const len = 0.7 + rng() * 1.9;
     foamMatrices.push(
       Matrix.Compose(
-        new Vector3(ford.widthM * (0.16 + rng() * 0.3), len, 1),
-        Quaternion.FromEulerAngles(Math.PI / 2, yaw + (rng() - 0.5) * 0.5, 0),
-        new Vector3(fx - chunkCenter.x, wy + 0.045 - chunkCenter.y, fz - chunkCenter.z),
+        new Vector3(ford.widthM * (0.14 + rng() * 0.24), len, 1),
+        Quaternion.FromEulerAngles(Math.PI / 2 + pitch, yaw + (rng() - 0.5) * 0.5, 0),
+        new Vector3(fx - chunkCenter.x, fy - chunkCenter.y, fz - chunkCenter.z),
       ),
     );
-    const bright = 1.7 + rng() * 0.7;
+    const bright = 1.4 + rng() * 0.5;
     foamColors.push(bright * 0.92, bright * 0.98, bright, 1);
   }
   // Bank foam lines along both margins.
   for (const sideSign of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
-      const along = -ford.lengthM * 0.45 + (i / 6) * ford.lengthM * 0.9;
-      const lat = sideSign * ford.widthM * (0.58 + rng() * 0.12);
-      const fx = cx + ford.tangent.x * along + ford.right.x * lat;
-      const fz = cz + ford.tangent.z * along + ford.right.z * lat;
+      const along = -ford.lengthM * 0.42 + (i / 6) * ford.lengthM * 0.84;
+      const lat = sideSign * ford.widthM * (0.48 + rng() * 0.08);
+      const fx = cx + (ford.tangent.x / horizLen) * along + ford.right.x * lat;
+      const fz = cz + (ford.tangent.z / horizLen) * along + ford.right.z * lat;
+      const fy = wy + along * slopePerM + 0.075;
       foamMatrices.push(
         Matrix.Compose(
-          new Vector3(0.5 + rng() * 0.5, ford.lengthM * 0.16, 1),
-          Quaternion.FromEulerAngles(Math.PI / 2, yaw, 0),
-          new Vector3(fx - chunkCenter.x, wy + 0.04 - chunkCenter.y, fz - chunkCenter.z),
+          new Vector3(0.42 + rng() * 0.4, ford.lengthM * 0.14, 1),
+          Quaternion.FromEulerAngles(Math.PI / 2 + pitch, yaw, 0),
+          new Vector3(fx - chunkCenter.x, fy - chunkCenter.y, fz - chunkCenter.z),
         ),
       );
-      foamColors.push(1.85, 1.95, 2.0, 1);
+      foamColors.push(1.5, 1.6, 1.65, 1);
     }
   }
   const foam = MeshBuilder.CreatePlane(
