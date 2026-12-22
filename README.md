@@ -7,7 +7,7 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/live%20build-v0.9.14-D5B278?style=for-the-badge" alt="Live build v0.9.14" />
+<img src="https://img.shields.io/badge/live%20build-v0.9.15-D5B278?style=for-the-badge" alt="Live build v0.9.15" />
 <img src="https://img.shields.io/badge/tests-1%2C326%20passing-brightgreen?style=for-the-badge" alt="1,326 tests passing" />
 <img src="https://img.shields.io/badge/E2E-4%2F4%20desktop%20%2B%20v0.9.14%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.14 QA passing" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
@@ -20,12 +20,13 @@
 
 <img src="https://raw.githubusercontent.com/AryanChauhanDev/deadly-roads-simulator/muse/graphics-ui-overhaul/docs/graphics-overhaul/screenshots/v0912-sach-avalanche-surge-1280.png" alt="DEADLY ROADS v0.9.12 Sach Pass Snow Avalanche Surge — rolling snow cloud plunging off the cliff edge, active crimson disaster alert, contextual Rescue button" width="100%" />
 
-## Current status (v0.9.14)
+## Current status (v0.9.15)
 
-DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narrow Himalayan cliff roads with **zero guardrails**. The current playable build (`v0.9.14`) is live on GitHub Pages and developed on the `muse/graphics-ui-overhaul` branch; the detailed engineering documentation below describes the foundation systems.
+DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narrow Himalayan cliff roads with **zero guardrails**. The current playable build (`v0.9.15`) is live on GitHub Pages and developed on the `muse/graphics-ui-overhaul` branch; the detailed engineering documentation below describes the foundation systems.
 
 ### What is in the game today
 
+- **Realistic mountain disasters visual overhaul (`v0.9.15`)** — replaced floating low-poly sphere cloud balloons with **soft feathered radial-alpha billboard dust/snow plumes** (hidden during `warning` phases, low on the roadbed) and replaced geometric polyhedral dice with **jagged noise-displaced fractured rock boulders** using matte zero-emissive granite/mud/snow materials.
 - **True Ackermann AI steering & Yungas visual bug fixes (`v0.9.14`)** — replaced direct lateral offset shifting with **kinematic bicycle-model Ackermann steering** (`±30°` front wheels, real `headingYaw` arcs across forward/oncoming/reverse traffic — zero sideways sliding); moved `TyreTrackSystem` & `DustAndSpraySystem` back to **`renderingGroupId = 0`** (eliminating X-ray tracks painted across cab/windshield/roof); replaced the flat horizontal ford water box with a **10-row slope-following ribbon** + tilted foam streaks (eliminating the stretched cyan cliff ribbon); and grounded matte mudslide clouds.
 - **AI grounding & real-life traffic passing (`v0.9.13`)** — fixed flying wildlife & villagers (removed sky-launch flee bug, wired shared `MountainHeightField` grounding, slope-gradient cap `<= 37°`, `maxWildlifeYDeltaM: 0.27 m` while fleeing), fixed floating AI cars/trucks/buses via **4-wheel terrain contact sampling** & refreshed GLB bounding grounding, and upgraded AI passing to **real-life movement** (zero stopped crab-walking, speed-coupled steering, dynamic nose heading yaw, smooth quaternion slerp across segment joins, monotonic deceleration ramps + yield hysteresis, and road-corridor-only creature braking).
 - **Cliff-fall rescue recovery & dynamic 3D mountain disasters (`v0.9.12`)** — re-enabled **Heavy Crane Rescue Recovery** (`RECOVERY_DIALOG_ENABLED = true`) with exact vertical drop readout (`Drop: N m below road`), **`Enter` / `1` Winch**, **`2` / `T` Tow**, **`R`** / contextual HUD **`Rescue`** / inline cliff-warning **`Rescue (R)`** / mobile **`VEH → Rescue`**, plus **`MountainDisasterDirector`** delivering biome-matched **3D rockslides, avalanches, mudslides, and tremors** across all 12 maps (12 pooled meshes, physical boulder-hit impulse, pulsing warning/active/aftermath banners, and `+180 CR` survivor bonus).
@@ -82,7 +83,7 @@ DEADLY ROADS is an original, browser-native heavy-vehicle simulator set on narro
 
 ### Play and run
 
-- **Play now:** https://aryanchauhandev.github.io/deadly-roads-simulator/ (hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.14` version marker).
+- **Play now:** https://aryanchauhandev.github.io/deadly-roads-simulator/ (hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.15` version marker).
 - **Run locally:** `npm ci && npm run build && npm run preview`, then open the local preview URL.
 - **Controls:** WASD/arrows to drive, `C` to cycle cameras or `1`–`6` direct hotkeys (mouse drag to orbit, scroll to zoom, double-click to reset), `Shift+W` for Quick-Winch, `R` / HUD `Rescue` for Heavy Crane recovery (`Enter`/`1` winch, `2`/`T` tow), `M` for World Map, `P` for photo mode, `F9` for the dev inspector (incl. disaster triggers), `Shift+H` to toggle HUD; all driving keys are remappable in `Settings → Controls & Remap`. Multi-touch controls (with a built-in Touch Layout Editor and `VEH → Rescue`) appear automatically on mobile.
 
