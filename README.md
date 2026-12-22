@@ -7,7 +7,7 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.14-D5B278?style=for-the-badge" alt="Build v0.9.14" />
+<img src="https://img.shields.io/badge/build-v0.9.15-D5B278?style=for-the-badge" alt="Build v0.9.15" />
 <img src="https://img.shields.io/badge/tests-1%2C326%20passing-brightgreen?style=for-the-badge" alt="1,326 tests passing" />
 <img src="https://img.shields.io/badge/E2E-4%2F4%20desktop%20%2B%20v0.9.14%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.14 QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
@@ -27,6 +27,9 @@
 
 Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
+| **Clean Tremor Warning Cab (`v0.9.15`, Zero Balloon Cloud)** | **Rockslide Warning Chase (`v0.9.15`, Displaced Rocks)** |
+| --- | --- |
+| ![Realistic Tremor Warning v0.9.15](docs/graphics-overhaul/screenshots/v0915-tremor-realistic-cab-1280.png) | ![Realistic Rockslide Warning v0.9.15](docs/graphics-overhaul/screenshots/v0915-rockslide-realistic-chase-1280.png) |
 | **Clean Yungas Cab View (`v0.9.14`, Zero X-Ray Tracks / Cyan Shelf)** | **Yungas Chase — Oncoming AI Truck (`v0.9.14`, True Steering)** |
 | --- | --- |
 | ![Clean Yungas Cab v0.9.14](docs/graphics-overhaul/screenshots/v0914-yungas-cab-clean-1280.png) | ![Yungas Chase Oncoming AI v0.9.14](docs/graphics-overhaul/screenshots/v0914-yungas-tracks-ford-chase-1280.png) |
@@ -92,7 +95,10 @@ Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.14` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.15` marker).*
+- **What's New in `v0.9.15` (Realistic Mountain Disasters Visual Overhaul):**
+  - **Soft Radial Dust/Snow Plumes (`MountainDisasterDirector`):** Replaced flat low-poly floating `CreateSphere` cloud balloons with soft organic multi-lobe radial alpha **billboard plumes** (`disableDepthWrite = true`, zero emissive washout), hidden during `warning` phases so nothing hovers mid-air before rocks impact, and kept low along the deck (`+0.35 m` max billow).
+  - **Jagged Displaced Rock Boulders:** Replaced geometric polyhedral dice with deterministic **noise-displaced fractured `IcoSphere` boulders** with recomputed normals and matte dark granite/mud/snow materials (zero cartoonish glow).
 - **What's New in `v0.9.14` (True Ackermann AI Steering + Track/Water/Mudslide Visual Fixes):**
   - **True Bicycle-Model Ackermann AI Steering (`TrafficAISystem`):** Replaced direct lateral shifting with true front-wheel steering physics — visible front wheels crank up to `±30°`, heading yaw turns via `(speed / wheelbase) * tan(steer)`, oncoming `-Z` and reversing directions compute accurate left/right arcs, and lateral movement comes **strictly** from `sin(headingYaw) * speed * direction * dt` (zero sideways sliding!).
   - **Fixed X-Ray Tire Tracks & Dust (`TyreTrackSystem`, `DustAndSpraySystem`):** Moved both meshes from `renderingGroupId = 1/2` (which cleared Babylon's depth buffer and drew tracks right across the windshield, dashboard, hood, and box-truck roof) back to **`renderingGroupId = 0`** so depth occlusion works properly.

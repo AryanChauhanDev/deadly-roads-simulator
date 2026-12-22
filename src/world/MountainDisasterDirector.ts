@@ -1,6 +1,9 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import {
@@ -257,6 +260,7 @@ export class MountainDisasterDirector {
   private snowIceMat: StandardMaterial | null = null;
   private mudMat: StandardMaterial | null = null;
   private cloudMat: StandardMaterial | null = null;
+  private cloudTex: DynamicTexture | null = null;
 
   private activeDisaster: ActiveDisasterState | null = null;
   private sequenceCounter = 0;
@@ -296,34 +300,102 @@ export class MountainDisasterDirector {
     );
   }
 
+  private createSoftPlumeTexture(scene: Scene): DynamicTexture | null {
+    if (typeof document === 'undefined' || this.isNullEngine(scene)) return null;
+    try {
+      const tex = new DynamicTexture('v0915-disaster-plume-tex', 128, scene, false);
+      const ctx = tex.getContext();
+      if (!ctx) {
+        tex.dispose();
+        return null;
+      }
+      ctx.clearRect(0, 0, 128, 128);
+      // Multi-lobe organic dust/snow puff so clouds read as volumetric plumes, never solid spheres.
+      const lobes = [
+        [64, 66, 56, 0.52],
+        [44, 70, 38, 0.34],
+        [86, 68, 40, 0.36],
+        [60, 48, 34, 0.32],
+        [72, 82, 34, 0.28],
+      ] as const;
+      for (const [cx, cy, r, a] of lobes) {
+        const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+        grad.addColorStop(0, `rgba(255,255,255,${a})`);
+        grad.addColorStop(0.55, `rgba(245,242,238,${a * 0.45})`);
+        grad.addColorStop(1, 'rgba(240,238,235,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      tex.hasAlpha = true;
+      tex.update(false);
+      return tex;
+    } catch {
+      return null;
+    }
+  }
+
+  private displaceBoulderVertices(mesh: Mesh, seed: number): void {
+    const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
+    const idx = mesh.getIndices();
+    if (!pos || !idx) return;
+    const displaced = new Float32Array(pos.length);
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i];
+      const y = pos[i + 1];
+      const z = pos[i + 2];
+      // Deterministic jagged crag displacement so boulders look fractured, never geometric dice.
+      const n1 = Math.sin(x * 3.7 + seed * 1.9) * Math.cos(y * 4.3 - seed * 0.7) * Math.sin(z * 3.1 + seed);
+      const n2 = Math.cos((x + z) * 5.9 + seed * 2.3) * 0.5;
+      const factor = 0.82 + (n1 * 0.22 + n2 * 0.14);
+      displaced[i] = x * factor;
+      displaced[i + 1] = y * factor * 0.88;
+      displaced[i + 2] = z * factor;
+    }
+    mesh.updateVerticesData(VertexBuffer.PositionKind, displaced);
+    const normals = new Float32Array(displaced.length);
+    VertexData.ComputeNormals(displaced, idx, normals);
+    mesh.updateVerticesData(VertexBuffer.NormalKind, normals);
+    mesh.refreshBoundingInfo(true);
+  }
+
   private initPooledVisuals(scene: Scene): void {
     this.rockMat = new StandardMaterial('v0912-disaster-rock-mat', scene);
-    this.rockMat.diffuseColor = Color3.FromHexString('#5f5850');
-    this.rockMat.specularColor = new Color3(0.14, 0.13, 0.11);
-    this.rockMat.emissiveColor = new Color3(0.05, 0.045, 0.04);
+    this.rockMat.diffuseColor = Color3.FromHexString('#4a433c');
+    this.rockMat.specularColor = new Color3(0.06, 0.055, 0.05);
+    this.rockMat.emissiveColor = Color3.Black();
 
     this.snowIceMat = new StandardMaterial('v0912-disaster-snow-mat', scene);
-    this.snowIceMat.diffuseColor = Color3.FromHexString('#eef4fb');
-    this.snowIceMat.specularColor = new Color3(0.45, 0.5, 0.58);
-    this.snowIceMat.emissiveColor = new Color3(0.18, 0.22, 0.28);
+    this.snowIceMat.diffuseColor = Color3.FromHexString('#dce6f0');
+    this.snowIceMat.specularColor = new Color3(0.18, 0.22, 0.26);
+    this.snowIceMat.emissiveColor = Color3.Black();
 
     this.mudMat = new StandardMaterial('v0912-disaster-mud-mat', scene);
-    this.mudMat.diffuseColor = Color3.FromHexString('#3f2f21');
-    this.mudMat.specularColor = new Color3(0.28, 0.22, 0.16);
-    this.mudMat.emissiveColor = new Color3(0.04, 0.028, 0.018);
+    this.mudMat.diffuseColor = Color3.FromHexString('#36281c');
+    this.mudMat.specularColor = new Color3(0.14, 0.11, 0.08);
+    this.mudMat.emissiveColor = Color3.Black();
 
+    this.cloudTex = this.createSoftPlumeTexture(scene);
     this.cloudMat = new StandardMaterial('v0912-disaster-cloud-mat', scene);
-    this.cloudMat.diffuseColor = new Color3(0.84, 0.85, 0.86);
-    this.cloudMat.emissiveColor = new Color3(0.22, 0.23, 0.24);
+    this.cloudMat.diffuseColor = new Color3(0.72, 0.68, 0.62);
+    this.cloudMat.emissiveColor = new Color3(0.04, 0.035, 0.03);
     this.cloudMat.specularColor = Color3.Black();
-    this.cloudMat.alpha = 0.5;
+    this.cloudMat.backFaceCulling = false;
+    this.cloudMat.disableDepthWrite = true;
+    this.cloudMat.alpha = 0.36;
+    if (this.cloudTex) {
+      this.cloudMat.diffuseTexture = this.cloudTex;
+      this.cloudMat.useAlphaFromDiffuseTexture = true;
+    }
 
     for (let i = 0; i < POOL_BOULDER_COUNT; i++) {
-      const mesh = MeshBuilder.CreatePolyhedron(
+      const mesh = MeshBuilder.CreateIcoSphere(
         `v0912-disaster-boulder-${i}`,
-        { type: i % 2 === 0 ? 1 : 2, size: 1 },
+        { radius: 0.95, subdivisions: 2, flat: true },
         scene,
       );
+      this.displaceBoulderVertices(mesh, (i + 1) * 3.17);
       mesh.material = this.rockMat;
       mesh.isPickable = false;
       mesh.isVisible = false;
@@ -331,11 +403,12 @@ export class MountainDisasterDirector {
     }
 
     for (let i = 0; i < POOL_CLOUD_COUNT; i++) {
-      const mesh = MeshBuilder.CreateSphere(
+      const mesh = MeshBuilder.CreatePlane(
         `v0912-disaster-cloud-${i}`,
-        { diameter: 2, segments: 6 },
+        { width: 2.2, height: 1.5, sideOrientation: Mesh.DOUBLESIDE },
         scene,
       );
+      mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
       mesh.material = this.cloudMat;
       mesh.isPickable = false;
       mesh.isVisible = false;
@@ -462,20 +535,23 @@ export class MountainDisasterDirector {
 
     const clouds: DisasterCloudState[] = [];
     for (let i = 0; i < POOL_CLOUD_COUNT; i++) {
-      const alongOffsetM = (i - 1.5) * 6.2;
-      const startLatM = kind === 'avalanche' ? 11 + i * 1.4 : kind === 'mudslide' ? 8 + i * 1.2 : 4.5 + i * 1.1;
-      const endLatM = kind === 'avalanche' ? -13 - i * 1.5 : kind === 'mudslide' ? -9 - i * 1.2 : -5.5 - i;
+      const alongOffsetM = (i - 1.5) * 5.8;
+      const startLatM = kind === 'avalanche' ? 9 + i * 1.2 : kind === 'mudslide' ? 6.5 + i : 3.8 + i * 0.9;
+      const endLatM = kind === 'avalanche' ? -10 - i * 1.2 : kind === 'mudslide' ? -7.5 - i : -4.2 - i * 0.8;
       const baseScale =
         kind === 'avalanche'
-          ? 3.4 + (i % 2) * 1.0
+          ? 2.8 + (i % 2) * 0.8
           : kind === 'mudslide'
-            ? 2.6 + (i % 2) * 0.8
-            : 2.3 + (i % 2) * 0.7;
+            ? 1.9 + (i % 2) * 0.55
+            : kind === 'tremor'
+              ? 1.5 + (i % 2) * 0.35
+              : 1.7 + (i % 2) * 0.45;
       const baseHeightM =
-        kind === 'avalanche' ? 1.7 + (i % 2) * 0.7 : kind === 'mudslide' ? 0.95 + (i % 2) * 0.45 : 1.45 + (i % 2) * 0.55;
+        kind === 'avalanche' ? 1.35 + (i % 2) * 0.5 : kind === 'mudslide' ? 0.72 + (i % 2) * 0.25 : 0.88 + (i % 2) * 0.32;
 
       clouds.push({
-        active: true,
+        // Tremors keep dust wisps subtle & low rather than giant hovering blobs.
+        active: kind === 'tremor' ? i < 2 : true,
         alongOffsetM,
         startLatM,
         endLatM,
@@ -483,10 +559,10 @@ export class MountainDisasterDirector {
         baseScale,
         worldPos: {
           x: sample.worldPos.x + roadTangentXZ.x * alongOffsetM + innerWallDirXZ.x * startLatM,
-          y: sample.worldPos.y + baseHeightM + 4.5,
+          y: sample.worldPos.y + baseHeightM,
           z: sample.worldPos.z + roadTangentXZ.z * alongOffsetM + innerWallDirXZ.z * startLatM,
         },
-        scale: baseScale * 0.55,
+        scale: baseScale * 0.35,
         phaseOffset: i * 0.12,
       });
     }
@@ -536,17 +612,21 @@ export class MountainDisasterDirector {
 
     if (this.cloudMat) {
       if (kind === 'avalanche') {
-        this.cloudMat.diffuseColor.set(0.92, 0.95, 0.98);
-        this.cloudMat.emissiveColor.set(0.14, 0.17, 0.21);
-        this.cloudMat.alpha = 0.5;
-      } else if (kind === 'mudslide') {
-        this.cloudMat.diffuseColor.set(0.28, 0.21, 0.14);
-        this.cloudMat.emissiveColor.set(0.01, 0.008, 0.005);
-        this.cloudMat.alpha = 0.42;
-      } else {
-        this.cloudMat.diffuseColor.set(0.68, 0.64, 0.58);
-        this.cloudMat.emissiveColor.set(0.04, 0.035, 0.03);
+        this.cloudMat.diffuseColor.set(0.88, 0.92, 0.96);
+        this.cloudMat.emissiveColor.set(0.06, 0.08, 0.1);
         this.cloudMat.alpha = 0.44;
+      } else if (kind === 'mudslide') {
+        this.cloudMat.diffuseColor.set(0.32, 0.24, 0.16);
+        this.cloudMat.emissiveColor.set(0, 0, 0);
+        this.cloudMat.alpha = 0.36;
+      } else if (kind === 'tremor') {
+        this.cloudMat.diffuseColor.set(0.56, 0.5, 0.44);
+        this.cloudMat.emissiveColor.set(0, 0, 0);
+        this.cloudMat.alpha = 0.24;
+      } else {
+        this.cloudMat.diffuseColor.set(0.62, 0.57, 0.51);
+        this.cloudMat.emissiveColor.set(0, 0, 0);
+        this.cloudMat.alpha = 0.34;
       }
     }
   }
@@ -739,7 +819,7 @@ export class MountainDisasterDirector {
         const eased = 1 - Math.pow(1 - localT, 2);
         const lat = c.startLatM + (c.endLatM - c.startLatM) * eased;
         c.worldPos.x = d.centerWorldPos.x + d.roadTangentXZ.x * c.alongOffsetM + d.innerWallDirXZ.x * lat;
-        c.worldPos.y = d.centerWorldPos.y + c.baseHeightM + Math.sin(localT * Math.PI) * 1.4;
+        c.worldPos.y = d.centerWorldPos.y + c.baseHeightM + Math.sin(localT * Math.PI) * 0.35;
         c.worldPos.z = d.centerWorldPos.z + d.roadTangentXZ.z * c.alongOffsetM + d.innerWallDirXZ.z * lat;
         c.scale = c.baseScale * (0.85 + Math.sin(localT * Math.PI) * 0.45);
       }
@@ -938,14 +1018,15 @@ export class MountainDisasterDirector {
     for (let i = 0; i < this.cloudMeshes.length; i++) {
       const mesh = this.cloudMeshes[i];
       const c = d.clouds[i];
-      if (!c || !c.active || c.scale <= 0.05) {
+      // Hide soft dust plumes during warning phase so nothing floats mid-air before scree impacts.
+      if (!c || !c.active || d.phase === 'warning' || c.scale <= 0.05) {
         mesh.isVisible = false;
         continue;
       }
       const local = this.originManager.worldToLocal(c.worldPos);
       mesh.isVisible = true;
       mesh.position.set(local.x, local.y, local.z);
-      mesh.scaling.set(c.scale * 1.65, c.scale * 0.54, c.scale * 1.25);
+      mesh.scaling.set(c.scale * 1.15, c.scale * 0.92, 1);
     }
   }
 
@@ -1004,6 +1085,8 @@ export class MountainDisasterDirector {
     this.mudMat = null;
     this.cloudMat?.dispose();
     this.cloudMat = null;
+    this.cloudTex?.dispose();
+    this.cloudTex = null;
     this.activeDisaster = null;
   }
 }

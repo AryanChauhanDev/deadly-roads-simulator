@@ -42,6 +42,12 @@ Every screenshot below was visually inspected directly after the final build:
 - **Unit & Integration (`npm run test:unit`)**: **PASS — 28 files, 1,088/1,088 tests** (up from 454 baseline; +634 real tests, 0 skipped, 0 failed).
 - **Production Build (`npm run build`)**: **PASS** (Vite + PWA precache 183 entries).
 - **Fleet Validation (`node scripts/validate-fleet.mjs`)**: **PASS** (`150/150` GLBs valid, `48.89 MB`, 1 pre-existing warning on 5 models > 400 KB).
+- **v0.9.15 Realistic Mountain Disasters Visual Overhaul (`2026-12-22`)**:
+  - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
+  - `npm run typecheck`: **PASS** (`0` errors).
+  - Targeted unit tests (`rescueAndDisastersV0912`, `aiGroundingAndPassingV0913`): **12/12 PASS**.
+  - `npm run build`: **PASS** (`644 ms`, VitePWA precache `183` entries).
+  - Visually inspected `v0915-tremor-realistic-cab-1280.png` and `v0915-rockslide-realistic-chase-1280.png` (`errs: []`): confirmed zero hovering balloon clouds during warning phases and clean soft-plume/displaced-boulder pipeline.
 - **v0.9.14 True Ackermann AI Steering & Yungas Visual Bug Fixes (`2026-12-22`)**:
   - `git diff --name-only HEAD -- src/physics`: **EMPTY** (physics untouched).
   - `npm run typecheck`: **PASS** (`0` errors).
