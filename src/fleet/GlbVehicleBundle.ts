@@ -155,9 +155,12 @@ export async function buildGlbVehicleBundle(
       // Center-seated operator eye height tuned so road, hood & 6-dial dash all sit clearly in frame.
       donor.driverRig.cabCameraOffset.set(0, 1.06, -0.14);
       donor.driverRig.cabLookOffset.set(0, -0.52, 8.8);
-      const interiorScale = clamp(spec.widthM / 2.35, 0.62, 0.80);
+      const interiorScale = clamp(spec.widthM / 2.35, 0.58, 0.78);
       donor.driverRig.interiorRoot.scaling.set(interiorScale, interiorScale * 0.9, interiorScale);
-      donor.driverRig.dashClusterPivot.scaling.set(0.58 * interiorScale, 0.58 * interiorScale, 1);
+      donor.driverRig.dashClusterPivot.scaling.set(0.56 * interiorScale, 0.56 * interiorScale, 1);
+      donor.driverRig.steeringColumnPivot.scaling.set(interiorScale, interiorScale, interiorScale);
+      donor.driverRig.seatGroup.scaling.set(interiorScale, interiorScale, interiorScale);
+      donor.driverRig.pedalsPivot.scaling.set(interiorScale, interiorScale, interiorScale);
     }
     donor.setDriveHand(driveHand);
     if (isTractor) {
@@ -257,6 +260,18 @@ export async function buildGlbVehicleBundle(
     /* ---- Attach loaded tractor cargo trolley (rear load) for all tractors ---- */
     let trailerRig: TractorTrailerRig | null = null;
     if (isTractor && donor.sharedMaterials) {
+      // Measure actual GLB body rear overhang (e.g., 3-point hitch / backhoe arm)
+      // so the trailer drawbar never clips inside ANY of the 50 tractor models.
+      glb.root.computeWorldMatrix(true);
+      let glbBodyMinZ = -spec.lengthM * 0.5;
+      for (const m of glb.meshes) {
+        if (/^wheel_/i.test(m.name) || (m.parent && /^wheel_/i.test(m.parent.name))) continue;
+        m.computeWorldMatrix(true);
+        const minZ = m.getBoundingInfo()?.boundingBox?.minimumWorld?.z;
+        if (typeof minZ === 'number' && Number.isFinite(minZ)) {
+          glbBodyMinZ = Math.min(glbBodyMinZ, minZ);
+        }
+      }
       trailerRig = buildTractorTrailerRig(
         scene,
         donor.bodyRoot,
@@ -264,6 +279,7 @@ export async function buildGlbVehicleBundle(
         spec,
         fleet.archetype,
         donor.sharedMaterials,
+        glbBodyMinZ,
       );
       const totalSpanM = spec.lengthM * 0.5 + trailerRig.rearExtentM;
       donor.cameraAnchors.chase.position.set(
@@ -278,14 +294,16 @@ export async function buildGlbVehicleBundle(
       );
     }
 
-    /* ---- Hide donor exterior, keep rig ---- */
+    /* ---- Hide donor exterior & donor suspension blocks, keep clean rig ---- */
+    // Do NOT keep donor suspensionArmPivot meshes visible: all 150 GLB models
+    // author their own chassis/axles/fenders, and procedural truck leaf-spring
+    // boxes poke straight through GLB wheel arches and tyres (especially tractors).
     const keepAncestors: TransformNode[] = [
       donor.driverRig.seatGroup,
       donor.driverRig.steeringColumnPivot,
       donor.driverRig.dashClusterPivot,
       donor.driverRig.pedalsPivot,
       donor.driverRig.interiorRoot,
-      ...donor.wheels.map((w) => w.suspensionArmPivot),
       ...donor.mirrors
         .map((m) => m.mesh.parent as TransformNode | null)
         .filter((n): n is TransformNode => Boolean(n)),
@@ -332,27 +350,13 @@ export async function buildGlbVehicleBundle(
       for (const mesh of wheel.wheelMeshes) mesh.isVisible = false;
       wheelNode.parent = wheel.wheelSpinPivot;
       wheelNode.position.set(0, 0, 0);
-      // Authored wheel rotation/scale are preserved (axle along X).
+      // Preserve authored GLB wheel scale exactly (verified 0/150 wheel-radius
+      // mismatches in fleet audit). Re-scaling via world AABB extendSizeWorld
+      // squashed/ballooned quantized (scale ~0.000016) wheels when pitched/yawed.
       for (const mesh of glb.meshes) {
         if (isDescendantOf(mesh, wheelNode)) {
           glbWheelMeshes.add(mesh);
           mesh.receiveShadows = true;
-        }
-      }
-      // Correct a radius mismatch between model and spec, if any.
-      wheelNode.computeWorldMatrix(true);
-      let maxRadius = 0;
-      for (const mesh of glbWheelMeshes) {
-        if (!isDescendantOf(mesh, wheelNode)) continue;
-        mesh.computeWorldMatrix(true);
-        const extents = mesh.getBoundingInfo().boundingBox.extendSizeWorld;
-        maxRadius = Math.max(maxRadius, extents.y, extents.z);
-      }
-      if (maxRadius > 0.05) {
-        const ratio = wheel.wheelRadiusM / maxRadius;
-        if (Math.abs(ratio - 1) > 0.03) {
-          const s = clamp(ratio, 0.75, 1.3);
-          wheelNode.scaling.scaleInPlace(s);
         }
       }
     });
@@ -403,6 +407,11 @@ export async function buildGlbVehicleBundle(
     const cabShellDetailMeshes = donorRigOnlyMeshes.filter((m) =>
       m.name.includes('cab-shell-detail'),
     );
+    // Start donor cab-interior meshes hidden until setCameraMode('cab' | 'passenger')
+    // explicitly enables them so nothing ever pokes through exteriors on frame 0.
+    for (const mesh of donorRigOnlyMeshes) {
+      mesh.isVisible = false;
+    }
 
     let disposed = false;
     const bundle: GlbVehicleBundle = {

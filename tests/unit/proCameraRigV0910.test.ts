@@ -32,7 +32,7 @@ function mockCanvas(engine: NullEngine): void {
 
 describe('v0.9.10 pro camera rig anchors', () => {
   it('tracks APP_VERSION at v0.9.10+', () => {
-    expect(APP_VERSION).toMatch(/^v0\.9\.(1\d+)$/);
+    expect(APP_VERSION).toMatch(/^v0\.9\.([1-9]\d+)$/);
   });
 
   it('truck anchors: centered elevated chase, proud hood, forward wheel crawl', () => {

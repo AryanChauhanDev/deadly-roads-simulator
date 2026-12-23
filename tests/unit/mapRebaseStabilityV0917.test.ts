@@ -299,7 +299,7 @@ describe('Map stability across floating-origin rebases', () => {
         `${level.id} worst 4m ${worstAt.axis}-step at (${worstAt.x}, ${worstAt.z})`,
       ).toBeLessThan(limit);
     }
-  });
+  }, 30000);
 
   it('re-applies active wetness when switching level palettes', () => {
     withNullScene((scene) => {

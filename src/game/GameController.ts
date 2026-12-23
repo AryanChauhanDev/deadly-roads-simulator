@@ -425,10 +425,15 @@ export class GameController {
         terrain: this.activeLevel.terrain,
       });
 
-      const spawnSample = this.roadGraph.sampleSegment(
-        this.saveGame.playerPose.segmentId || 'seg-main-01',
-        this.saveGame.playerPose.sNorm || 0.01,
-      );
+      const safeSegId = this.saveGame.playerPose.segmentId || 'seg-main-01';
+      const rawSNorm = Number.isFinite(this.saveGame.playerPose.sNorm)
+        ? this.saveGame.playerPose.sNorm
+        : 0.015;
+      const safeSNorm =
+        safeSegId === 'seg-main-01'
+          ? Math.max(0.015, Math.min(0.985, rawSNorm))
+          : Math.max(0.01, Math.min(0.99, rawSNorm));
+      const spawnSample = this.roadGraph.sampleSegment(safeSegId, safeSNorm);
       if (levelChanged) {
         // Same topology ids, different geometry: remap the saved pose onto
         // this level's route at the same segment progress, and reset
@@ -906,21 +911,25 @@ export class GameController {
     );
 
     if (poseMode === 'saved') {
-      // Ground-snap guard: a saved pose can be stale (other level's
-      // elevation, saved mid-fall/off-cliff, route regenerated). If it
-      // is not near the road surface, remap onto the road instead of
-      // dropping the vehicle from the sky / under the terrain.
+      // Ground-snap guard + synchronous LOD0 collider preload at the actual
+      // spawn coordinate so vehicles NEVER fall from the sky or get stuck inside
+      // road/depot seams at launch.
       const pose = this.saveGame.playerPose;
-      const roadSample = this.roadGraph.sampleSegment(pose.segmentId, pose.sNorm);
+      const segId = pose.segmentId || 'seg-main-01';
+      const sNorm = segId === 'seg-main-01'
+        ? Math.max(0.015, Math.min(0.985, Number.isFinite(pose.sNorm) ? pose.sNorm : 0.015))
+        : Math.max(0.01, Math.min(0.99, Number.isFinite(pose.sNorm) ? pose.sNorm : 0.015));
+      const roadSample = this.roadGraph.sampleSegment(segId, sNorm);
+      this.chunkStreamer.preloadAround(roadSample.worldPos);
       const dy = pose.worldPos.y - roadSample.worldPos.y;
       const lateral =
         (pose.worldPos.x - roadSample.worldPos.x) * roadSample.right.x +
         (pose.worldPos.z - roadSample.worldPos.z) * roadSample.right.z;
-      if (Math.abs(dy) > 0.4 || Math.abs(lateral) > roadSample.widthM) {
+      if (!Number.isFinite(dy) || Math.abs(dy) > 0.18 || Math.abs(lateral) > roadSample.widthM * 0.9) {
         this.vehiclePhysics.placeAlongRoadSample(
           roadSample,
           this.originManager.getOriginOffset(),
-          Math.max(-1, Math.min(1, lateral)),
+          Math.max(-0.85, Math.min(0.85, Number.isFinite(lateral) ? lateral : 0)),
         );
       } else {
         this.vehiclePhysics.placeAtWorldPose(
@@ -932,6 +941,7 @@ export class GameController {
       this.vehiclePhysics.setImmobilized(
         RECOVERY_DIALOG_ENABLED && this.saveGame.playerPose.immobilized,
       );
+      this.tyreTracks?.clear();
     } else if (currentPose) {
       // Ensure LOD0 Havok terrain colliders exist around the vehicle before placing
       // a newly swapped truck/bus/tractor, and snap cleanly onto the road if the

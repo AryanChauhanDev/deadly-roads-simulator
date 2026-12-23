@@ -181,6 +181,7 @@ export function buildTractorTrailerRig(
   spec: VehicleSpec,
   archetype: string,
   mats: SharedVehicleMaterials,
+  exactRearMinZ?: number,
 ): TractorTrailerRig {
   const arch = archetype.toLowerCase();
   const isConstruction = arch.includes('construction');
@@ -191,9 +192,14 @@ export function buildTractorTrailerRig(
   const trailerWheelR = clamp(rearRadius * 0.58, 0.30, 0.44);
   const trailerWheelW = clamp((rearAxle?.wheelWidthM ?? 0.36) * 0.72, 0.20, 0.30);
 
-  // Tractor rear bumper/hitch sits at z = -spec.lengthM/2 + 0.12.
-  // Construction tractors carry a rear backhoe reaching to -L/2 - 1.68.
-  const hitchZ = isConstruction ? -spec.lengthM * 0.5 - 1.78 : -spec.lengthM * 0.5 + 0.10;
+  // All 50 catalog tractor GLBs overhang ~0.18 m behind -lengthM/2 (and
+  // construction backhoes reach ~-L/2 - 1.75 m). Hitch behind the true rear tip
+  // so drawbar and headboard NEVER clip inside the tractor body.
+  const fallbackHitchZ = isConstruction ? -spec.lengthM * 0.5 - 1.98 : -spec.lengthM * 0.5 - 0.24;
+  const hitchZ =
+    typeof exactRearMinZ === 'number' && Number.isFinite(exactRearMinZ)
+      ? Math.min(fallbackHitchZ, exactRearMinZ - 0.08)
+      : fallbackHitchZ;
   const hitchY = clamp(rearRadius - 0.14, 0.36, 0.58);
 
   const tongueLen = isConstruction ? 0.92 : 1.05;
@@ -202,7 +208,7 @@ export function buildTractorTrailerRig(
     : clamp(spec.lengthM * 0.72, 2.45, 3.65);
   const bedW = clamp(spec.widthM * 0.92, 1.30, 2.20);
   const bedCenterZ = hitchZ - tongueLen - bedL * 0.5;
-  const bedFloorY = Math.max(trailerWheelR * 2 + 0.08, 0.78);
+  const bedFloorY = Math.max(trailerWheelR * 2 + 0.14, 0.84);
   const sideH = cargoKind === 'logs' ? 0.28 : cargoKind === 'gravel' ? 0.68 : 0.62;
   const bedFrontZ = bedCenterZ + bedL * 0.5;
   const bedRearZ = bedCenterZ - bedL * 0.5;
