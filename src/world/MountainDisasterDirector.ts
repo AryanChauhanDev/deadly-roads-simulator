@@ -18,10 +18,12 @@ import {
   type WeatherId,
 } from '../schemas/index.ts';
 import type { FloatingOriginManager } from './FloatingOriginManager.ts';
+import { getExtremeMapById } from './ExtremeMaps100.ts';
 import type { MountainHeightField } from './MountainHeightField.ts';
 
 export type MountainDisasterKind = 'rockslide' | 'avalanche' | 'mudslide' | 'tremor';
 export type MountainDisasterPhase = 'warning' | 'active' | 'aftermath';
+export type DisasterRegionBiome = 'snow_alpine' | 'monsoon_tropical' | 'siberia_bog' | 'desert_canyon_high';
 
 export interface ActiveDisasterSnapshot {
   id: string;
@@ -87,26 +89,150 @@ const NEUTRAL_PHYSICS_EFFECT: DisasterPhysicsEffect = Object.freeze({
   boulderHitImpulse: null,
 });
 
+function hashLevelId(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function classifyDisasterRegion(levelId: string): DisasterRegionBiome {
+  const id = levelId.toLowerCase();
+  const meta = getExtremeMapById(levelId);
+  const region = (meta?.regionLabel ?? '').toLowerCase();
+  const hay = `${id} ${region}`;
+
+  // Legacy & explicit core level aliases first so classic routes preserve exact pools.
+  if (id === 'snow-summit' || id === 'sach-pass' || id.startsWith('karakoram')) {
+    return 'snow_alpine';
+  }
+  if (id === 'monsoon-valley' || id.includes('yungas') || id.includes('siberian') || id.includes('autumn-forest')) {
+    return 'monsoon_tropical';
+  }
+  if (id === 'ladakh-pass' || id === 'desert-canyon' || id === 'spiti-gorge' || id === 'border-checkpoint' || id === 'night-ridge') {
+    return 'desert_canyon_high';
+  }
+
+  // Siberia / permafrost / bog maps → mudslide + rockslide (check before winter/ice).
+  if (
+    /siberia|kolyma|yamal|bog|mud-plateau|deosai|deusai|ushguli|peat|taiga|thaw|pin-valley-mud|kunzum-mud|lachung-landslide/.test(
+      hay,
+    ) ||
+    id.includes('siberia-mud-bog')
+  ) {
+    return 'siberia_bog';
+  }
+
+  // Monsoon / Yungas / Vietnam / Indonesia / Bhutan / Sikkim / Arunachal → mudslide + rockslide.
+  // Keep explicit ice/blizzard winter passes (e.g. dochula-ice-bends, sela-pass-blizzard, bum-la, gurudongmar) snow_alpine below.
+  if (
+    /monsoon|yungas|vietnam|ha-giang|ma-pi-leng|sapa|o-quy-ho|indonesia|sumatra|java|kelok|bromo|thrumshing|sikkim|nathu-la|zuluk|lachen|arunachal|dibang|anini|bomdila|meghalaya|cherrapunji|sohra|trollstigen|waterfall|cloud|manang|munsiyari|kalamuni|kedarnath|tissa|milford|rogui|roghi|abra-malaga/.test(
+      hay,
+    ) &&
+    !/ice|blizz|frost|frozen|glacier|snow/.test(id)
+  ) {
+    return 'monsoon_tropical';
+  }
+
+  // Desert / canyon / Spiti / Andes / Caucasus / Rockies (check before season==='winter' so winter deserts stay rockslide/tremor,
+  // while explicitly keeping high winter glacier passes like Khardung La & Umling La in snow_alpine).
+  if (
+    /desert|canyon|spiti|salar|uyuni|atacama|askja|lava|canon-del-pato|cotahuasi|huascaran|caucasus|tusheti|abano|rockies|san-juan|million-dollar|black-bear|imogene|simien|sani-pass|skippers|mustang|dolpo|fairy-meadows|skardu|nujiang|guoliang|tanglang|chango|khab|turtuk|shyok|niti|dharchula|lipulekh|gangotri|babusar|transalpina|gata-loops|lysebotn|kalatop|chitkul|jalori|killar-kishtwar|darcha|ladakh/.test(
+      hay,
+    ) &&
+    !/kicking-horse|ticlio|patagonia|khardung|umling/.test(id)
+  ) {
+    return 'desert_canyon_high';
+  }
+
+  // Snow / ice / glacier / Alps / Alaska / Iceland / Karakoram / winter high passes → avalanche + tremor.
+  if (
+    /snow|ice|glacier|frost|blizz|frozen|alps|alaska|iceland|karakoram|rohtang|baralacha|khardung|chang-la|pensi-la|shinku|umling|sinthan|peer-ki-gali|mana|gurudongmar|sela|bum-la|dochula|khunjerab|tanggula|everest|rongbuk|ticlio|patagonia|stelvio|gavia|grimsel|furka|grossglockner|dalton|atigun|denali|kicking-horse|westfjords/.test(
+      hay,
+    ) ||
+    meta?.season === 'winter'
+  ) {
+    return 'snow_alpine';
+  }
+
+  if (meta?.season === 'monsoon') {
+    return 'monsoon_tropical';
+  }
+  return 'desert_canyon_high';
+}
+
+export function getDisasterCadenceRange(
+  levelId: string,
+  weather: WeatherId,
+  hasAutoSpawned: boolean,
+): { minS: number; maxS: number } {
+  const isWet = weather === 'rain' || weather === 'storm';
+  if (!levelId.startsWith('exp-')) {
+    const exact = hasAutoSpawned ? (isWet ? 28 : 40) : isWet ? 16 : 22;
+    return { minS: exact, maxS: exact };
+  }
+  if (!hasAutoSpawned) {
+    if (weather === 'storm') return { minS: 8.5, maxS: 13.5 };
+    if (weather === 'rain') return { minS: 9.5, maxS: 15.0 };
+    if (weather === 'fog') return { minS: 10.0, maxS: 16.0 };
+    return { minS: 12.0, maxS: 19.0 };
+  }
+  if (weather === 'storm') return { minS: 13.0, maxS: 22.0 };
+  if (weather === 'rain') return { minS: 15.0, maxS: 25.0 };
+  if (weather === 'fog') return { minS: 16.0, maxS: 28.0 };
+  return { minS: 20.0, maxS: 34.0 };
+}
+
 export function pickDisasterKindForLevel(
   levelId: string,
-  _weather: WeatherId,
+  weather: WeatherId,
   seq = 0,
 ): MountainDisasterKind {
-  const id = levelId.toLowerCase();
+  const isExp = levelId.startsWith('exp-');
+  const biome = classifyDisasterRegion(levelId);
+  const isRoughWeather = weather === 'storm' || weather === 'rain';
+
   let pool: readonly MountainDisasterKind[];
-  if (id.includes('snow-summit') || id.includes('sach-pass') || id.includes('karakoram')) {
-    pool = ['avalanche', 'rockslide', 'tremor'];
-  } else if (
-    id.includes('monsoon-valley') ||
-    id.includes('yungas') ||
-    id.includes('siberian') ||
-    id.includes('autumn-forest')
-  ) {
-    pool = ['mudslide', 'rockslide', 'tremor'];
-  } else {
-    pool = ['rockslide', 'tremor'];
+  if (!isExp) {
+    if (biome === 'snow_alpine') {
+      pool = ['avalanche', 'rockslide', 'tremor'];
+    } else if (biome === 'monsoon_tropical' || biome === 'siberia_bog') {
+      pool = ['mudslide', 'rockslide', 'tremor'];
+    } else {
+      pool = ['rockslide', 'tremor'];
+    }
+    const idx = ((Math.floor(seq) % pool.length) + pool.length) % pool.length;
+    return pool[idx];
   }
-  const idx = ((Math.floor(seq) % pool.length) + pool.length) % pool.length;
+
+  // Regional disaster weighting across all 88 exp-* extreme passes:
+  // snow/ice/glacier/Alps/Alaska/Iceland/Karakoram → avalanche + tremor (plus rare rockslide)
+  // monsoon/Yungas/Vietnam/Indonesia/Bhutan/Sikkim/Arunachal → mudslide + rockslide
+  // Siberia/bog → mudslide + rockslide
+  // desert/canyon/Spiti/Andes/Caucasus/Rockies → rockslide + tremor (storm adds mudslide surprise)
+  if (biome === 'snow_alpine') {
+    pool =
+      isRoughWeather || weather === 'fog'
+        ? ['avalanche', 'tremor', 'avalanche', 'avalanche', 'tremor']
+        : ['avalanche', 'tremor', 'avalanche', 'tremor', 'rockslide'];
+  } else if (biome === 'siberia_bog') {
+    pool = isRoughWeather
+      ? ['mudslide', 'mudslide', 'rockslide', 'mudslide', 'rockslide']
+      : ['mudslide', 'rockslide', 'mudslide', 'rockslide'];
+  } else if (biome === 'monsoon_tropical') {
+    pool = isRoughWeather
+      ? ['mudslide', 'mudslide', 'rockslide', 'mudslide', 'rockslide']
+      : ['mudslide', 'rockslide', 'mudslide', 'rockslide', 'tremor'];
+  } else {
+    pool = isRoughWeather
+      ? ['rockslide', 'tremor', 'rockslide', 'mudslide', 'tremor']
+      : ['rockslide', 'tremor', 'rockslide', 'tremor', 'rockslide'];
+  }
+
+  const offset = hashLevelId(`${levelId}:disaster-seq`) % pool.length;
+  const idx = (((Math.floor(seq) + offset) % pool.length) + pool.length) % pool.length;
   return pool[idx];
 }
 
@@ -456,9 +582,13 @@ export class MountainDisasterDirector {
   private cloudTex: DynamicTexture | null = null;
 
   private activeDisaster: ActiveDisasterState | null = null;
+  private readonly isExtremeExpMap: boolean;
   private sequenceCounter = 0;
   private autoSpawnElapsedS = 0;
   private hasAutoSpawned = false;
+  private lastWeather: WeatherId = 'clear';
+  private lastCadenceBucket = '';
+  private nextAutoSpawnThresholdS = 22;
   private unsubOriginShift: (() => void) | null = null;
   private disposed = false;
 
@@ -472,11 +602,13 @@ export class MountainDisasterDirector {
   ) {
     this.scene = scene;
     this.levelId = levelId;
+    this.isExtremeExpMap = levelId.startsWith('exp-');
     this.roadGraph = roadGraph;
     this.originManager = originManager;
     this.heightField = heightField;
     this.sharedBoulderMat = options.boulderMaterial ?? null;
     this.onImpact = options.onImpact ?? null;
+    this.nextAutoSpawnThresholdS = this.computeNextAutoSpawnThreshold('clear');
 
     if (this.scene && !this.isNullEngine(this.scene)) {
       this.initPooledVisuals(this.scene);
@@ -680,6 +812,13 @@ export class MountainDisasterDirector {
     }
   }
 
+  private computeNextAutoSpawnThreshold(weather: WeatherId): number {
+    const { minS, maxS } = getDisasterCadenceRange(this.levelId, weather, this.hasAutoSpawned);
+    if (maxS <= minS) return minS;
+    const rng = seededRand(hashLevelId(`${this.levelId}:cadence`) + this.sequenceCounter * 137 + 17);
+    return minS + (maxS - minS) * rng();
+  }
+
   public trigger(
     kindArg?: MountainDisasterKind,
     playerWorldPos?: Vec3,
@@ -697,7 +836,7 @@ export class MountainDisasterDirector {
     if (this.disposed) return null;
 
     const seq = this.sequenceCounter++;
-    const kind = kindArg ?? pickDisasterKindForLevel(this.levelId, 'clear', seq);
+    const kind = kindArg ?? pickDisasterKindForLevel(this.levelId, this.lastWeather, seq);
 
     const pPos: Vec3 = playerWorldPos
       ? { ...playerWorldPos }
@@ -711,7 +850,9 @@ export class MountainDisasterDirector {
       { x: 0, y: 0, z: 1 },
     );
 
-    const aheadWorldPos = vec3Add(pPos, vec3Scale(fwdXZ, 30));
+    const leadRng = seededRand(hashLevelId(`${this.levelId}:lead`) + seq * 97 + 13);
+    const leadDistM = this.isExtremeExpMap ? 26 + leadRng() * 12 : 30;
+    const aheadWorldPos = vec3Add(pPos, vec3Scale(fwdXZ, leadDistM));
     const sample = this.roadGraph.findClosestSample(aheadWorldPos);
 
     const roadTangentXZ = vec3Normalize(
@@ -959,7 +1100,12 @@ export class MountainDisasterDirector {
     }
 
     const dt = Number.isFinite(input.dt) ? clamp(input.dt, 0, 0.25) : 0;
-    const isWet = input.weather === 'rain' || input.weather === 'storm';
+    this.lastWeather = input.weather;
+    const cadenceBucket = `${this.hasAutoSpawned ? 1 : 0}:${input.weather}`;
+    if (cadenceBucket !== this.lastCadenceBucket) {
+      this.lastCadenceBucket = cadenceBucket;
+      this.nextAutoSpawnThresholdS = this.computeNextAutoSpawnThreshold(input.weather);
+    }
 
     let event: 'warning' | 'strike' | 'cleared' | null = null;
     let survivedBonusCr = 0;
@@ -967,7 +1113,7 @@ export class MountainDisasterDirector {
     if (!this.activeDisaster) {
       if (input.autoSpawnEnabled && input.speedKmh > 7) {
         this.autoSpawnElapsedS += dt;
-        const threshold = this.hasAutoSpawned ? (isWet ? 28 : 40) : isWet ? 16 : 22;
+        const threshold = this.nextAutoSpawnThresholdS;
         if (this.autoSpawnElapsedS >= threshold) {
           this.autoSpawnElapsedS = 0;
           this.hasAutoSpawned = true;
@@ -976,6 +1122,8 @@ export class MountainDisasterDirector {
             input.weather,
             this.sequenceCounter,
           );
+          this.lastCadenceBucket = `1:${input.weather}`;
+          this.nextAutoSpawnThresholdS = this.computeNextAutoSpawnThreshold(input.weather);
           this.spawnDisaster(kind, input.playerWorldPos, input.playerForward, false);
           event = 'warning';
         }
@@ -1351,6 +1499,23 @@ export class MountainDisasterDirector {
 
     if (!active) {
       return { ...NEUTRAL_PHYSICS_EFFECT };
+    }
+
+    // Stronger storm/fog escalation on exp-* extreme passes (capped so always controllable).
+    if (this.isExtremeExpMap) {
+      if (this.lastWeather === 'storm') {
+        frictionMultiplier = clamp(frictionMultiplier * 0.88, 0.42, 1);
+        lateralPushMps *= 1.18;
+        equivalentFluidDepthM *= 1.12;
+        rumbleAmp = Math.min(1, rumbleAmp * 1.12);
+      } else if (this.lastWeather === 'fog') {
+        frictionMultiplier = clamp(frictionMultiplier * 0.94, 0.42, 1);
+        lateralPushMps *= 1.08;
+        rumbleAmp = Math.min(1, rumbleAmp * 1.06);
+      } else if (this.lastWeather === 'rain') {
+        frictionMultiplier = clamp(frictionMultiplier * 0.93, 0.42, 1);
+        equivalentFluidDepthM *= 1.1;
+      }
     }
 
     return {

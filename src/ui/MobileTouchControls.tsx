@@ -75,6 +75,20 @@ export function saveTouchLayout(layout: TouchLayout): void {
  * Tracks cumulative drag angle around the wheel center; near the center dead
  * zone, falls back cleanly to horizontal offset so quick thumb taps respond.
  */
+const WHEEL_HUB_RATIO = 0.22;
+// 160° drag lock-to-lock half-sweep feels weightier than 135° while keeping
+// single-thumb phone ergonomics & existing 30° drag test bounds (0.18 < 30/160 < 0.28).
+const WHEEL_MAX_TURN_RAD = (160 * Math.PI) / 180;
+const WHEEL_VISUAL_LOCK_DEG = 270;
+const WHEEL_SPRING_TAU_MS = 62;
+const WHEEL_SPRING_MAX_MS = 280;
+
+const STEER_MODE_OPTIONS: ReadonlyArray<{ mode: TouchSteerMode; label: string; aria: string }> = [
+  { mode: 'wheel', label: 'WHEEL', aria: 'Steering wheel mode' },
+  { mode: 'buttons', label: 'ARROWS', aria: 'Steering arrow buttons mode' },
+  { mode: 'slider', label: 'SLIDER', aria: 'Steering slider mode' },
+];
+
 export interface WheelDragTracker {
   active: boolean;
   lastAngleRad: number;
@@ -94,7 +108,7 @@ export function beginWheelDrag(
   const dy = clientY - cy;
   const dist = Math.hypot(dx, dy);
   const radius = Math.max(12, Math.min(rect.width, rect.height) * 0.5);
-  const inHub = dist < radius * 0.26;
+  const inHub = dist < radius * WHEEL_HUB_RATIO;
   const angle = Math.atan2(dy, dx);
   // Start neutral on rim grab so placing a thumb at 9-and-3 never jerks the
   // truck toward a cliff before the player actually rotates the wheel.
@@ -122,13 +136,12 @@ export function updateWheelDrag(
   const dy = clientY - cy;
   const dist = Math.hypot(dx, dy);
   const radius = Math.max(12, Math.min(rect.width, rect.height) * 0.5);
-  const maxTurnRad = (135 * Math.PI) / 180;
 
-  if (dist < radius * 0.26) {
+  if (dist < radius * WHEEL_HUB_RATIO) {
     // Near hub center: smooth horizontal translation without angle singularity.
     const steer = Math.max(-1, Math.min(1, dx / (radius * 0.85)));
     return {
-      tracker: { ...tracker, accumulatedRad: steer * maxTurnRad, wasInHub: true },
+      tracker: { ...tracker, accumulatedRad: steer * WHEEL_MAX_TURN_RAD, wasInHub: true },
       steer,
     };
   }
@@ -137,7 +150,7 @@ export function updateWheelDrag(
   if (tracker.wasInHub) {
     // First sample leaving the hub: re-anchor angle cleanly so crossing the
     // center of the wheel never produces a +/-180 deg discontinuity jump.
-    const steer = Math.max(-1, Math.min(1, tracker.accumulatedRad / maxTurnRad));
+    const steer = Math.max(-1, Math.min(1, tracker.accumulatedRad / WHEEL_MAX_TURN_RAD));
     return {
       tracker: { ...tracker, lastAngleRad: angle, wasInHub: false },
       steer,
@@ -149,10 +162,13 @@ export function updateWheelDrag(
   while (delta > Math.PI) delta -= Math.PI * 2;
   while (delta < -Math.PI) delta += Math.PI * 2;
 
-  const nextAccum = Math.max(-maxTurnRad, Math.min(maxTurnRad, tracker.accumulatedRad + delta));
+  const nextAccum = Math.max(
+    -WHEEL_MAX_TURN_RAD,
+    Math.min(WHEEL_MAX_TURN_RAD, tracker.accumulatedRad + delta),
+  );
   return {
     tracker: { ...tracker, lastAngleRad: angle, accumulatedRad: nextAccum, wasInHub: false },
-    steer: Math.max(-1, Math.min(1, nextAccum / maxTurnRad)),
+    steer: Math.max(-1, Math.min(1, nextAccum / WHEEL_MAX_TURN_RAD)),
   };
 }
 
@@ -309,6 +325,10 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   // Separate pointer ownership maps: string keys distinguish pointer vs touch fallback cleanly.
   const buttonOwners = useRef(new Map<string, HeldKey>());
   const steerPointerOwner = useRef<string | null>(null);
+  const springRafRef = useRef<number | null>(null);
+  const springLastTsRef = useRef(0);
+  const springStartTsRef = useRef(0);
+  const visualSteerRef = useRef(0);
   const wheelTracker = useRef<WheelDragTracker>({
     active: false,
     lastAngleRad: 0,
@@ -316,6 +336,15 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     startX: 0,
     wasInHub: false,
   });
+
+  const cancelSpringReturn = useCallback(() => {
+    if (springRafRef.current !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(springRafRef.current);
+      }
+      springRafRef.current = null;
+    }
+  }, []);
 
   const emitNow = useCallback(() => {
     const cur = activeRef.current;
@@ -327,6 +356,54 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
       horn: cur.horn,
     });
   }, []);
+
+  const startSpringReturn = useCallback(() => {
+    // Release physics steering to neutral immediately (zero stuck-steer hazard
+    // toward a cliff and clean synchronous multi-pointer release semantics);
+    // smoothly unwind the visual wheel angle via exponential rAF easing.
+    cancelSpringReturn();
+    analogRef.current = 0;
+    emitNow();
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (
+      prefersReduced ||
+      typeof requestAnimationFrame !== 'function' ||
+      Math.abs(visualSteerRef.current) < 0.01
+    ) {
+      visualSteerRef.current = 0;
+      setAnalogSteer(0);
+      return;
+    }
+
+    const startNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    springStartTsRef.current = startNow;
+    springLastTsRef.current = startNow;
+
+    const step = (ts: number) => {
+      const dtMs = Math.min(64, Math.max(0, ts - springLastTsRef.current));
+      springLastTsRef.current = ts;
+      const elapsedMs = ts - springStartTsRef.current;
+      const next = visualSteerRef.current * Math.exp(-dtMs / WHEEL_SPRING_TAU_MS);
+
+      if (Math.abs(next) < 0.008 || elapsedMs >= WHEEL_SPRING_MAX_MS) {
+        visualSteerRef.current = 0;
+        setAnalogSteer(0);
+        springRafRef.current = null;
+        return;
+      }
+
+      visualSteerRef.current = next;
+      setAnalogSteer(next);
+      springRafRef.current = requestAnimationFrame(step);
+    };
+
+    springRafRef.current = requestAnimationFrame(step);
+  }, [cancelSpringReturn, emitNow]);
 
   const recomputeHeldFromOwners = useCallback(() => {
     const next: HeldState = { ...ZERO_HELD };
@@ -349,16 +426,18 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   }, [emitNow]);
 
   const clearAllTouchState = useCallback(() => {
+    cancelSpringReturn();
     buttonOwners.current.clear();
     steerPointerOwner.current = null;
     wheelTracker.current.active = false;
     handbrakeReleasePendingRef.current = false;
     activeRef.current = { ...ZERO_HELD };
     analogRef.current = 0;
+    visualSteerRef.current = 0;
     setActive(ZERO_HELD);
     setAnalogSteer(0);
     onTouchInputRef.current({ throttle: 0, brake: 0, steer: 0, horn: false });
-  }, []);
+  }, [cancelSpringReturn]);
 
   useEffect(() => {
     setIsTouchDevice(detectTouchDevice());
@@ -397,9 +476,10 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
 
   useEffect(
     () => () => {
+      cancelSpringReturn();
       onTouchInputRef.current({ throttle: 0, brake: 0, steer: 0, horn: false });
     },
-    [],
+    [cancelSpringReturn],
   );
 
   const pressKey = useCallback(
@@ -425,12 +505,14 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
 
   const setAnalog = useCallback(
     (value: number) => {
+      cancelSpringReturn();
       const clamped = Math.max(-1, Math.min(1, value));
       analogRef.current = clamped;
+      visualSteerRef.current = clamped;
       setAnalogSteer(clamped);
       emitNow();
     },
-    [emitNow],
+    [cancelSpringReturn, emitNow],
   );
 
   if (!visible) return null;
@@ -503,6 +585,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     el: HTMLDivElement,
   ) => {
     if (steerPointerOwner.current && steerPointerOwner.current !== ownerKey) return;
+    cancelSpringReturn();
     steerPointerOwner.current = ownerKey;
     const rect = el.getBoundingClientRect();
     if (layout.steerMode === 'wheel') {
@@ -537,7 +620,25 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     if (steerPointerOwner.current !== ownerKey) return;
     steerPointerOwner.current = null;
     wheelTracker.current.active = false;
-    setAnalog(0);
+    if (layout.steerMode === 'wheel') {
+      startSpringReturn();
+    } else {
+      setAnalog(0);
+    }
+  };
+
+  const selectSteerMode = (nextMode: TouchSteerMode) => {
+    if (layout.steerMode === nextMode) return;
+    cancelSpringReturn();
+    steerPointerOwner.current = null;
+    wheelTracker.current.active = false;
+    analogRef.current = 0;
+    visualSteerRef.current = 0;
+    setAnalogSteer(0);
+    emitNow();
+    const updated: TouchLayout = { ...layout, steerMode: nextMode };
+    setLayout(updated);
+    saveTouchLayout(updated);
   };
 
   const analogHandlers = {
@@ -650,20 +751,22 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     '--dr-touch-opacity': String(hudPrefs.touchOpacity),
   } as React.CSSProperties;
 
-  const steerZone = tiltSteeringEnabled ? (
-    <div className="dr-touch-tilt-box" data-testid="touch-tilt-box">
-      <span className="dr-touch-tilt-label">TILT STEER</span>
+  const tiltBanner = tiltSteeringEnabled ? (
+    <div className="dr-touch-tilt-box" data-testid="touch-tilt-box" role="status">
+      <span className="dr-touch-tilt-label">TILT ON</span>
       <button
         type="button"
-        className="dr-touch-mini-btn"
+        className="dr-touch-tilt-recenter-btn"
         data-testid="touch-tilt-recenter"
         aria-label="Recenter tilt steering"
-        onClick={() => onRecenterTilt?.()}
+        {...tapAction('tilt-recenter', onRecenterTilt)}
       >
-        CENTER
+        RECENTER
       </button>
     </div>
-  ) : layout.steerMode === 'buttons' ? (
+  ) : null;
+
+  const steerControl = layout.steerMode === 'buttons' ? (
     <div className="dr-touch-steer-group" data-testid="touch-steer-buttons">
       <button
         type="button"
@@ -697,7 +800,9 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
     >
       <IconTouchWheelGraphic steer={analogSteer} />
       <span className="dr-touch-wheel-caption" aria-hidden="true">
-        {Math.abs(analogSteer) > 0.05 ? `${Math.round(analogSteer * 100)}%` : 'STEER'}
+        {Math.abs(analogSteer) > 0.04
+          ? `${analogSteer < 0 ? '◀' : '▶'} ${Math.abs(Math.round(analogSteer * WHEEL_VISUAL_LOCK_DEG))}°`
+          : 'STEER'}
       </span>
     </div>
   ) : (
@@ -723,6 +828,31 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
       >
         <IconChevronLeft size={16} />
         <IconChevronRight size={16} />
+      </div>
+    </div>
+  );
+
+  const steerZone = (
+    <div className="dr-touch-steer-stack">
+      {tiltBanner}
+      {steerControl}
+      <div className="dr-touch-mode-pill" role="group" aria-label="Steering mode">
+        {STEER_MODE_OPTIONS.map((opt) => {
+          const isCurrent = layout.steerMode === opt.mode;
+          return (
+            <button
+              key={opt.mode}
+              type="button"
+              className={`dr-touch-mode-btn${isCurrent ? ' is-active' : ''}`}
+              data-testid={`touch-steer-mode-${opt.mode}`}
+              aria-pressed={isCurrent}
+              aria-label={opt.aria}
+              {...tapAction(`steer-mode-${opt.mode}`, () => selectSteerMode(opt.mode))}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

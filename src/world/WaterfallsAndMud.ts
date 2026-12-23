@@ -13,6 +13,7 @@ import type { LevelId, RoadSample, Vec3 } from '../schemas/index.ts';
 import {
   buildProceduralMudZonesForLevel,
   buildProceduralWaterfallsForLevel,
+  getExtremeMapById,
 } from './ExtremeMaps100.ts';
 import type { FloatingOriginManager } from './FloatingOriginManager.ts';
 import { innerSideSign } from './HeroRouteDetail.ts';
@@ -94,6 +95,133 @@ interface MudPlacementSpec {
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
+}
+
+function hashString(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function seededRand(seed: number): () => number {
+  let s = seed | 0 || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) | 0;
+    return ((s >>> 0) % 1000000) / 1000000;
+  };
+}
+
+/**
+ * Detects snow/ice/glacier passes across all 100 maps so they render crisp
+ * icy-blue slush ruts rather than brown wet mud patches.
+ */
+export function isSnowIcePass(levelId: string): boolean {
+  if (levelId === 'snow-summit' || levelId === 'sach-pass' || levelId === 'karakoram-glacier') {
+    return true;
+  }
+  const id = levelId.toLowerCase();
+  if (/desert|salar|uyuni|atacama|askja|lava|pin-valley-mud|kunzum-mud/.test(id)) {
+    return false;
+  }
+  const meta = getExtremeMapById(levelId);
+  if (meta?.season === 'winter') {
+    return !/siberia-mud-bog|kolyma|yamal/.test(id);
+  }
+  return /snow|ice|glacier|frost|blizz|frozen|umling|khunjerab|sela|bum-la|atigun|baralacha|mana|ticlio|westfjords|dochula|gurudongmar|pensi-la|shinku|chang-la|rohtang|khardung|denali|kicking-horse/.test(
+    id,
+  );
+}
+
+const MAX_PASSABLE_DRAG_MULTIPLIER = 2.35;
+
+/**
+ * Enhances procedural mud/snow-rut specs on exp-* extreme passes with deeper,
+ * longer, per-map surprise stretches (capped at drag 2.35 so 4L + Diff Lock
+ * can always crawl through).
+ */
+function enhanceExtremeMudSpecs(
+  levelId: string,
+  baseSpecs: readonly MudPlacementSpec[],
+): MudPlacementSpec[] {
+  if (!levelId.startsWith('exp-')) {
+    return baseSpecs.map((s) => ({ ...s }));
+  }
+  const id = levelId.toLowerCase();
+  const meta = getExtremeMapById(levelId);
+  const snowPass = isSnowIcePass(levelId);
+  const isBog =
+    /mud|bog|kolyma|yamal|deosai|deusai|ushguli|thaw|permafrost|peat|pin-valley|kunzum-mud|lachung/.test(
+      id,
+    );
+  const isMonsoon =
+    /monsoon|yungas|waterfall|cloud|deluge|ma-pi-leng|o-quy-ho|thrumshing|cherrapunji|dibang|kelok|sapa|manang|munsiyari|milford|trollstigen/.test(
+      id,
+    ) ||
+    meta?.weather === 'storm' ||
+    meta?.weather === 'rain';
+  const isDeepSnow =
+    snowPass &&
+    (meta?.weather === 'storm' ||
+      meta?.weather === 'fog' ||
+      /blizz|glacier|ice|shelf|umling|khunjerab|sela|atigun|baralacha|mana|ticlio|westfjords/.test(id));
+
+  const enhanced: MudPlacementSpec[] = baseSpecs.map((spec) => {
+    const rng = seededRand(hashString(`${levelId}:${spec.id}:v2`));
+    const sShift = (rng() - 0.5) * 0.14;
+    const effectiveKind: 'mud_patch' | 'snow_rut' = snowPass ? 'snow_rut' : spec.kind;
+
+    let lengthM: number;
+    let maxDepthM: number;
+    let maxDragMultiplier: number;
+
+    if (isBog) {
+      lengthM = 40 + rng() * 18;
+      maxDepthM = 0.34 + rng() * 0.1;
+      maxDragMultiplier = 2.16 + rng() * 0.19;
+    } else if (isMonsoon) {
+      lengthM = 34 + rng() * 16;
+      maxDepthM = 0.29 + rng() * 0.1;
+      maxDragMultiplier = 2.0 + rng() * 0.3;
+    } else if (isDeepSnow) {
+      lengthM = 32 + rng() * 16;
+      maxDepthM = 0.28 + rng() * 0.1;
+      maxDragMultiplier = 1.96 + rng() * 0.3;
+    } else {
+      lengthM = 28 + rng() * 14;
+      maxDepthM = 0.23 + rng() * 0.1;
+      maxDragMultiplier = 1.82 + rng() * 0.32;
+    }
+
+    return {
+      ...spec,
+      kind: effectiveKind,
+      sNorm: Math.round(clamp(spec.sNorm + sShift, 0.16, 0.84) * 100) / 100,
+      lengthM: Math.round(lengthM * 10) / 10,
+      maxDepthM: Math.round(maxDepthM * 100) / 100,
+      maxDragMultiplier: Math.round(Math.min(MAX_PASSABLE_DRAG_MULTIPLIER, maxDragMultiplier) * 100) / 100,
+    };
+  });
+
+  // Add a surprise summit-approach bog/slush stretch on the hardest extreme passes.
+  if ((isBog || isMonsoon || isDeepSnow) && enhanced.length < 5) {
+    const rng = seededRand(hashString(`${levelId}:summit-mud`));
+    const effectiveKind: 'mud_patch' | 'snow_rut' = snowPass ? 'snow_rut' : 'mud_patch';
+    enhanced.push({
+      id: `${levelId}-mud-summit`,
+      kind: effectiveKind,
+      name: `${meta?.name ?? levelId} Summit ${snowPass ? 'Slush Trap' : 'Mire Ambush'}`,
+      segmentId: 'seg-main-05',
+      sNorm: Math.round((0.36 + rng() * 0.26) * 100) / 100,
+      lengthM: Math.round((isBog ? 44 : 36) + rng() * 12),
+      maxDepthM: Math.round(((isBog ? 0.36 : 0.31) + rng() * 0.08) * 100) / 100,
+      maxDragMultiplier: Math.round(Math.min(MAX_PASSABLE_DRAG_MULTIPLIER, (isBog ? 2.22 : 2.08) + rng() * 0.13) * 100) / 100,
+    });
+  }
+
+  return enhanced;
 }
 
 function isNullEngineScene(scene: Scene): boolean {
@@ -391,6 +519,7 @@ export class WaterfallsAndMudSystem {
   private waterfallMat: PBRMaterial | null = null;
   private mistMat: PBRMaterial | null = null;
   private mistMesh: Mesh | null = null;
+  private usingSnowSlushMat = false;
 
   private animTimeS = 0;
   private uvScrollV = 0;
@@ -619,8 +748,13 @@ export class WaterfallsAndMudSystem {
     origin: Vec3,
     root: TransformNode,
   ): void {
-    const specs = LEVEL_MUD_ZONES[levelId] ?? buildProceduralMudZonesForLevel(levelId);
-    if (!specs || specs.length === 0) return;
+    const rawSpecs = LEVEL_MUD_ZONES[levelId] ?? buildProceduralMudZonesForLevel(levelId);
+    if (!rawSpecs || rawSpecs.length === 0) return;
+    const specs = enhanceExtremeMudSpecs(levelId, rawSpecs);
+    const isExp = levelId.startsWith('exp-');
+    const snowCount = specs.filter((s) => s.kind === 'snow_rut').length;
+    const isSnowLevel = isSnowIcePass(levelId) || snowCount >= specs.length - snowCount;
+    this.usingSnowSlushMat = isSnowLevel;
 
     const patchMatrices: Matrix[] = [];
     const patchColors: number[] = [];
@@ -628,24 +762,25 @@ export class WaterfallsAndMudSystem {
     for (const spec of specs) {
       if (!roadGraph.getSegment(spec.segmentId)) continue;
       const segLen = Math.max(1, roadGraph.getSegmentActualLengthM(spec.segmentId));
-      const halfSpanS = clamp((spec.lengthM * 0.5) / segLen, 0.008, 0.14);
+      const halfSpanS = clamp((spec.lengthM * 0.5) / segLen, 0.0005, 0.16);
       const sStart = clamp(spec.sNorm - halfSpanS, 0.04, 0.92);
-      const sEnd = clamp(spec.sNorm + halfSpanS, sStart + 0.01, 0.96);
+      const sEnd = clamp(spec.sNorm + halfSpanS, sStart + 0.001, 0.96);
       const centerS = (sStart + sEnd) * 0.5;
       const centerSample = roadGraph.sampleSegment(spec.segmentId, centerS);
       const actualLen = Math.max(8, (sEnd - sStart) * segLen);
-      const patchWidth = Math.max(2.8, centerSample.widthM * 0.84);
+      const patchWidth = Math.max(2.5, centerSample.widthM * 0.84);
 
-      const isSnow = spec.kind === 'snow_rut';
+      const isSnow = spec.kind === 'snow_rut' || isSnowLevel;
       const baseColor: readonly [number, number, number] = isSnow
-        ? [0.76, 0.82, 0.88]
+        ? [0.62, 0.8, 0.96]
         : [0.27, 0.19, 0.12];
       const bermColor: readonly [number, number, number] = isSnow
-        ? [0.9, 0.94, 0.99]
+        ? [0.84, 0.93, 1.0]
         : [0.36, 0.25, 0.16];
 
       const stripCount = Math.max(4, Math.round(actualLen / 4.2));
       const stripLen = actualLen / stripCount;
+      const stripRng = seededRand(hashString(`${levelId}:${spec.id}:strips`));
 
       for (let i = 0; i < stripCount; i++) {
         const t = (i + 0.5) / stripCount;
@@ -653,9 +788,10 @@ export class WaterfallsAndMudSystem {
         const sample = roadGraph.sampleSegment(spec.segmentId, s);
         const yaw = yawOf(sample);
         const pitch = pitchOf(sample);
-        const w = Math.max(2.6, sample.widthM * 0.82);
+        const widthFactor = isExp ? 0.78 + stripRng() * 0.12 : 0.82;
+        const w = Math.max(2.4, sample.widthM * widthFactor);
 
-        // Churned wet mud / slush surface sheet hugging the road crown
+        // Churned wet mud / crisp icy-blue slush surface sheet hugging the road crown
         patchMatrices.push(
           Matrix.Compose(
             new Vector3(w, 0.04, stripLen * 1.04),
@@ -686,7 +822,7 @@ export class WaterfallsAndMudSystem {
 
       this.mudZones.push({
         id: spec.id,
-        kind: spec.kind,
+        kind: isSnow ? 'snow_rut' : 'mud_patch',
         name: spec.name,
         segmentId: spec.segmentId,
         sStart,
@@ -698,19 +834,17 @@ export class WaterfallsAndMudSystem {
         lengthM: actualLen,
         widthM: patchWidth,
         maxDepthM: spec.maxDepthM,
-        maxDragMultiplier: spec.maxDragMultiplier,
+        maxDragMultiplier: Math.min(MAX_PASSABLE_DRAG_MULTIPLIER, spec.maxDragMultiplier),
       });
     }
 
     if (patchMatrices.length === 0) return;
 
-    const isSnowLevel =
-      levelId === 'snow-summit' || levelId === 'sach-pass' || levelId === 'karakoram-glacier';
     const rutMat = new PBRMaterial(`mat-m11-mud-ruts-${levelId}`, scene);
-    rutMat.albedoColor = isSnowLevel ? new Color3(0.84, 0.89, 0.95) : new Color3(0.56, 0.44, 0.32);
-    rutMat.roughness = isSnowLevel ? 0.42 : 0.24; // wet glistening mud sheen
+    rutMat.albedoColor = isSnowLevel ? new Color3(0.74, 0.87, 0.98) : new Color3(0.56, 0.44, 0.32);
+    rutMat.roughness = isSnowLevel ? 0.34 : 0.24; // crisp icy slush vs wet glistening mud sheen
     rutMat.metallic = 0.02;
-    rutMat.specularIntensity = isSnowLevel ? 0.55 : 0.85;
+    rutMat.specularIntensity = isSnowLevel ? 0.65 : 0.85;
     rutMat.maxSimultaneousLights = 6;
     if (!isNullEngineScene(scene)) {
       try {
@@ -852,6 +986,10 @@ export class WaterfallsAndMudSystem {
     return [...this.getWaterfalls(), ...this.getMudZones()];
   }
 
+  public isUsingSnowSlushMaterial(): boolean {
+    return this.usingSnowSlushMat;
+  }
+
   /** Shifts local mesh root by `-delta` on floating-origin rebase. */
   public rebase(delta: Vec3): void {
     if (this.disposed || !this.root) return;
@@ -885,6 +1023,7 @@ export class WaterfallsAndMudSystem {
     this.waterfallMat = null;
     this.mistMat = null;
     this.mistMesh = null;
+    this.usingSnowSlushMat = false;
     this.waterfalls = [];
     this.mudZones = [];
     if (this.root) {

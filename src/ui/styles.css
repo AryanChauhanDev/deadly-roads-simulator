@@ -1670,46 +1670,116 @@ body {
 .dr-touch-mini-btn.on { border-color: var(--dr-color-accent); background: var(--dr-color-accent-subtle); color: var(--dr-color-accent-strong); }
 .dr-touch-mini-btn.danger-on { border-color: var(--dr-color-danger); background: var(--dr-color-danger-bg); color: #ffffff; }
 
-/* Real Circular Touch Steering Wheel (§24.3 / §25.4) */
+/* Real Heavy-Truck Circular Touch Steering Wheel (§24.3 / §25.4) */
+.dr-touch-steer-stack {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
 .dr-touch-wheel {
   pointer-events: auto;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
   position: relative;
-  width: calc(132px * var(--dr-touch-scale));
-  height: calc(132px * var(--dr-touch-scale));
+  width: calc(148px * var(--dr-touch-scale));
+  height: calc(148px * var(--dr-touch-scale));
   border-radius: 50%;
-  border: 2px solid var(--dr-color-border-strong);
-  background: rgba(16, 23, 25, 0.72);
+  border: 1.5px solid rgba(213, 178, 120, 0.28);
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(28, 35, 39, 0.34) 0%,
+    rgba(12, 16, 18, 0.68) 70%,
+    rgba(7, 10, 12, 0.86) 100%
+  );
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: var(--dr-color-text-primary);
   display: grid;
   place-items: center;
   cursor: grab;
+  transition: border-color 110ms ease, box-shadow 110ms ease;
 }
 .dr-touch-wheel.active {
-  border-color: var(--dr-color-accent);
-  background: rgba(213, 178, 120, 0.14);
+  cursor: grabbing;
+  border-color: rgba(242, 177, 76, 0.72);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.65),
+    0 0 0 2px rgba(242, 177, 76, 0.18),
+    inset 0 1px 0 rgba(255, 240, 200, 0.14);
 }
+.dr-wheel-arc-svg,
 .dr-wheel-svg {
-  width: 92%;
-  height: 92%;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   display: block;
   pointer-events: none;
+}
+.dr-wheel-svg {
   will-change: transform;
+  transform-origin: center center;
 }
 .dr-touch-wheel-caption {
   position: absolute;
-  bottom: 8px;
+  bottom: 3px;
   font-family: var(--dr-font-mono);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: var(--dr-color-accent-strong);
-  background: rgba(16, 23, 25, 0.85);
-  padding: 1px 6px;
+  line-height: 1.1;
+  color: #f4cc7c;
+  background: rgba(11, 15, 17, 0.9);
+  border: 1px solid rgba(213, 178, 120, 0.3);
+  padding: 1px 5px;
   border-radius: 3px;
   pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compact Always-Accessible Mode Switcher (WHEEL | ARROWS | SLIDER) */
+.dr-touch-mode-pill {
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 242, 235, 0.18);
+  background: rgba(12, 17, 19, 0.88);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+}
+.dr-touch-mode-btn {
+  pointer-events: auto;
+  touch-action: manipulation;
+  min-height: 22px;
+  padding: 2px 7px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dr-color-text-muted);
+  font-family: var(--dr-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+.dr-touch-mode-btn.is-active {
+  background: rgba(213, 178, 120, 0.22);
+  color: var(--dr-color-accent-strong);
+  box-shadow: inset 0 0 0 1px rgba(213, 178, 120, 0.55);
 }
 
 .dr-touch-slider {
@@ -1768,16 +1838,43 @@ body {
 }
 .dr-touch-tilt-box {
   pointer-events: auto;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
-  border-radius: var(--dr-radius-md);
-  border: var(--dr-border-width) solid var(--dr-color-border-accent);
-  background: rgba(16, 23, 25, 0.86);
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(213, 178, 120, 0.48);
+  background: rgba(14, 20, 22, 0.88);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36);
 }
-.dr-touch-tilt-label { font-family: var(--dr-font-mono); font-size: 10px; font-weight: 700; color: var(--dr-color-accent-strong); }
+.dr-touch-tilt-label {
+  font-family: var(--dr-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: var(--dr-color-accent-strong);
+  white-space: nowrap;
+}
+.dr-touch-tilt-recenter-btn {
+  pointer-events: auto;
+  touch-action: manipulation;
+  min-height: 20px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(213, 178, 120, 0.5);
+  background: rgba(213, 178, 120, 0.16);
+  color: #f6e0b3;
+  font-family: var(--dr-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dr-touch-tilt-recenter-btn:active {
+  background: rgba(213, 178, 120, 0.34);
+}
 
 /* Independent Ergonomic Pedals */
 .dr-touch-pedals {
@@ -2057,8 +2154,8 @@ body {
   }
 
   .dr-touch-wheel {
-    width: calc(116px * var(--dr-touch-scale));
-    height: calc(116px * var(--dr-touch-scale));
+    width: calc(148px * var(--dr-touch-scale));
+    height: calc(148px * var(--dr-touch-scale));
   }
   .dr-touch-pedal-throttle {
     width: calc(68px * var(--dr-touch-scale));
@@ -2081,6 +2178,17 @@ body {
   .dr-showroom-header { padding: 6px 10px; }
   .dr-showroom-stage { grid-template-columns: 230px 1fr 250px; gap: 8px; }
   .dr-showroom-rail { padding: 8px; gap: 6px; }
+}
+
+@media (max-height: 500px) and (max-width: 740px), (max-height: 380px) {
+  .dr-touch-wheel {
+    width: calc(126px * var(--dr-touch-scale));
+    height: calc(126px * var(--dr-touch-scale));
+  }
+  .dr-touch-mode-btn {
+    padding: 2px 6px;
+    font-size: 8.5px;
+  }
 }
 
 @media (max-height: 500px) and (min-width: 760px) {
@@ -2163,8 +2271,8 @@ body {
   }
   .dr-touch-gear-col { flex-direction: row; }
   .dr-touch-wheel {
-    width: calc(116px * var(--dr-touch-scale));
-    height: calc(116px * var(--dr-touch-scale));
+    width: calc(130px * var(--dr-touch-scale));
+    height: calc(130px * var(--dr-touch-scale));
   }
   .dr-touch-pedal-throttle {
     width: calc(66px * var(--dr-touch-scale));

@@ -8,7 +8,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { LevelId, RoadSample, SurfaceType, Vec3 } from '../schemas/index.ts';
-import { buildProceduralHazardsForLevel } from './ExtremeMaps100.ts';
+import { buildProceduralHazardsForLevel, getExtremeMapById } from './ExtremeMaps100.ts';
 import type { FloatingOriginManager } from './FloatingOriginManager.ts';
 import { innerSideSign } from './HeroRouteDetail.ts';
 import type { MountainHeightField } from './MountainHeightField.ts';
@@ -278,6 +278,105 @@ function applyCc0Set(mat: PBRMaterial, scene: Scene, prefix: 'cliff' | 'timber' 
   }
 }
 
+/**
+ * Generates deterministic yet unpredictable, biome-authentic tactical hazard
+ * combinations for exp-* extreme maps (including black_ice_sheet on snow/ice
+ * and permafrost routes), tougher severities (1.20–1.55), and jittered segment
+ * placement while keeping every hazard navigable.
+ */
+export function buildEnhancedExtremeHazards(
+  levelId: string,
+  baseSpecs: readonly TacticalHazardPlacement[],
+): TacticalHazardPlacement[] {
+  if (!levelId.startsWith('exp-')) {
+    return baseSpecs.map((s) => ({ ...s }));
+  }
+
+  const id = levelId.toLowerCase();
+  const meta = getExtremeMapById(levelId);
+  const hay = `${id} ${(meta?.regionLabel ?? '').toLowerCase()}`;
+  const rng = seededRand(hashString(`${levelId}:tac-v2`));
+
+  const isBog =
+    /siberia|kolyma|yamal|bog|peat|permafrost|mud-plateau|deosai|deusai|ushguli|thaw|pin-valley|kunzum-mud/.test(
+      hay,
+    );
+  const isSnow =
+    !isBog &&
+    !/desert|salar|uyuni|atacama|askja|lava/.test(id) &&
+    (meta?.season === 'winter' ||
+      /snow|ice|glacier|frost|blizz|frozen|alps|alaska|iceland|karakoram|rohtang|baralacha|khardung|chang-la|umling|sela|bum-la|dochula|khunjerab|tanggula|everest|rongbuk|stelvio|gavia|furka|grossglockner|atigun|denali|westfjords/.test(
+        hay,
+      ));
+  const isMonsoon =
+    !isSnow &&
+    !isBog &&
+    (meta?.season === 'monsoon' ||
+      /monsoon|yungas|vietnam|ha-giang|ma-pi-leng|sapa|indonesia|kelok|bromo|thrumshing|sikkim|arunachal|dibang|meghalaya|cherrapunji|trollstigen|waterfall|cloud|milford/.test(
+        hay,
+      ));
+
+  const kindDeck: TacticalHazardKind[] = isSnow
+    ? ['black_ice_sheet', 'black_ice_sheet', 'ridge_gale_saddle', 'cliff_washout_pinch', 'boulder_chicane', 'ridge_gale_saddle']
+    : isBog
+      ? ['corduroy_mud_trap', 'corduroy_mud_trap', 'black_ice_sheet', 'cliff_washout_pinch', 'boulder_chicane', 'ridge_gale_saddle']
+      : isMonsoon
+        ? ['corduroy_mud_trap', 'cliff_washout_pinch', 'boulder_chicane', 'cliff_washout_pinch', 'ridge_gale_saddle', 'corduroy_mud_trap']
+        : ['boulder_chicane', 'cliff_washout_pinch', 'ridge_gale_saddle', 'boulder_chicane', 'corduroy_mud_trap', 'cliff_washout_pinch'];
+
+  // Deterministic Fisher-Yates shuffle seeded per map ID so every pass feels unexpected.
+  for (let i = kindDeck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = kindDeck[i];
+    kindDeck[i] = kindDeck[j];
+    kindDeck[j] = tmp;
+  }
+
+  const slotPool = [
+    'seg-main-01',
+    'seg-main-02',
+    'seg-main-03',
+    'seg-main-04',
+    'seg-main-05',
+    'seg-alt-ridge',
+  ];
+  const isVeryLongOrExtreme =
+    (meta?.route.lengthScale ?? 1) >= 1.35 || /impossible/i.test(meta?.environment ?? '');
+  const count = isVeryLongOrExtreme ? 6 : 5;
+  const chosenSegments = slotPool.slice(0, count);
+  // Rotate starting segment offset slightly for extra unpredictability
+  const segRot = Math.floor(rng() * chosenSegments.length);
+
+  const labelMap: Readonly<Record<TacticalHazardKind, string>> = {
+    black_ice_sheet: 'Black-Ice Shelf',
+    boulder_chicane: 'Rockfall Chicane',
+    cliff_washout_pinch: 'Cliff Washout',
+    corduroy_mud_trap: 'Corduroy Mire',
+    ridge_gale_saddle: 'Gale Saddle',
+  };
+
+  const titlePrefix = meta?.name ?? levelId;
+  const out: TacticalHazardPlacement[] = [];
+  for (let i = 0; i < count; i++) {
+    const kind = kindDeck[i % kindDeck.length];
+    const segId = chosenSegments[(i + segRot) % chosenSegments.length];
+    const sNorm = Math.round((0.20 + rng() * 0.56) * 100) / 100;
+    const baseLen = kind === 'ridge_gale_saddle' ? 48 + rng() * 18 : 38 + rng() * 20;
+    const minSev = isVeryLongOrExtreme ? 1.28 : 1.2;
+    const severity = Math.round(clamp(minSev + rng() * (1.55 - minSev), 1.2, 1.55) * 100) / 100;
+    out.push({
+      id: `${levelId}-tac-${i + 1}`,
+      kind,
+      name: `${titlePrefix} ${labelMap[kind]}`,
+      segmentId: segId,
+      sNorm,
+      lengthM: Math.round(baseLen),
+      severity,
+    });
+  }
+  return out;
+}
+
 export class TacticalHazardsSystem {
   private root: TransformNode | null = null;
   private meshes: Mesh[] = [];
@@ -302,10 +401,11 @@ export class TacticalHazardsSystem {
     const root = new TransformNode(`v099-tactical-hazards-${levelId}`, scene);
     this.root = root;
 
-    const specs =
+    const rawSpecs =
       LEVEL_TACTICAL_HAZARDS[levelId] ??
       buildProceduralHazardsForLevel(levelId) ??
       LEVEL_TACTICAL_HAZARDS['himalayan-pass'];
+    const specs = buildEnhancedExtremeHazards(levelId, rawSpecs);
 
     const rockMatrices: Matrix[] = [];
     const rockColors: number[] = [];
@@ -370,9 +470,9 @@ export class TacticalHazardsSystem {
     for (const spec of specs) {
       if (!roadGraph.getSegment(spec.segmentId)) continue;
       const segLen = Math.max(1, roadGraph.getSegmentActualLengthM(spec.segmentId));
-      const halfSpanS = clamp((spec.lengthM * 0.5) / segLen, 0.015, 0.14);
+      const halfSpanS = clamp((spec.lengthM * 0.5) / segLen, 0.0005, 0.14);
       const sStart = clamp(spec.sNorm - halfSpanS, 0.06, 0.92);
-      const sEnd = clamp(spec.sNorm + halfSpanS, sStart + 0.02, 0.96);
+      const sEnd = clamp(spec.sNorm + halfSpanS, sStart + 0.001, 0.96);
       const centerS = (sStart + sEnd) * 0.5;
       const center = roadGraph.sampleSegment(spec.segmentId, centerS);
       const innerRaw = innerSideSign(center.cliffSide);
@@ -449,9 +549,16 @@ export class TacticalHazardsSystem {
             const frac = lobe.fracStart + ((lobe.fracEnd - lobe.fracStart) * (k + 0.5)) / 5;
             const s = roadGraph.sampleSegment(spec.segmentId, sStart + (sEnd - sStart) * frac);
             const yaw = yawOf(s) + rand() * 3.14;
-            const boulderRadius = 0.42 + rand() * 0.34;
-            // Sits near the edge — encroaches <= 1.25 m so a wide truck/bus can always weave past!
-            const lat = lobe.side * (s.widthM * 0.5 - 0.55 - rand() * 0.32);
+            const halfW = s.widthM * 0.5;
+            const isNarrow = s.widthM < 4.2;
+            const boulderRadius = isNarrow ? 0.36 + rand() * 0.24 : 0.42 + rand() * 0.34;
+            // Effective boulder half-width in X (CreateIcoSphere radius 0.52 * scaleX).
+            const effHalfW = 0.52 * boulderRadius * 1.45;
+            // Guarantee a physically navigable weaving slot even on ultra-narrow 2.8–3.3 m ledges.
+            const maxEncroach = clamp((s.widthM - 2.65) * 0.55, 0.28, 0.95);
+            const lat = isNarrow
+              ? lobe.side * (halfW + effHalfW - maxEncroach * (0.72 + rand() * 0.28))
+              : lobe.side * (halfW - 0.55 - rand() * 0.32);
             push(
               boulderMatrices,
               boulderColors,
@@ -504,16 +611,17 @@ export class TacticalHazardsSystem {
             outerSign * 0.38,
             [0.52, 0.38, 0.25],
           );
-          // Loose dark gravel/scree mound encroaching lightly along the inner edge of the outer washout lip
+          // Loose dark gravel/scree mound encroaching lightly along the outer washout lip
           if (i % 2 === 0) {
-            const scLat = outerSign * (s.widthM * 0.5 - 0.48);
+            const scLat = outerSign * Math.max(0.45, s.widthM * 0.5 - 0.38);
+            const scWidth = Math.min(0.92, Math.max(0.58, s.widthM * 0.2));
             push(
               rockMatrices,
               rockColors,
               s.worldPos.x + s.right.x * scLat,
               s.worldPos.y + 0.06,
               s.worldPos.z + s.right.z * scLat,
-              0.92,
+              scWidth,
               0.16,
               2.2,
               yaw,
@@ -535,14 +643,18 @@ export class TacticalHazardsSystem {
           }
         }
       } else if (spec.kind === 'corduroy_mud_trap') {
-        // Transverse weathered timber corduroy logs along inner 1.7 m lane + muddy outer mire strip
+        // Transverse weathered timber corduroy logs along inner lane (scaled cleanly for narrow 2.8–3.3 m ledges)
         const logCount = Math.max(16, Math.floor(spec.lengthM / 1.15));
         for (let i = 0; i < logCount; i++) {
           const frac = (i + 0.5) / logCount;
           const s = roadGraph.sampleSegment(spec.segmentId, sStart + (sEnd - sStart) * frac);
           const yaw = yawOf(s);
           const pitch = pitchOf(s);
-          const innerLaneLat = innerSign * (s.widthM * 0.5 - 1.12);
+          const logWidth = s.widthM < 4.2 ? clamp(s.widthM * 0.48, 1.25, 1.78) : 1.78;
+          const innerLaneLat =
+            s.widthM < 4.2
+              ? innerSign * Math.max(0.28, s.widthM * 0.5 - logWidth * 0.58)
+              : innerSign * (s.widthM * 0.5 - 1.12);
           const tone = 0.72 + rand() * 0.32;
           push(
             timberMatrices,
@@ -550,7 +662,7 @@ export class TacticalHazardsSystem {
             s.worldPos.x + s.right.x * innerLaneLat,
             s.worldPos.y + 0.032,
             s.worldPos.z + s.right.z * innerLaneLat,
-            1.78,
+            logWidth,
             0.095,
             0.28,
             yaw + (rand() - 0.5) * 0.08,
@@ -787,6 +899,9 @@ export class TacticalHazardsSystem {
         let mu = 0.40;
         if (flags.awd) mu += 0.14;
         if (flags.diffLock) mu += 0.08;
+        const isExp = Boolean(this.levelId?.startsWith('exp-'));
+        const sevCap = isExp ? 1.32 : 1.18;
+        const muFloor = isExp ? 0.30 : 0.34;
         return {
           active: true,
           hazardId: h.id,
@@ -794,7 +909,7 @@ export class TacticalHazardsSystem {
           name: h.name,
           advisory: h.advisory,
           inCleanLine: flags.awd && flags.diffLock,
-          frictionMultiplier: clamp(mu / Math.max(0.9, Math.min(1.18, h.severity * 0.85)), 0.34, 0.72),
+          frictionMultiplier: clamp(mu / Math.max(0.9, Math.min(sevCap, h.severity * 0.85)), muFloor, 0.72),
           equivalentFluidDepthM: 0,
           lateralGustMps: 0,
           rumbleAmp: 0.14,

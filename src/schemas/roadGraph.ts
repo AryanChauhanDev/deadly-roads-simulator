@@ -85,6 +85,9 @@ export function validateRoadGraphSpec(graph: RoadGraphSpec): string[] {
     errors.push(`totalMainLengthM (${graph.totalMainLengthM}) must be >= 5000`);
   }
 
+  // Extreme Expedition maps (exp-013..exp-100) model authentic single-lane
+  // cliff shelves down to 2.8 m (Killar-Kishtwar, Fairy Meadows, Yungas).
+  const minLaneW = graph.routeId.startsWith('level-exp-') ? 2.8 : 4.2;
   const nodeIds = new Set(graph.nodes.map((n) => n.id));
   for (const seg of graph.segments) {
     if (!nodeIds.has(seg.fromNodeId)) {
@@ -96,15 +99,15 @@ export function validateRoadGraphSpec(graph: RoadGraphSpec): string[] {
     if (seg.controlPoints.length < 4) {
       errors.push(`Segment ${seg.id} needs >= 4 controlPoints`);
     }
-    if (seg.widthMinM < 4.2 || seg.widthMaxM > 6.0 || seg.widthMinM > seg.widthMaxM) {
+    if (seg.widthMinM < minLaneW || seg.widthMaxM > 6.0 || seg.widthMinM > seg.widthMaxM) {
       errors.push(
-        `Segment ${seg.id} width bounds [${seg.widthMinM}, ${seg.widthMaxM}] violate [4.2, 6.0]`,
+        `Segment ${seg.id} width bounds [${seg.widthMinM}, ${seg.widthMaxM}] violate [${minLaneW}, 6.0]`,
       );
     }
     for (let i = 0; i < seg.widthProfile.length; i++) {
       const w = seg.widthProfile[i];
-      if (w < 4.2 || w > 6.0) {
-        errors.push(`Segment ${seg.id} widthProfile[${i}]=${w} outside [4.2, 6.0]`);
+      if (w < minLaneW || w > 6.0) {
+        errors.push(`Segment ${seg.id} widthProfile[${i}]=${w} outside [${minLaneW}, 6.0]`);
       }
     }
     for (const bay of seg.passingBays) {

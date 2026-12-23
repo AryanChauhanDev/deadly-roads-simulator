@@ -206,10 +206,13 @@ export function validateLevelSpec(level: LevelSpec): string[] {
   if (!VEG_KINDS.includes(level.vegetation.kind)) at(`unknown vegetation ${level.vegetation.kind}`);
 
   const r = level.route;
-  if (r.widthMinM < 4.2 || r.widthMaxM > 6.0 || r.widthMinM > r.widthMaxM) {
-    at(`width [${r.widthMinM}, ${r.widthMaxM}] violates widened single-lane [4.2, 6.0]`);
+  const isExp = level.id.startsWith('exp-');
+  const minLaneW = isExp ? 2.8 : 4.2;
+  const maxLengthScale = isExp ? 1.6 : 1.35;
+  if (r.widthMinM < minLaneW || r.widthMaxM > 6.0 || r.widthMinM > r.widthMaxM) {
+    at(`width [${r.widthMinM}, ${r.widthMaxM}] violates single-lane [${minLaneW}, 6.0]`);
   }
-  if (r.lengthScale < 0.9 || r.lengthScale > 1.35) at(`lengthScale ${r.lengthScale} outside 0.9..1.35`);
+  if (r.lengthScale < 0.9 || r.lengthScale > maxLengthScale) at(`lengthScale ${r.lengthScale} outside 0.9..${maxLengthScale}`);
   if (r.lateralAmplitudeM < 0 || r.lateralAmplitudeM > 320) at('lateralAmplitudeM outside 0..320');
   if (r.switchbackCycles < 1 || r.switchbackCycles > 14) at('switchbackCycles outside 1..14');
   if (r.totalClimbM < 0 || r.totalClimbM > 1100) at('totalClimbM outside 0..1100');

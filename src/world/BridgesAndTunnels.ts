@@ -265,7 +265,12 @@ export function createTimberBridge(
     c: Rgb,
   ): void => {
     list.push(composeLocal(wx, wy, wz, origin, sx, sy, sz, yaw, pitch, roll));
-    cols.push(c[0] * tint[0], c[1] * tint[1], c[2] * tint[2], 1);
+    cols.push(
+      clamp(c[0] * tint[0], 0.02, 1.35),
+      clamp(c[1] * tint[1], 0.02, 1.35),
+      clamp(c[2] * tint[2], 0.02, 1.35),
+      1,
+    );
   };
 
   // 1. Weathered transverse timber planks + low wheel-curb logs along the span.
@@ -626,8 +631,8 @@ export function createRockCutTunnel(
   const centerS = (sStart + sEnd) * 0.5;
   const centerSample = roadGraph.sampleSegment(options.segmentId, centerS);
 
-  // Tall clearance strictly >= 5.6 m (> 5.2 m) for coaches and cranes.
-  const clearanceM = Math.max(5.6, options.clearanceHeightM ?? 5.9);
+  // Tall clearance strictly within 5.5–6.3 m (>= 5.2 m) for coaches and cranes.
+  const clearanceM = clamp(options.clearanceHeightM ?? 5.9, Math.max(MIN_STRUCTURE_CLEARANCE_M, 5.5), 6.3);
 
   const rockMatrices: Matrix[] = [];
   const rockColors: number[] = [];
@@ -932,6 +937,69 @@ const LEVEL_ROCK_TINT: Readonly<Record<LevelId, Rgb>> = {
 };
 
 /**
+ * Authentic regional timber bridge tinting for ALL 100 extreme maps:
+ *   - snow/ice/winter passes: pale frosted icy-blue timber
+ *   - Siberia/bog/mud: dark water-soaked peat timber
+ *   - monsoon/jungle/Yungas/cloud passes: dark mossy wet timber
+ *   - desert/canyon/Spiti/volcanic: sun-bleached dry pale cedar
+ *   - night ridges: cool weathered slate timber
+ *   - temperate/autumn alpine: seasoned warm walnut timber
+ */
+export function resolveBridgeTimberTint(levelId: string): Rgb {
+  const id = levelId.toLowerCase();
+  const meta = getExtremeMapById(levelId);
+  const hay = `${id} ${(meta?.regionLabel ?? '').toLowerCase()}`;
+  const seedShift = (((hashString(`${levelId}:bridge-tint`) % 100) / 100) - 0.5) * 0.06;
+
+  let base: Rgb;
+  if (
+    id === 'siberia-mud-bog' ||
+    /siberia|kolyma|yamal|bog|peat|permafrost|mud-plateau|deosai|deusai|ushguli|thaw|kunzum-mud|pin-valley-mud/.test(
+      hay,
+    )
+  ) {
+    base = [0.61, 0.55, 0.48]; // dark water-soaked timber
+  } else if (
+    id === 'desert-canyon' ||
+    id === 'spiti-gorge' ||
+    /desert|canyon|spiti|salar|uyuni|atacama|sandstone|red-mountain|mesa|askja|lava|guoliang|cotahuasi|simien|skardu|chango|khab|turtuk|shyok/.test(
+      hay,
+    )
+  ) {
+    base = [1.15, 1.04, 0.87]; // sun-bleached dry timber
+  } else if (
+    id === 'snow-summit' ||
+    id === 'sach-pass' ||
+    id === 'karakoram-glacier' ||
+    meta?.season === 'winter' ||
+    /snow|ice|glacier|frost|blizz|frozen|alps|alaska|iceland|karakoram|rohtang|baralacha|khardung|chang-la|umling|sela|bum-la|dochula|khunjerab|tanggula|everest|rongbuk|stelvio|gavia|furka|grossglockner|atigun|denali|westfjords/.test(
+      hay,
+    )
+  ) {
+    base = [0.91, 0.96, 1.07]; // frosted winter timber
+  } else if (
+    id === 'monsoon-valley' ||
+    id === 'yungas-death-road' ||
+    meta?.season === 'monsoon' ||
+    /monsoon|yungas|vietnam|ha-giang|ma-pi-leng|sapa|indonesia|sumatra|java|kelok|thrumshing|sikkim|arunachal|dibang|meghalaya|cherrapunji|trollstigen|waterfall|cloud|milford/.test(
+      hay,
+    )
+  ) {
+    base = [0.67, 0.66, 0.55]; // wet mossy jungle timber
+  } else if (id === 'night-ridge' || (meta && meta.timeOfDayHours >= 20)) {
+    base = [0.82, 0.86, 0.93]; // cool slate night timber
+  } else {
+    base = [0.98, 0.89, 0.78]; // seasoned alpine walnut timber
+  }
+
+  return [
+    clamp(base[0] + seedShift, 0.02, 1.35),
+    clamp(base[1] + seedShift * 0.85, 0.02, 1.35),
+    clamp(base[2] + seedShift * 0.7, 0.02, 1.35),
+  ];
+}
+
+/**
  * Manages all timber/Bailey gorge bridges and rock-cut half-tunnels for the
  * active level. Local coordinates are placed against `originManager.getOriginOffset()`
  * at build time; call `rebase(delta)` on every floating-origin shift.
@@ -965,13 +1033,25 @@ export class BridgesAndTunnelsSystem {
       LEVEL_ROCK_TINT[levelId] ??
       getExtremeMapById(levelId)?.palette.rockTint ??
       [1, 1, 1];
+    const bridgeTint = resolveBridgeTimberTint(levelId);
 
     for (const spec of specs) {
       if (!roadGraph.getSegment(spec.segmentId)) continue;
       const segLen = Math.max(1, roadGraph.getSegmentActualLengthM(spec.segmentId));
-      const halfSpanS = clamp((spec.lengthM * 0.5) / segLen, 0.008, 0.12);
+      const spanRand = seededRand(hashString(`${levelId}:${spec.id}:span`));
+      const clearRand = seededRand(hashString(`${levelId}:${spec.id}:clear`));
+      // Subtle per-map bridge length (24–38 m) & tunnel clearance (5.5–6.3 m) variation for all 100 maps.
+      const variedLenM =
+        spec.type === 'timber_bridge'
+          ? clamp(spec.lengthM + (spanRand() - 0.35) * 10, 24, 38)
+          : spec.lengthM;
+      const variedClearanceM =
+        spec.type === 'rock_cut_tunnel'
+          ? Math.round(clamp((spec.clearanceHeightM ?? 5.9) + (clearRand() - 0.5) * 0.76, 5.5, 6.3) * 100) / 100
+          : undefined;
+      const halfSpanS = clamp((variedLenM * 0.5) / segLen, 0.0005, 0.12);
       const sStart = clamp(spec.sNorm - halfSpanS, 0.04, 0.92);
-      const sEnd = clamp(spec.sNorm + halfSpanS, sStart + 0.01, 0.96);
+      const sEnd = clamp(spec.sNorm + halfSpanS, sStart + 0.001, 0.96);
 
       const structure =
         spec.type === 'timber_bridge'
@@ -983,7 +1063,7 @@ export class BridgesAndTunnelsSystem {
               sEnd,
               originOffset,
               heightField,
-              tint: levelId === 'snow-summit' ? [0.95, 0.98, 1.05] : [1, 1, 1],
+              tint: bridgeTint,
             })
           : createRockCutTunnel(scene, roadGraph, {
               id: spec.id,
@@ -992,10 +1072,21 @@ export class BridgesAndTunnelsSystem {
               sStart,
               sEnd,
               originOffset,
-              clearanceHeightM: spec.clearanceHeightM,
+              clearanceHeightM: variedClearanceM,
               heightField,
               rockTint,
             });
+
+      // Zero-guardrail & clearance compliance invariant across all 100 maps.
+      if (
+        structure.info.hasCliffGuardrail !== false ||
+        structure.info.clearanceHeightM < MIN_STRUCTURE_CLEARANCE_M
+      ) {
+        structure.dispose();
+        throw new Error(
+          `Structure compliance violation on ${levelId}/${spec.id}: guardrail=${String(structure.info.hasCliffGuardrail)}, clearance=${structure.info.clearanceHeightM}`,
+        );
+      }
 
       structure.root.parent = root;
       this.built.push(structure);
