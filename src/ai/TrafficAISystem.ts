@@ -186,6 +186,7 @@ export class TrafficAISystem implements IAICollisionProbe {
   private totalTumblesRecycled = 0;
   private blinkClockS = 0;
   private recycleCooldownS = 0;
+  private activeRockfalls: readonly RockfallRuntimeState[] = [];
   private forwardRoute: string[] = [];
   private reverseRoute: string[] = [];
   private unsubscribeRebase: (() => void) | null = null;
@@ -322,6 +323,7 @@ export class TrafficAISystem implements IAICollisionProbe {
 
     this.blinkClockS += safeDt;
     this.recycleCooldownS = Math.max(0, this.recycleCooldownS - safeDt);
+    this.activeRockfalls = rockfalls;
     this.rockfallPlanner.syncRockfalls(rockfalls);
 
     const playerSample = this.roadGraph.sampleSegment(
@@ -367,15 +369,15 @@ export class TrafficAISystem implements IAICollisionProbe {
           if (!recycled) {
             this.forceFallbackRecycle(agent, player);
           }
-          this.recycleCooldownS = 14;
+          this.recycleCooldownS = 22;
         }
         continue;
       }
 
       const distToPlayerM = vec3Distance(agent.worldPos, player.worldPos);
-      agent.farFromPlayerS = distToPlayerM > 900 ? agent.farFromPlayerS + safeDt : 0;
-      if (agent.farFromPlayerS > 10 && this.recycleCooldownS <= 0) {
-        if (this.recycleNearPlayer(agent, player)) { this.recycleCooldownS = 14; continue; }
+      agent.farFromPlayerS = distToPlayerM > 1200 ? agent.farFromPlayerS + safeDt : 0;
+      if (agent.farFromPlayerS > 18 && this.recycleCooldownS <= 0) {
+        if (this.recycleNearPlayer(agent, player)) { this.recycleCooldownS = 22; continue; }
       }
       const sample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
       agent.lastClosestSample = sample;
@@ -620,8 +622,8 @@ export class TrafficAISystem implements IAICollisionProbe {
           agent.state === 'waiting_in_bay')
       ) {
         agent.stuckS += safeDt;
-        if (agent.stuckS > 30 && distToPlayerM > 260 && this.recycleCooldownS <= 0) {
-          if (this.recycleNearPlayer(agent, player)) { this.recycleCooldownS = 14; continue; }
+        if (agent.stuckS > 30 && distToPlayerM > 420 && this.recycleCooldownS <= 0) {
+          if (this.recycleNearPlayer(agent, player)) { this.recycleCooldownS = 22; continue; }
           agent.stuckS = 0;
         }
       } else agent.stuckS = 0;
@@ -709,8 +711,10 @@ export class TrafficAISystem implements IAICollisionProbe {
       // Update world pose, mesh, lights, and Havok ANIMATED body
       const updatedSample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
       agent.lastClosestSample = updatedSample;
-      this.syncVisualAndPhysics(agent, false);
-      this.animateVehicleMesh(agent, safeDt, isDarkOrLowVis);
+      this.syncVisualAndPhysics(agent, false, distToPlayerM);
+      if (distToPlayerM <= 280) {
+        this.animateVehicleMesh(agent, safeDt, isDarkOrLowVis);
+      }
     }
   }
 
@@ -821,8 +825,8 @@ export class TrafficAISystem implements IAICollisionProbe {
         Math.max(0.06, (slotArcM - slot.startM) / Math.max(1, slot.lengthM)),
       );
       // Avoid spawning right on top of Baltal Depot start pad
-      if (seg.id === 'seg-main-01' && sNorm < 0.3) {
-        sNorm = 0.45;
+      if (seg.id === 'seg-main-01' && sNorm < 0.36) {
+        sNorm = 0.48;
       }
 
       // Enforce minimum separation from already-placed agents (along-road
@@ -1411,46 +1415,116 @@ export class TrafficAISystem implements IAICollisionProbe {
     });
   }
 
-  /** Respawn a far/stuck agent out of sight near the player's route so encounters keep happening. */
+  private isNearActiveRockfall(worldPos: Vec3): boolean {
+    for (const rf of this.activeRockfalls) {
+      if (rf.status !== 'falling' && rf.status !== 'blocking') continue;
+      for (const bp of rf.boulderPositions) {
+        if (vec3Distance(worldPos, bp) < 42) return true;
+      }
+    }
+    return false;
+  }
+
+  private isSpawnSlotClear(
+    agentId: string,
+    segId: string,
+    sNorm: number,
+    segLengthM: number,
+    candidatePos: Vec3,
+    minPlayerDistM: number,
+    playerWorldPos: Vec3,
+  ): boolean {
+    if (vec3Distance(candidatePos, playerWorldPos) < minPlayerDistM) return false;
+    if (this.isNearActiveRockfall(candidatePos)) return false;
+    for (const other of this.agents) {
+      if (other.id === agentId) continue;
+      if (
+        other.segmentId === segId &&
+        Math.abs(other.sNorm - sNorm) * segLengthM < MIN_AI_SEPARATION_M
+      ) {
+        return false;
+      }
+      if (vec3Distance(other.worldPos, candidatePos) < MIN_AI_SEPARATION_M * 0.78) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Respawn a far/stuck agent cleanly out of sight — preferring adjacent mountain
+   * segments behind the ridge so traffic never pops into view right ahead of the player.
+   */
   private recycleNearPlayer(agent: InternalAIAgent, player: PlayerTrafficContext, force = false): boolean {
     const pSeg = this.segmentById.get(player.segmentId);
     if (!pSeg) return false;
     const playerDir = player.direction ?? 1;
-    // Alternate: oncoming encounter ahead, or same-direction traffic behind/ahead
     const idx = this.agents.indexOf(agent);
     const oncoming = idx % 2 === 0;
     const dir = (oncoming ? -playerDir : playerDir) as 1 | -1;
     const route = dir === 1 ? this.forwardRoute : this.reverseRoute;
     const routeIdx = route.indexOf(player.segmentId);
     if (routeIdx < 0) return false;
-    // M5 de-cluster: recycle far out and staggered per agent, never into
-    // an existing cluster and never within sight of the player.
-    const offsetM = 340 + (idx % 5) * 110;
-    const signed = oncoming ? offsetM * playerDir : -offsetM * playerDir;
-    let sNorm = player.sNorm + signed / pSeg.lengthM;
-    if (sNorm < 0.04 || sNorm > 0.96) {
-      if (!force) return false;
-      sNorm = player.sNorm < 0.5 ? 0.92 : 0.08; // wreck cleanup: far end of segment
+
+    let targetSegId = player.segmentId;
+    let targetRouteIdx = routeIdx;
+    let sNorm = -1;
+
+    // 1. Prefer an adjacent route segment around the bend (invisible to player camera).
+    const adjIndices = oncoming ? [routeIdx - 1, routeIdx + 1] : [routeIdx + 1, routeIdx - 1];
+    for (const adjIdx of adjIndices) {
+      if (adjIdx < 0 || adjIdx >= route.length) continue;
+      const adjSegId = route[adjIdx];
+      const adjSeg = this.segmentById.get(adjSegId);
+      if (!adjSeg) continue;
+      const probes = [0.22 + (idx % 3) * 0.12, 0.55 + (idx % 2) * 0.12, 0.78, 0.35];
+      for (const candS of probes) {
+        const clampedS = Math.min(0.92, Math.max(0.08, candS));
+        const pos = this.roadGraph.sampleSegment(adjSegId, clampedS).worldPos;
+        if (
+          this.isSpawnSlotClear(agent.id, adjSegId, clampedS, adjSeg.lengthM, pos, 360, player.worldPos)
+        ) {
+          targetSegId = adjSegId;
+          targetRouteIdx = adjIdx;
+          sNorm = clampedS;
+          break;
+        }
+      }
+      if (sNorm >= 0) break;
     }
-    const candidatePos = this.roadGraph.sampleSegment(player.segmentId, sNorm).worldPos;
-    if (!force && vec3Distance(candidatePos, player.worldPos) < 260) return false;
-    for (const other of this.agents) {
-      if (other.id === agent.id) continue;
+
+    // 2. Fall back to player's own segment only if far beyond sight on BOTH spline & Euclidean axes.
+    if (sNorm < 0) {
+      const offsetM = 440 + (idx % 5) * 110;
+      const signed = oncoming ? offsetM * playerDir : -offsetM * playerDir;
+      let candS = player.sNorm + signed / pSeg.lengthM;
+      if (candS < 0.04 || candS > 0.96) {
+        if (!force) return false;
+        candS = player.sNorm < 0.5 ? 0.93 : 0.07;
+      }
+      const candPos = this.roadGraph.sampleSegment(player.segmentId, candS).worldPos;
+      if (!force && Math.abs(candS - player.sNorm) * pSeg.lengthM < 440) return false;
       if (
-        other.segmentId === player.segmentId &&
-        Math.abs(other.sNorm - sNorm) * pSeg.lengthM < MIN_AI_SEPARATION_M
+        !this.isSpawnSlotClear(
+          agent.id,
+          player.segmentId,
+          candS,
+          pSeg.lengthM,
+          candPos,
+          force ? 280 : 340,
+          player.worldPos,
+        )
       ) {
         return false;
       }
-      if (vec3Distance(other.worldPos, candidatePos) < MIN_AI_SEPARATION_M * 0.75) {
-        return false;
-      }
+      sNorm = candS;
     }
-    agent.segmentId = player.segmentId;
+
+    agent.segmentId = targetSegId;
     agent.sNorm = sNorm;
     agent.direction = dir;
     agent.routeSegmentIds = [...route];
-    agent.routeIndex = routeIdx;
+    agent.routeIndex = targetRouteIdx;
     agent.targetNodeId = dir === 1 ? this.roadGraph.getGraph().nodes.at(-1)!.id : this.roadGraph.getGraph().nodes[0].id;
     agent.state = 'cruising';
     agent.stateAgeS = 0; agent.stuckS = 0; agent.farFromPlayerS = 0;
@@ -1471,37 +1545,45 @@ export class TrafficAISystem implements IAICollisionProbe {
   }
 
   /**
-   * Guaranteed fallback respawn for tumbled wrecks when the player's current segment
-   * cannot fit a separated slot: places the agent out of sight on a distant route segment.
+   * Guaranteed fallback respawn for tumbled wrecks when adjacent slots are full:
+   * picks the farthest clear out-of-sight slot across non-player route segments.
    */
   private forceFallbackRecycle(agent: InternalAIAgent, player: PlayerTrafficContext): void {
     const graph = this.roadGraph.getGraph();
     const route = agent.direction === 1 ? this.forwardRoute : this.reverseRoute;
-    const fallbackSegId =
-      route.find((id) => id !== player.segmentId) ??
-      route[0] ??
-      player.segmentId;
-    const seg = this.segmentById.get(fallbackSegId) ?? graph.segments[0];
-    if (!seg) return;
+    const candidates = route.filter((id) => id !== player.segmentId);
+    const searchSegIds = candidates.length > 0 ? candidates : [route[0] ?? player.segmentId];
+    const probeSNorms = [0.85, 0.15, 0.65, 0.35, 0.5];
 
-    const candidateSNorms = [0.85, 0.15, 0.65, 0.35, 0.5];
-    let chosenSNorm = player.sNorm < 0.5 ? 0.92 : 0.08;
-    for (const s of candidateSNorms) {
-      const pos = this.roadGraph.sampleSegment(seg.id, s).worldPos;
-      const clear = this.agents.every(
-        (other) =>
-          other.id === agent.id ||
-          vec3Distance(other.worldPos, pos) >= MIN_AI_SEPARATION_M * 0.6,
-      );
-      if (clear && vec3Distance(pos, player.worldPos) >= 200) {
-        chosenSNorm = s;
-        break;
+    let bestSeg = this.segmentById.get(searchSegIds[0]) ?? graph.segments[0];
+    let bestSNorm = player.sNorm < 0.5 ? 0.92 : 0.08;
+    let bestDist = -1;
+
+    for (const segId of searchSegIds) {
+      const seg = this.segmentById.get(segId);
+      if (!seg) continue;
+      for (const s of probeSNorms) {
+        const pos = this.roadGraph.sampleSegment(seg.id, s).worldPos;
+        const dPlayer = vec3Distance(pos, player.worldPos);
+        if (dPlayer <= bestDist) continue;
+        if (this.isNearActiveRockfall(pos)) continue;
+        const clear = this.agents.every(
+          (other) =>
+            other.id === agent.id ||
+            vec3Distance(other.worldPos, pos) >= MIN_AI_SEPARATION_M * 0.6,
+        );
+        if (clear) {
+          bestSeg = seg;
+          bestSNorm = s;
+          bestDist = dPlayer;
+        }
       }
     }
 
-    const routeIdx = Math.max(0, route.indexOf(seg.id));
-    agent.segmentId = seg.id;
-    agent.sNorm = chosenSNorm;
+    if (!bestSeg) return;
+    const routeIdx = Math.max(0, route.indexOf(bestSeg.id));
+    agent.segmentId = bestSeg.id;
+    agent.sNorm = bestSNorm;
     agent.routeSegmentIds = [...route];
     agent.routeIndex = routeIdx;
     agent.state = 'cruising';
@@ -1545,7 +1627,11 @@ export class TrafficAISystem implements IAICollisionProbe {
     return Math.max(refRoadY - 0.65, Math.min(refRoadY + 0.35, h));
   }
 
-  private syncVisualAndPhysics(agent: InternalAIAgent, teleport: boolean): void {
+  private syncVisualAndPhysics(
+    agent: InternalAIAgent,
+    teleport: boolean,
+    distToPlayerM = 0,
+  ): void {
     const sample = agent.lastClosestSample;
     let groundNormalX = sample.normal.x;
     let groundNormalY = sample.normal.y;
@@ -1559,7 +1645,8 @@ export class TrafficAISystem implements IAICollisionProbe {
       const baseRoadY = sample.worldPos.y + sample.right.y * agent.lateralOffsetM;
 
       let targetGroundY = baseRoadY;
-      if (this.heightField) {
+      // Distant AI (> 240 m) skips 4-wheel raycast lookups to keep mobile/WebGL2 smooth.
+      if (this.heightField && (teleport || distToPlayerM <= 240)) {
         const fx = sample.tangent.x * agent.direction;
         const fz = sample.tangent.z * agent.direction;
         const rx = sample.right.x * agent.direction;

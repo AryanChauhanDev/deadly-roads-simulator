@@ -37,6 +37,93 @@ function clampRgb(v: number): number {
   return Math.round(Math.max(0.02, Math.min(1.35, v)) * 1000) / 1000;
 }
 
+function shiftRgb(rgb: readonly [number, number, number], dr: number, dg: number, db: number): [number, number, number] {
+  return [clampRgb(rgb[0] + dr), clampRgb(rgb[1] + dg), clampRgb(rgb[2] + db)];
+}
+
+/**
+ * Computes a distinct, valid (weather, season, precipitation, timeOfDay) tuple per
+ * expedition map so no two sibling passes feel like clones while staying faithful
+ * to each mountain range's real climate (e.g. winter snow, monsoon fog, arid canyon).
+ */
+function diversifyClimate(
+  bp: ExtremeMapBlueprint,
+  seed: number,
+  index: number,
+  isSnowBiome: boolean,
+): {
+  weather: WeatherId;
+  season: SeasonId;
+  timeOfDayHours: number;
+  precipitation: 'none' | 'rain' | 'snow' | 'dust';
+  precipitationIntensity: number;
+} {
+  let weather = bp.weather;
+  let season = bp.season;
+  // Spread time of day subtly across dawn/morning/golden-hour/dusk/night so lighting differs per pass.
+  const todOffsets = [-2.4, -1.3, 0, 1.5, 2.8, 4.1];
+  let timeOfDayHours = bp.timeOfDayHours;
+  const isNight = bp.timeOfDayHours >= 20 || bp.timeOfDayHours < 5.5;
+  if (!isNight) {
+    const raw = bp.timeOfDayHours + todOffsets[(seed + index) % todOffsets.length];
+    timeOfDayHours = Math.round(Math.max(5.8, Math.min(18.9, raw)) * 10) / 10;
+  } else {
+    timeOfDayHours = Math.round((((bp.timeOfDayHours + ((seed % 5) - 2) * 0.7) % 24) + 24) % 24 * 10) / 10;
+  }
+
+  // Deterministically rotate secondary weather/season variants on repeated biome buckets.
+  if (bp.baseTemplateId === 'desert-canyon' && bp.weather === 'clear' && bp.season === 'summer') {
+    const cycle = index % 4;
+    if (cycle === 1) { weather = 'fog'; }
+    else if (cycle === 2) { season = 'autumn'; weather = 'clear'; }
+    else if (cycle === 3) { season = 'spring'; weather = 'rain'; }
+  } else if (isSnowBiome && bp.weather === 'storm' && bp.season === 'winter') {
+    const cycle = index % 4;
+    if (cycle === 1) { weather = 'fog'; }
+    else if (cycle === 2) { weather = 'clear'; timeOfDayHours = Math.round((6.1 + (seed % 4) * 3.8) * 10) / 10; }
+    else if (cycle === 3) { season = 'autumn'; weather = 'fog'; }
+  } else if (bp.baseTemplateId === 'monsoon-valley' && bp.weather === 'storm' && bp.season === 'monsoon') {
+    const cycle = index % 3;
+    if (cycle === 1) weather = 'rain';
+    else if (cycle === 2) { weather = 'fog'; }
+  } else if (bp.baseTemplateId === 'yungas-death-road' && bp.weather === 'fog' && bp.season === 'monsoon') {
+    const cycle = index % 3;
+    if (cycle === 1) weather = 'rain';
+    else if (cycle === 2) weather = 'storm';
+  } else if (bp.baseTemplateId === 'spiti-gorge' && bp.weather === 'fog' && bp.season === 'autumn') {
+    const cycle = index % 3;
+    if (cycle === 1) { season = 'summer'; weather = 'clear'; }
+    else if (cycle === 2) { season = 'winter'; weather = 'fog'; }
+  }
+
+  const effectiveSnow = season === 'winter' || isSnowBiome;
+  const isDryDesert = bp.baseTemplateId === 'desert-canyon' && weather !== 'rain' && weather !== 'storm';
+  const precipitation: 'none' | 'rain' | 'snow' | 'dust' =
+    weather === 'storm' || weather === 'rain'
+      ? season === 'winter'
+        ? 'snow'
+        : 'rain'
+      : isDryDesert && (seed % 3 === 0)
+        ? 'dust'
+        : effectiveSnow && season === 'winter' && (weather === 'fog' || seed % 2 === 0)
+          ? 'snow'
+          : 'none';
+  const precipitationIntensity =
+    precipitation === 'none'
+      ? 0
+      : Math.round(
+          (weather === 'storm'
+            ? 0.86 + (seed % 12) * 0.01
+            : weather === 'rain'
+              ? 0.56 + (seed % 24) * 0.01
+              : precipitation === 'dust'
+                ? 0.34 + (seed % 18) * 0.01
+                : 0.38 + (seed % 22) * 0.01) * 100,
+        ) / 100;
+
+  return { weather, season, timeOfDayHours, precipitation, precipitationIntensity };
+}
+
 /**
  * 88 additional unique, real-world inspired Extreme Hard mountain routes
  * combined with the 12 core hand-crafted levels = 100 total extreme maps.
@@ -217,8 +304,30 @@ function buildExtraExtremeLevel(bp: ExtremeMapBlueprint, index: number): LevelSp
   const arch = classifyRoadArchetype(id);
 
   const isSnow = bp.baseTemplateId === 'snow-summit' || bp.baseTemplateId === 'karakoram-glacier';
-  const isNight = bp.timeOfDayHours >= 20 || bp.timeOfDayHours < 5.5;
+  const climate = diversifyClimate(bp, seed, index, isSnow);
+  const isNight = climate.timeOfDayHours >= 20 || climate.timeOfDayHours < 5.5;
   const cliffCycle = buildArchetypeCliffSides(arch, bp.tier, seed);
+  const bioShift = ((seed % 23) - 11) * 0.014;
+  const warmShift = (((seed >> 4) % 19) - 9) * 0.012;
+  const vegDense = Math.round(Math.max(0.25, Math.min(1.45, base.vegetation.densityScale * (0.72 + ((seed % 11) * 0.065)))) * 100) / 100;
+  const vegKind =
+    climate.season === 'winter' && base.vegetation.kind === 'pine'
+      ? 'snow-pine'
+      : climate.season === 'autumn' && base.vegetation.kind === 'lush-broadleaf'
+        ? 'autumn-broadleaf'
+        : base.vegetation.kind;
+  const snowlineDelta = isSnow ? -((seed % 4) * 28) : (climate.season === 'winter' ? -420 + (seed % 220) : ((seed % 5) - 2) * 140);
+  const fogScale =
+    Math.round(
+      Math.max(
+        0.55,
+        Math.min(
+          2.1,
+          base.sky.fogDensityScale *
+            (climate.weather === 'fog' ? 1.15 + (seed % 5) * 0.06 : climate.weather === 'clear' ? 0.78 + (seed % 4) * 0.06 : 0.95 + (seed % 5) * 0.05),
+        ),
+      ) * 100,
+    ) / 100;
 
   const lateralAmplitudeM =
     arch === 'zigzag-hairpin'
@@ -263,19 +372,12 @@ function buildExtraExtremeLevel(bp: ExtremeMapBlueprint, index: number): LevelSp
     environment: `${bp.tier} ${arch.replace(/-/g, ' ')} cliff route`,
     description: `${bp.regionLabel}: ${bp.tier} mountain expedition — ${ARCHETYPE_LABELS[arch]} (${effWidthMinM.toFixed(1)}–${effWidthMaxM.toFixed(1)} m wide, ${bp.totalClimbM} m climb, zero guardrails). Clear the summit to auto-advance.`,
     difficulty: 5,
-    weather: bp.weather,
-    season: bp.season,
-    timeOfDayHours: bp.timeOfDayHours,
-    headlightsOnSpawn: isNight || bp.weather === 'fog' || bp.weather === 'storm',
-    precipitation:
-      bp.weather === 'storm' || bp.weather === 'rain'
-        ? isSnow && bp.season === 'winter'
-          ? 'snow'
-          : 'rain'
-        : isSnow
-          ? 'snow'
-          : 'none',
-    precipitationIntensity: bp.weather === 'storm' ? 0.92 : bp.weather === 'rain' ? 0.65 : isSnow ? 0.42 : 0,
+    weather: climate.weather,
+    season: climate.season,
+    timeOfDayHours: climate.timeOfDayHours,
+    headlightsOnSpawn: isNight || climate.weather === 'fog' || climate.weather === 'storm',
+    precipitation: climate.precipitation,
+    precipitationIntensity: climate.precipitationIntensity,
     route: {
       ...base.route,
       seed,
@@ -300,27 +402,38 @@ function buildExtraExtremeLevel(bp: ExtremeMapBlueprint, index: number): LevelSp
     },
     terrain: {
       ...base.terrain,
-      reliefScale: 1.02 + (seed % 25) * 0.015,
-      gorgeDepthM: Math.min(520, Math.round(base.terrain.gorgeDepthM + (seed % 110))),
+      reliefScale: Math.round(Math.max(0.75, Math.min(1.55, 0.98 + (seed % 28) * 0.018)) * 1000) / 1000,
+      gorgeDepthM: Math.min(520, Math.round(base.terrain.gorgeDepthM + (seed % 140))),
       seedOffset: Math.round(((seed % 900) + 11.73) * 100) / 100,
-      cliffDropScale: bp.tier === 'Impossible' ? 1.38 : 1.24,
-      cutWallScale: 1.08 + (seed % 14) * 0.02,
+      snowlineAboveBaseM: Math.round(base.terrain.snowlineAboveBaseM + snowlineDelta),
+      grasslineAboveBaseM: Math.round(base.terrain.grasslineAboveBaseM + ((seed % 7) - 3) * 90),
+      cliffDropScale: bp.tier === 'Impossible' ? 1.38 + (seed % 5) * 0.03 : 1.2 + (seed % 6) * 0.025,
+      cutWallScale: 1.04 + (seed % 16) * 0.022,
+    },
+    vegetation: {
+      ...base.vegetation,
+      kind: vegKind,
+      densityScale: vegDense,
+      treeScale: Math.round(Math.max(0.72, Math.min(1.38, base.vegetation.treeScale * (0.85 + (seed % 7) * 0.05))) * 100) / 100,
+      foliageTint: shiftRgb(base.vegetation.foliageTint, bioShift * 0.8, warmShift * 0.9, -bioShift * 0.5),
+      deadTreeChance: Math.round(Math.max(0, Math.min(0.65, base.vegetation.deadTreeChance + ((seed % 7) - 2) * 0.04)) * 100) / 100,
     },
     palette: {
       ...base.palette,
-      rockTint: [
-        clampRgb(base.palette.rockTint[0] + tintShift),
-        clampRgb(base.palette.rockTint[1] + tintShift * 0.7),
-        clampRgb(base.palette.rockTint[2] - tintShift * 0.5),
-      ],
+      rockTint: shiftRgb(base.palette.rockTint, tintShift + bioShift * 0.4, tintShift * 0.7, -tintShift * 0.5 + warmShift * 0.4),
+      grass: shiftRgb(base.palette.grass, warmShift * 0.7, bioShift * 0.8, -warmShift * 0.4),
+      dryGrass: shiftRgb(base.palette.dryGrass, tintShift * 0.8, warmShift * 0.6, -bioShift * 0.5),
+      roadGravel: shiftRgb(base.palette.roadGravel, tintShift * 0.6, tintShift * 0.5 + warmShift * 0.3, -tintShift * 0.4),
+      roadMud: shiftRgb(base.palette.roadMud, bioShift * 0.5, warmShift * 0.4, -tintShift * 0.3),
+      boulderAlbedo: shiftRgb(base.palette.boulderAlbedo, -tintShift * 0.5, bioShift * 0.4, tintShift * 0.3),
     },
     sky: {
       ...base.sky,
-      dayZenith: [
-        clampRgb(base.sky.dayZenith[0] + skyShift),
-        clampRgb(base.sky.dayZenith[1] + skyShift * 0.6),
-        clampRgb(base.sky.dayZenith[2] - skyShift * 0.4),
-      ],
+      dayZenith: shiftRgb(base.sky.dayZenith, skyShift, skyShift * 0.6 + warmShift * 0.4, -skyShift * 0.4 + bioShift * 0.3),
+      dayHorizon: shiftRgb(base.sky.dayHorizon, warmShift * 0.6, skyShift * 0.5, -warmShift * 0.3),
+      sunTint: shiftRgb(base.sky.sunTint, warmShift * 0.5, -skyShift * 0.2, -warmShift * 0.4),
+      fogDensityScale: fogScale,
+      ridgeScaleY: Math.round(Math.max(0.55, Math.min(1.65, base.sky.ridgeScaleY * (0.86 + (seed % 9) * 0.035))) * 100) / 100,
     },
   };
 }

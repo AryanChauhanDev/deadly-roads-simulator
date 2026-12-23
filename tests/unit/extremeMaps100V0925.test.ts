@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { validateLevelSpec } from '../../src/schemas/level.ts';
 import {
   EXTREME_MAPS_100,
   LEVELS,
@@ -88,5 +89,21 @@ describe('v0.9.25 100 Extreme Hard Maps & Auto-Win Next-Map Progression', () => 
     const menuSrc = fs.readFileSync(path.resolve('src/ui/MainMenu.tsx'), 'utf8');
     expect(menuSrc).toContain('EXTREME_MAPS_100');
     expect(menuSrc).toContain('extreme-maps-88-grid');
+  });
+
+  it('passes validateLevelSpec for all 100 maps with distinct climate, sky, terrain & vegetation profiles', () => {
+    const envSigs = new Set<string>();
+    const climateBuckets = new Set<string>();
+    for (const m of EXTREME_MAPS_100) {
+      expect(validateLevelSpec(m)).toEqual([]);
+      climateBuckets.add(`${m.season}|${m.weather}|${m.precipitation}|${Math.round(m.timeOfDayHours)}`);
+      envSigs.add([
+        m.season, m.weather, m.timeOfDayHours, m.vegetation.kind, m.vegetation.densityScale,
+        m.terrain.reliefScale, m.terrain.snowlineAboveBaseM, m.sky.fogDensityScale,
+        m.palette.rockTint.join(','), m.sky.dayZenith.join(','),
+      ].join('|'));
+    }
+    expect(envSigs.size).toBe(100);
+    expect(climateBuckets.size).toBeGreaterThanOrEqual(55);
   });
 });
