@@ -194,6 +194,25 @@ export const App: React.FC = () => {
   const inMenuRef = useRef(true);
   inMenuRef.current = uiState?.inMenu ?? true;
 
+  // Seamless end-of-map progression: launch directly at the next map's starting depot.
+  const autoStartConsumedRef = useRef(false);
+  useEffect(() => {
+    if (!uiState?.initialized || !uiState.inMenu || autoStartConsumedRef.current) return;
+    let shouldStart = false;
+    try {
+      if (window.sessionStorage.getItem('dr-autostart-next') === '1') {
+        window.sessionStorage.removeItem('dr-autostart-next');
+        shouldStart = true;
+      }
+    } catch {
+      // Ignore restricted storage.
+    }
+    if (shouldStart) {
+      autoStartConsumedRef.current = true;
+      controllerRef.current?.continueJourney();
+    }
+  }, [uiState?.initialized, uiState?.inMenu]);
+
   const openGarage = useCallback(() => {
     const ctrl = controllerRef.current;
     if (!inMenuRef.current) ctrl?.setPaused(true);

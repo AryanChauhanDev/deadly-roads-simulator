@@ -206,20 +206,36 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   }, []);
 
   const [autoNextCancelled, setAutoNextCancelled] = useState(false);
-  const [autoNextCountdownS, setAutoNextCountdownS] = useState(4);
+  const [autoNextCountdownS, setAutoNextCountdownS] = useState(2);
   const nextLevel = getNextExtremeMap(activeLevel?.id);
   const nextMapNumber = getExtremeMapNumber(nextLevel.id);
-  const missionDone = snapshot.missionState.status === 'completed';
+  const summitNodeName = activeLevel?.route.nodeNames[5] ?? null;
+  const atFreeRoamSummit =
+    snapshot.missionState.type === 'free_roam' &&
+    Boolean(summitNodeName) &&
+    nextStopName === summitNodeName &&
+    typeof nextStopDistanceM === 'number' &&
+    nextStopDistanceM <= 25;
+  const missionDone = snapshot.missionState.status === 'completed' || atFreeRoamSummit;
+
+  const advanceToNextMapNow = () => {
+    try {
+      window.sessionStorage.setItem('dr-autostart-next', '1');
+    } catch {
+      // Proceed even when sessionStorage is unavailable.
+    }
+    selectLevelAndReload(nextLevel.id);
+  };
 
   useEffect(() => {
     if (!missionDone) {
       setAutoNextCancelled(false);
-      setAutoNextCountdownS(4);
+      setAutoNextCountdownS(2);
       return;
     }
     if (autoNextCancelled) return;
     if (autoNextCountdownS <= 0) {
-      selectLevelAndReload(nextLevel.id);
+      advanceToNextMapNow();
       return;
     }
     const timer = window.setTimeout(() => {
@@ -738,7 +754,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             </div>
           )}
 
-          {missionState.status === 'completed' && (
+          {missionDone && (
             <div
               className="dr-mission-banner"
               role="status"
@@ -780,7 +796,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   type="button"
                   className="dr-btn dr-btn-primary dr-btn-sm"
                   data-testid="btn-next-map-auto"
-                  onClick={() => selectLevelAndReload(nextLevel.id)}
+                  onClick={advanceToNextMapNow}
                 >
                   Next Map →
                 </button>
