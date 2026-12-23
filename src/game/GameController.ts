@@ -285,6 +285,8 @@ export class GameController {
   private inputOverride: Partial<{ throttle: number; brake: number; steer: number }> | null = null;
   private prevHandbrake = false;
   private prevBrakeActive = false;
+  private signalBlinkPhaseS = 0;
+  private prevSignalBlinkOn = false;
   private lastCollisionImpulse = 0;
   private autoSaveTimerS = 0;
   private uiEmitTimerS = 0;
@@ -857,6 +859,16 @@ export class GameController {
 
     this.vehicleBundle = bundle;
     this.spawnedVehicleId = spec.id;
+    const fleetMeta = getFleetVehicleById(spec.id);
+    this.audio.setVehicle(
+      spec,
+      fleetMeta?.archetype ?? null,
+      custom.installedUpgrades.includes('turbo_tune'),
+    );
+    this.audio.setPerspective(this.cameraMode);
+    if (!this.inMenu && !this.showroomActive && !this.photoMode) {
+      this.audio.triggerEngineStart();
+    }
 
     this.playerMeshSet.clear();
     this.playerInteriorMeshes.clear();
@@ -1435,7 +1447,43 @@ export class GameController {
     this.prevBrakeActive = effectiveInput.brake > 0.05;
     this.prevHandbrake = telemetry.handbrake;
     this.audio.setHorn(telemetry.hornActive);
-    if (visualTick) this.audio.update(telemetry, updatedWeather.weather, visualDt);
+    if (visualTick) {
+      // Smooth tunnel proximity reverb factor from rock-cut galleries on this level
+      let tunnelFactor = 0;
+      const structures = this.bridgesAndTunnels?.getStructures();
+      if (structures && structures.length > 0) {
+        for (const st of structures) {
+          if (st.type !== 'rock_cut_tunnel') continue;
+          const dx = newWorldPos.x - st.worldPos.x;
+          const dy = newWorldPos.y - st.worldPos.y;
+          const dz = newWorldPos.z - st.worldPos.z;
+          const dist = Math.hypot(dx, dy, dz);
+          const halfLen = Math.max(12, st.lengthM * 0.52);
+          if (dist < halfLen + 14) {
+            const f = dist <= halfLen ? 1 : 1 - (dist - halfLen) / 14;
+            if (f > tunnelFactor) tunnelFactor = f;
+          }
+        }
+      }
+
+      // Subtle cab turn-signal / hazard relay click-tock
+      if (telemetry.turnSignal !== 'none' || telemetry.hazardLights) {
+        this.signalBlinkPhaseS += visualDt;
+        const blinkOn = (this.signalBlinkPhaseS % 0.8) < 0.4;
+        if (blinkOn !== this.prevSignalBlinkOn) {
+          this.audio.triggerTurnSignalTick(blinkOn);
+          this.prevSignalBlinkOn = blinkOn;
+        }
+      } else {
+        this.signalBlinkPhaseS = 0;
+        this.prevSignalBlinkOn = false;
+      }
+
+      this.audio.update(telemetry, updatedWeather.weather, visualDt, {
+        cameraMode: this.cameraMode,
+        tunnelFactor,
+      });
+    }
 
     // 7. Recovery & Mission progression
     // Recovery dialog/immobilization gated off for now (Aryan, 2026-12-18:
@@ -2692,6 +2740,7 @@ export class GameController {
       this.applyLevelHeadlights();
       if (!this.inMenu && !this.showroomActive) {
         this.paused = false;
+        this.audio.triggerEngineStart();
       }
       this.poseSmoother.reset();
       this.cameraSmoother.reset();
@@ -2713,6 +2762,8 @@ export class GameController {
     this.inMenu = false;
     this.paused = false;
     this.syncVehicleVisualMode();
+    this.audio.setPerspective(this.cameraMode);
+    this.audio.triggerEngineStart();
     this.camSmoothedReady = false;
     this.frameGen.resetHistory();
     this.updateCamera(0.016, true);
@@ -2767,6 +2818,7 @@ export class GameController {
     this.cameraMode = mode;
     this.resetCameraUserOffsets();
     this.vehicleBundle?.setCameraMode(this.cameraMode);
+    this.audio.setPerspective(this.cameraMode);
     this.camSmoothedReady = false;
     this.frameGen.resetHistory();
     this.updateCamera(0.016, true);
@@ -2895,6 +2947,12 @@ export class GameController {
       this.vehicleAnim.applyCustomization(next.paintHex, next.accentHex, next.driveHand);
       this.vehiclePhysics.setDriveHand(next.driveHand);
       this.vehiclePhysics.setUpgrades(next.installedUpgrades);
+      const fleetMeta = getFleetVehicleById(vehicleId);
+      this.audio.setVehicle(
+        spec,
+        fleetMeta?.archetype ?? null,
+        next.installedUpgrades.includes('turbo_tune'),
+      );
     }
     void this.persistSaveNow();
     this.emitUiState();
