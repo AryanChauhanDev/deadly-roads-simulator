@@ -178,12 +178,13 @@ export class PedestrianAndWildlifeAI {
     sample: ReturnType<IRoadGraphQuery['sampleSegment']>,
     species: WildlifeSpecies,
   ): { pos: Vec3; awayDir: Vec3 } {
-    // Prefer inner mountain-wall side; if ridge/both, scan both sides for a gentle ledge.
+    // Strictly prefer the inner mountain-wall side; never place wildlife out
+    // over a sheer cliff dropoff where legs dangle above the abyss.
     const preferredSigns: Array<1 | -1> =
       sample.cliffSide === 'left'
-        ? [1, -1]
+        ? [1]
         : sample.cliffSide === 'right'
-          ? [-1, 1]
+          ? [-1]
           : [-1, 1];
     const halfW = sample.widthM * 0.5;
     const offsets = species === 'yak' ? [2.6, 4.0, 5.5, 1.8] : [2.4, 3.8, 5.2, 6.8, 1.6];

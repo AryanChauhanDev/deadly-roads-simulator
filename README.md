@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.16-D5B278?style=for-the-badge" alt="Build v0.9.16" />
-<img src="https://img.shields.io/badge/tests-1%2C335%20passing-brightgreen?style=for-the-badge" alt="1,335 tests passing" />
-<img src="https://img.shields.io/badge/E2E-3%2F4%20desktop%20%2B%20v0.9.16%20QA-brightgreen?style=for-the-badge" alt="E2E and v0.9.16 QA passing" />
+<img src="https://img.shields.io/badge/build-v0.9.17-D5B278?style=for-the-badge" alt="Build v0.9.17" />
+<img src="https://img.shields.io/badge/tests-1%2C345%20passing-brightgreen?style=for-the-badge" alt="1,345 tests passing" />
+<img src="https://img.shields.io/badge/E2E-v0.9.17%20rebase%20QA-brightgreen?style=for-the-badge" alt="v0.9.17 rebase QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -27,6 +27,9 @@
 
 Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
+| **Himalayan Cliff Highway & Clean Bed (`v0.9.17`)** | **Continuous Mountain Shelf — `seg-main-01` (`v0.9.17`)** |
+| --- | --- |
+| ![Post-Rebase Drive v0.9.17](docs/graphics-overhaul/screenshots/v0917-post-rebase-drive-1280.png) | ![Grounded Shelf v0.9.17](docs/graphics-overhaul/screenshots/v0917-seg50-grounded-1280.png) |
 | **Truck Cab — Flush A-Pillar Handles & Clear Glass (`v0.9.16`)** | **Rockslide Warning Chase — Grounded Shelf (`v0.9.16`)** |
 | --- | --- |
 | ![Truck Cab v0.9.16](docs/graphics-overhaul/screenshots/v0916-truck-cab-clean-1280.png) | ![Rockslide Chase v0.9.16](docs/graphics-overhaul/screenshots/v0916-rockslide-chase-1280.png) |
@@ -98,7 +101,11 @@ Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.16` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.17` marker).*
+- **What's New in `v0.9.17` (Mid-Drive Map Disappearance & Terrain/Prop Grounding Fix):**
+  - **Floating-Origin Rebase Fix (`FloatingOriginManager`, `ChunkStreamer`, `GameController`, `BridgesAndTunnels`, `WaterfallsAndMud`):** Fixed Babylon 9's frozen-node `computeWorldMatrix(true)` short-circuit by unfreezing chunk roots and descendants before recomputing world matrices + bounding spheres and re-freezing after each 500 m rebase; eliminated mid-drive terrain/road vanishing, cancelled stale queued `requestAround` timers in `preloadAround()`, and synced bridge/waterfall child bounds.
+  - **12-Level Smooth Terrain Continuity (`MountainHeightField`):** Smoothed longitudinal `cliffSide` weights (`±38 m` Hann kernel) and blended `evalShelfHeight()` smoothly across sides, bucketed/smoothed switchback `corridorAnchors`, replaced asymmetric Voronoi bisector blending with symmetric inverse-distance weighting, and tightened collinear junction plateaus — removing 80–179 m / 4 m vertical cliff tears across all 12 levels.
+  - **Environment & Vehicle Grounding (`OriginalTruckBuilder`, `TerrainChunkBuilder`, `HeroRouteDetail`, `TacticalHazards`, `OpeningPineCanopy`, `SkyAndDayNightSystem`, `PedestrianAndWildlifeAI`, `ProceduralPBRMaterials`):** Lifted `garuda-k650` cargo bed `0.26 m` on twin steel subframe risers so rear dual tyres never poke through the floor; replaced cube chicane boulders with fractured icospheres; grounded warning boards, winch bollards, retaining walls, closure A-boards, signs, prayer flags, and 4-corner tea-stall posts; tightened boulder/strata-slab slope caps; fixed pine canopy UV cutout holes, ridge shading, palette wetness re-apply, and excluded sheer cliffs from wildlife spawn spots. *(Honest note: one small floating blue-topped 4-legged object remains visible off the right cliff edge at `seg-main-01 sNorm ~0.54–0.56`.)*
 - **What's New in `v0.9.16` (Grounded Fractured Rockfalls, Bus/Truck/Tractor Camera Fixes & Loaded Tractor Trailers):**
   - **Realistic Grounded Rockfalls & Disasters (`MountainDisasterDirector`, `WeatherAndDisasterSystem`):** Normalized radius-scaled fractured boulder cleavage + lifted matte granite/mud/snow tones, seated scree directly on road shoulders when no rock wall exists (eliminating floating rocks on flat/ridge segments), removed settle/`aftermath` teleport snaps, and upgraded non-physics fallback rockfalls to gravity ease-in + floor clamping + tumble rotation.
   - **Bus, Truck & Tractor Camera Cleanup (`OriginalBusBuilder`, `OriginalTruckBuilder`, `VehicleBuilderShared`, `GlbVehicleBundle`, `GameController`):** Eliminated floating truck-shell roof/visor/CB/pipe/switch clutter in GLB tractor `Cab` views, removed floating windshield poles & lowered fascia cap in the bus `Cab`, moved bus `Passenger` camera (`6`) into the clear center aisle (no seat back blocking view), aligned Garuda truck A-pillar grab handles flush, clamped GLB mirrors inside vehicle length, and centered `Chase`, `Orbit`, and Garage Showroom framing on the full tractor+trailer midpoint (plus hid disaster banner while Garage modal is open).

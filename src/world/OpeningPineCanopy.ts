@@ -56,11 +56,10 @@ export function buildOpeningPineCanopy(seed: number): VertexData {
     uCoord?: number, vCoord?: number,
   ) => {
     positions.push(x, y, z);
-    // Map each drooping bough skirt radially onto the botanical conifer needle
-    // texture so the opening canopy reads as feathered deodar branches rather
-    // than flat stretched triangles.
-    const radialU = uCoord ?? clamp01(0.5 + x * 0.21 + z * 0.15);
-    const radialV = vCoord ?? clamp01((y + 2.84) / 6.2);
+    // Map closed manifold vertices into the dense opaque conifer needle core
+    // so alpha-cutout frond textures never punch holes through solid bough tiers.
+    const radialU = uCoord ?? clamp01(0.5 + Math.max(-0.14, Math.min(0.14, x * 0.038 + z * 0.026)));
+    const radialV = vCoord ?? clamp01(0.46 + ((y + 2.84) / 6.2) * 0.24);
     uvs.push(radialU, radialV);
     // Natural Himalayan deodar needle shading: deep shadowed inner whorls
     // contrasting with sunlit olive-spruce bough tips (no neon cartoon green).

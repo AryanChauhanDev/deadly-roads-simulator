@@ -514,41 +514,48 @@ export function buildGarudaTruckBundle(
   }
 
   /* ---------------- Cargo bed -------------------------------------- */
-  addDeformable(beveled(2.38, 0.15, 4.42, 0.03), 'bed-floor', 'chassis', mats.accentMat, [0, 0.94, -1.59], 0.25);
+  // Mount the flatbed deck cleanly above the rear tandem dual tyres
+  // (wheelRadiusM = 0.56 -> static tyre top = 1.12 m) on longitudinal steel
+  // subframe risers so tyres never poke through the ribbed cargo floor.
+  const bedLift = 0.26;
+  for (const side of [-1, 1]) {
+    body.box(mats.darkSteelMat, 0.14, 0.26, 4.3, { pos: [side * 0.54, 1.01, -1.59] }, 0.015);
+  }
+  addDeformable(beveled(2.38, 0.15, 4.42, 0.03), 'bed-floor', 'chassis', mats.accentMat, [0, 0.94 + bedLift, -1.59], 0.25);
   for (let p = 0; p < 7; p++) {
-    body.box(mats.darkSteelMat, 0.3, 0.025, 4.36, { pos: [-0.99 + p * 0.33, 1.025, -1.59] }, 0.008);
+    body.box(mats.darkSteelMat, 0.3, 0.025, 4.36, { pos: [-0.99 + p * 0.33, 1.025 + bedLift, -1.59] }, 0.008);
   }
   // Headboard: posts, top rail, protective mesh window
   for (const side of [-1, 1]) {
-    body.box(mats.accentMat, 0.09, 1.35, 0.09, { pos: [side * 1.14, 1.68, 0.57] }, 0.02);
+    body.box(mats.accentMat, 0.09, 1.25, 0.09, { pos: [side * 1.14, 1.63 + bedLift, 0.57] }, 0.02);
   }
-  body.box(mats.accentMat, 2.38, 0.1, 0.09, { pos: [0, 2.32, 0.57] }, 0.025);
-  body.box(mats.accentMat, 2.38, 0.55, 0.08, { pos: [0, 1.3, 0.57] }, 0.03);
-  body.box(mats.grilleMat, 2.14, 0.62, 0.035, { pos: [0, 1.93, 0.57] }, 0.012);
+  body.box(mats.accentMat, 2.38, 0.1, 0.09, { pos: [0, 2.24 + bedLift, 0.57] }, 0.025);
+  body.box(mats.accentMat, 2.38, 0.55, 0.08, { pos: [0, 1.3 + bedLift, 0.57] }, 0.03);
+  body.box(mats.grilleMat, 2.14, 0.56, 0.035, { pos: [0, 1.88 + bedLift, 0.57] }, 0.012);
   for (const side of [-1, 1]) {
     addDeformable(
-      beveled(0.08, 0.78, 4.4, 0.03),
+      beveled(0.08, 0.72, 4.4, 0.03),
       `bed-side-${side}`,
       'chassis',
       mats.primaryMat,
-      [side * 1.16, 1.38, -1.59],
+      [side * 1.16, 1.35 + bedLift, -1.59],
       0.38,
     );
     // Horizontal pressed ribs, top rail tube, stake posts, latches
-    for (const ry of [1.16, 1.38, 1.6]) {
-      body.box(mats.accentMat, 0.045, 0.07, 4.38, { pos: [side * 1.21, ry, -1.59] }, 0.015);
+    for (const ry of [1.15, 1.36, 1.56]) {
+      body.box(mats.accentMat, 0.045, 0.065, 4.38, { pos: [side * 1.21, ry + bedLift, -1.59] }, 0.015);
     }
-    body.box(mats.creamMat, 0.04, 0.08, 4.38, { pos: [side * 1.21, 1.72, -1.59] }, 0.012);
+    body.box(mats.creamMat, 0.04, 0.075, 4.38, { pos: [side * 1.21, 1.66 + bedLift, -1.59] }, 0.012);
     body.cyl(mats.darkSteelMat, 4.42, 0.055, {
-      pos: [side * 1.17, 1.8, -1.59],
+      pos: [side * 1.17, 1.74 + bedLift, -1.59],
       rot: [Math.PI / 2, 0, 0],
     }, 10);
     for (let r = 0; r < 5; r++) {
-      body.box(mats.darkSteelMat, 0.1, 0.86, 0.1, {
-        pos: [side * 1.19, 1.4, -3.55 + r * 0.98],
+      body.box(mats.darkSteelMat, 0.1, 0.8, 0.1, {
+        pos: [side * 1.19, 1.37 + bedLift, -3.55 + r * 0.98],
       }, 0.02);
       body.box(mats.chromeMat, 0.05, 0.12, 0.05, {
-        pos: [side * 1.24, 1.68, -3.55 + r * 0.98],
+        pos: [side * 1.24, 1.62 + bedLift, -3.55 + r * 0.98],
       }, 0.012);
     }
     // Lower side guard + tandem wheel arches + mud
@@ -563,34 +570,34 @@ export function buildGarudaTruckBundle(
     body.box(mats.creamMat, 0.46, 0.09, 0.04, { pos: [side * 1.02, 0.36, -3.685] }, 0.01);
     mud.plane(mats.mudMat, 0.5, 0.55, { pos: [side * 1.02, 0.52, -3.71], rot: [0, Math.PI, 0] });
   }
-  addDeformable(beveled(2.3, 0.78, 0.09, 0.03), 'tailgate', 'chassis', mats.primaryMat, [0, 1.38, -3.78], 0.42);
-  for (const ry of [1.16, 1.38, 1.6]) {
-    body.box(mats.accentMat, 2.26, 0.07, 0.045, { pos: [0, ry, -3.84] }, 0.015);
+  addDeformable(beveled(2.3, 0.72, 0.09, 0.03), 'tailgate', 'chassis', mats.primaryMat, [0, 1.35 + bedLift, -3.78], 0.42);
+  for (const ry of [1.15, 1.36, 1.56]) {
+    body.box(mats.accentMat, 2.26, 0.065, 0.045, { pos: [0, ry + bedLift, -3.84] }, 0.015);
   }
-  body.box(mats.creamMat, 2.26, 0.08, 0.045, { pos: [0, 1.72, -3.84] }, 0.012);
+  body.box(mats.creamMat, 2.26, 0.075, 0.045, { pos: [0, 1.66 + bedLift, -3.84] }, 0.012);
   for (const side of [-1, 1]) {
     body.strut(
       mats.chromeMat,
-      new Vector3(side * 1.14, 1.62, -3.6),
-      new Vector3(side * 1.05, 1.35, -3.84),
+      new Vector3(side * 1.14, 1.56 + bedLift, -3.6),
+      new Vector3(side * 1.05, 1.31 + bedLift, -3.84),
       0.022,
       6,
     );
-    body.box(mats.darkSteelMat, 0.14, 0.1, 0.06, { pos: [side * 0.95, 1.0, -3.84] }, 0.015);
+    body.box(mats.darkSteelMat, 0.14, 0.1, 0.06, { pos: [side * 0.95, 1.0 + bedLift, -3.84] }, 0.015);
     addTailLightCluster(body, mats, side * 0.86, 0.84, -3.86, side < 0 ? mats.leftSignalMat : mats.rightSignalMat);
   }
   body.box(mats.darkSteelMat, 2.3, 0.14, 0.1, { pos: [0, 0.62, -3.9] }, 0.03);
-  mud.plane(mats.mudMat, 2.2, 0.9, { pos: [0, 1.15, -3.875], rot: [0, Math.PI, 0] });
+  mud.plane(mats.mudMat, 2.2, 0.9, { pos: [0, 1.15 + bedLift * 0.7, -3.875], rot: [0, Math.PI, 0] });
 
   // Cargo: mixed crates / tarped loads / barrel pallets (toggleable)
   const cargoCrates: Mesh[] = [];
   const cratePositions = [
-    new Vector3(-0.54, 1.5, -0.2),
-    new Vector3(0.54, 1.5, -0.2),
-    new Vector3(-0.54, 1.5, -1.55),
-    new Vector3(0.54, 1.5, -1.55),
-    new Vector3(-0.54, 1.5, -2.9),
-    new Vector3(0.54, 1.5, -2.9),
+    new Vector3(-0.54, 1.5 + bedLift, -0.2),
+    new Vector3(0.54, 1.5 + bedLift, -0.2),
+    new Vector3(-0.54, 1.5 + bedLift, -1.55),
+    new Vector3(0.54, 1.5 + bedLift, -1.55),
+    new Vector3(-0.54, 1.5 + bedLift, -2.9),
+    new Vector3(0.54, 1.5 + bedLift, -2.9),
   ];
   const crateVariants = ['crate', 'tarp', 'barrels', 'crate', 'tarp', 'crate'] as const;
   for (let c = 0; c < cratePositions.length; c++) {

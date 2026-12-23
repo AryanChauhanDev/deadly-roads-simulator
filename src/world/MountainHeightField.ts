@@ -53,6 +53,10 @@ interface SpatialRoadEntry {
   offset: number;
   cliffSide: CliffSide;
   surface: SurfaceType;
+  leftDropW: number;
+  rightDropW: number;
+  leftCutW: number;
+  rightCutW: number;
 }
 
 interface TerminalPad {
@@ -212,10 +216,49 @@ export class MountainHeightField {
       rawAnchors.push({ z: last.worldPos.z, x: last.worldPos.x, y: last.worldPos.y });
     }
     rawAnchors.sort((a, b) => a.z - b.z);
-    for (const a of rawAnchors) {
-      const prev = this.corridorAnchors[this.corridorAnchors.length - 1];
-      if (!prev || a.z - prev.z > 15) {
-        this.corridorAnchors.push(a);
+    // Bucket into uniform Z slices (averaging switchback legs at the same Z)
+    // and smooth longitudinally so switchbacks never make corridorStateAtZ(z)
+    // saw-tooth 80–150 m vertically across 4 m of Z.
+    const bucketed: Array<{ z: number; x: number; y: number }> = [];
+    if (rawAnchors.length > 0) {
+      const zStep = 40;
+      const zMin = Math.floor(rawAnchors[0].z / zStep) * zStep;
+      const zMax = Math.ceil(rawAnchors[rawAnchors.length - 1].z / zStep) * zStep;
+      const bins = new Map<number, { sx: number; sy: number; n: number }>();
+      for (const a of rawAnchors) {
+        const key = Math.round((a.z - zMin) / zStep);
+        const b = bins.get(key) ?? { sx: 0, sy: 0, n: 0 };
+        b.sx += a.x;
+        b.sy += a.y;
+        b.n++;
+        bins.set(key, b);
+      }
+      const numBins = Math.max(1, Math.round((zMax - zMin) / zStep) + 1);
+      for (let i = 0; i < numBins; i++) {
+        const b = bins.get(i);
+        if (b) {
+          bucketed.push({ z: zMin + i * zStep, x: b.sx / b.n, y: b.sy / b.n });
+        }
+      }
+      // Smooth X and Y with a ±2-bin (~80 m) Hann kernel to eliminate switchback cliffs.
+      for (let i = 0; i < bucketed.length; i++) {
+        let wx = 0;
+        let wy = 0;
+        let ws = 0;
+        for (let j = i - 3; j <= i + 3; j++) {
+          if (j < 0 || j >= bucketed.length) continue;
+          const dz = Math.abs(bucketed[j].z - bucketed[i].z);
+          if (dz > 140) continue;
+          const w = 0.5 + 0.5 * Math.cos((dz / 140) * Math.PI);
+          wx += bucketed[j].x * w;
+          wy += bucketed[j].y * w;
+          ws += w;
+        }
+        this.corridorAnchors.push({
+          z: bucketed[i].z,
+          x: ws > 0 ? wx / ws : bucketed[i].x,
+          y: ws > 0 ? wy / ws : bucketed[i].y,
+        });
       }
     }
 
@@ -265,6 +308,10 @@ export class MountainHeightField {
           offset: s.shelfOffsetM ?? 0,
           cliffSide: s.cliffSide,
           surface: s.surface,
+          leftDropW: s.cliffSide === 'left' || s.cliffSide === 'both' ? 1 : 0,
+          rightDropW: s.cliffSide === 'right' || s.cliffSide === 'both' ? 1 : 0,
+          leftCutW: s.cliffSide === 'right' ? 1 : 0,
+          rightCutW: s.cliffSide === 'left' ? 1 : 0,
         };
         const globalIdx = this.entries.length;
         this.entries.push(entry);
@@ -280,6 +327,53 @@ export class MountainHeightField {
           this.grid.set(key, cell);
         }
         cell.push(globalIdx);
+      }
+
+      // Smooth longitudinal cliffSide weights over ±38 m along the segment so
+      // staging-pad/cliff transitions never teleport 130–180 m vertically in 4 m
+      // (while preserving crisp sheer cliff drops on cliff stretches).
+      if (segBucket.length > 1) {
+        const arc: number[] = [0];
+        for (let i = 1; i < segBucket.length; i++) {
+          const prev = segBucket[i - 1];
+          const cur = segBucket[i];
+          arc.push(arc[i - 1] + Math.hypot(cur.x - prev.x, cur.z - prev.z));
+        }
+        const halfWin = 38;
+        const rawLD = segBucket.map((e) => e.leftDropW);
+        const rawRD = segBucket.map((e) => e.rightDropW);
+        const rawLC = segBucket.map((e) => e.leftCutW);
+        const rawRC = segBucket.map((e) => e.rightCutW);
+        for (let i = 0; i < segBucket.length; i++) {
+          let wSum = 0;
+          let ld = 0;
+          let rd = 0;
+          let lc = 0;
+          let rc = 0;
+          const ai = arc[i];
+          for (let j = i; j >= 0 && ai - arc[j] <= halfWin; j--) {
+            const w = 0.5 + 0.5 * Math.cos(((ai - arc[j]) / halfWin) * Math.PI);
+            wSum += w;
+            ld += rawLD[j] * w;
+            rd += rawRD[j] * w;
+            lc += rawLC[j] * w;
+            rc += rawRC[j] * w;
+          }
+          for (let j = i + 1; j < segBucket.length && arc[j] - ai <= halfWin; j++) {
+            const w = 0.5 + 0.5 * Math.cos(((arc[j] - ai) / halfWin) * Math.PI);
+            wSum += w;
+            ld += rawLD[j] * w;
+            rd += rawRD[j] * w;
+            lc += rawLC[j] * w;
+            rc += rawRC[j] * w;
+          }
+          if (wSum > 0) {
+            segBucket[i].leftDropW = ld / wSum;
+            segBucket[i].rightDropW = rd / wSum;
+            segBucket[i].leftCutW = lc / wSum;
+            segBucket[i].rightCutW = rc / wSum;
+          }
+        }
       }
     }
   }
@@ -374,40 +468,57 @@ export class MountainHeightField {
       return gorgeFloorY + climb + n1 * 34 + detail;
     }
 
-    // West valley around the alternate ridge loop drops into a deep
-    // secondary chasm. Band extents derive from the level's own graph
-    // (Himalayan: z 1170..2090, alt minX -118 -> thresholds -125/-320).
-    const alt = this.altBand;
-    const inAltBand = alt
-      ? smoothstep(alt.zMin - 20, alt.zMin + 170, z) * (1 - smoothstep(alt.zMax - 190, alt.zMax + 20, z))
-      : 0;
-    if (alt && inAltBand > 0.01 && x < alt.minX - 7) {
-      const westChasmX = alt.minX - 202 + Math.sin(z * 0.0035) * 30;
-      const westFloorY = corY - this.terrain.gorgeDepthM * 0.87 + n1 * 20;
-      if (x <= westChasmX) {
-        const dx = westChasmX - x;
-        const farClimb = (Math.pow(dx / 240, 1.28) * 210 + ridges * smoothstep(40, 380, dx) * 290) * this.terrain.reliefScale;
-        return lerp(corY + 260 * this.terrain.reliefScale + ridges * 220 * this.terrain.reliefScale, westFloorY + farClimb, inAltBand) + detail;
-      }
-      const chasmDropT = smoothstep(alt.minX - 7, westChasmX, x);
-      const altDropY = lerp(corY - 25, westFloorY, chasmDropT);
-      const massifNormalY = corY + 60 + (alt.minX - 7 - x) * this.terrain.massifRisePerM + ridges * 180 * this.terrain.reliefScale;
-      return lerp(massifNormalY, altDropY, inAltBand) + n1 * 22 + detail;
-    }
-
-    // Central rocky mountain ridge separating seg-main-02 and seg-alt-ridge
-    if (alt && inAltBand > 0.01 && x > alt.minX + 38 && x < alt.minX + 263) {
-      const spurProfile = Math.sin(clamp01((x - (alt.minX + 38)) / 225) * Math.PI);
-      return corY + 45 * this.terrain.reliefScale + spurProfile * (85 + ridges * 75) * this.terrain.reliefScale * inAltBand + n1 * 18 + detail;
-    }
-
     // Main west mountain massif rising steeply for x < corX - 100
     const massifDist = Math.max(0, corX - 45 - x);
     const massifBase = corY + 42 * this.terrain.reliefScale + massifDist * this.terrain.massifRisePerM + ridges * (85 + smoothstep(0, 360, massifDist) * 290) * this.terrain.reliefScale;
 
     // Smoothly drop from massif across corridor into deep east gorge
     const towardGorge = smoothstep(corX - 55, eastGorgeX, x);
-    return lerp(massifBase, gorgeFloorY, towardGorge) + n1 * 28 + detail;
+    const baseTerrainY = lerp(massifBase, gorgeFloorY, towardGorge) + n1 * 28 + detail;
+
+    // West valley around the alternate ridge loop drops into a deep
+    // secondary chasm. Band extents derive from the level's own graph
+    // (Himalayan: z 1170..2090, alt minX -118 -> thresholds -125/-320).
+    // Blend smoothly across BOTH X and Z edges so there are never sheer
+    // vertical cliff discontinuities between the alt band and main terrain.
+    const alt = this.altBand;
+    const inAltBand = alt
+      ? smoothstep(alt.zMin - 40, alt.zMin + 170, z) * (1 - smoothstep(alt.zMax - 190, alt.zMax + 40, z))
+      : 0;
+    let outY = baseTerrainY;
+    if (alt && inAltBand > 0.001) {
+      const westEdge = alt.minX - 7;
+      if (x < westEdge + 45) {
+        const westChasmX = alt.minX - 202 + Math.sin(z * 0.0035) * 30;
+        const westFloorY = corY - this.terrain.gorgeDepthM * 0.87 + n1 * 20;
+        let westY: number;
+        if (x <= westChasmX) {
+          const dx = westChasmX - x;
+          const farClimb = (Math.pow(dx / 240, 1.28) * 210 + ridges * smoothstep(40, 380, dx) * 290) * this.terrain.reliefScale;
+          westY = westFloorY + farClimb + detail;
+        } else {
+          const chasmDropT = smoothstep(westEdge, westChasmX, x);
+          westY = lerp(corY - 25, westFloorY, chasmDropT) + n1 * 22 + detail;
+        }
+        const westMask = (1 - smoothstep(westEdge - 35, westEdge + 45, x)) * inAltBand;
+        outY = lerp(outY, westY, westMask);
+      }
+
+      // Central rocky mountain ridge separating seg-main-02 and seg-alt-ridge
+      const spurStart = alt.minX + 38;
+      const spurEnd = alt.minX + 263;
+      if (x > spurStart && x < spurEnd) {
+        const spurProfile = Math.sin(clamp01((x - spurStart) / 225) * Math.PI);
+        const spurBlend =
+          smoothstep(spurStart, spurStart + 55, x) *
+          (1 - smoothstep(spurEnd - 55, spurEnd, x)) *
+          inAltBand;
+        const spurY = corY + 45 * this.terrain.reliefScale + spurProfile * (85 + ridges * 75) * this.terrain.reliefScale + n1 * 18 + detail;
+        outY = lerp(outY, spurY, spurBlend);
+      }
+    }
+
+    return outY;
   }
 
   public sampleGroundHeight(x: number, z: number): number {
@@ -489,12 +600,54 @@ export class MountainHeightField {
       };
     }
 
-    // Check secondary cluster (switchback leg or junction merge)
+    // Check secondary cluster (switchback leg, junction merge, or nearby parallel segment)
     // The nearest candidate can change as buckets are traversed.
     if (bestBIdx !== -1 && this.entries[bestAIdx].segmentIdx === this.entries[bestBIdx].segmentIdx &&
       Math.abs(this.entries[bestAIdx].sNorm - this.entries[bestBIdx].sNorm) * this.entries[bestAIdx].segmentLengthM < 75) {
       bestBIdx = -1;
     }
+
+    const beyondEdge = refA.dist - shoulderHalfA;
+    const microRock = fbm2D(x * 0.055 + this.seedOffset, z * 0.055, 3);
+    const macroY = this.macroMountainHeight(x, z);
+
+    // Terminal / village flat staging pads (Baltal Depot, Chorten Tea-House, Summit Village)
+    let padBlend = 0;
+    let padY = refA.y;
+    for (const pad of this.terminalPads) {
+      const pd = Math.hypot(x - pad.x, z - pad.z);
+      const outerR = pad.radiusM * 1.85;
+      if (pd < outerR) {
+        const b = 1 - smoothstep(pad.radiusM * 0.45, outerR, pd);
+        if (b > padBlend) {
+          padBlend = b;
+          padY = pad.y;
+        }
+      }
+    }
+
+    const evalShelfHeight = (ref: typeof refA, beyond: number): number => {
+      const signedLat = (x - ref.cx) * ref.rightX + (z - ref.cz) * ref.rightZ;
+      const flatY = ref.y + microRock * 1.4;
+      // Sheer Himalayan cliff dropoff directly off the road edge (ZERO barriers/ledges)
+      const dropY = ref.y - 0.35 - Math.pow(beyond, 1.38) * 1.45 * this.terrain.cliffDropScale + microRock * 2.2 * smoothstep(0, 4, beyond);
+      // Steep cut Himalayan rock wall rising sharply on inner side
+      const cutY = ref.y + 0.28 + Math.pow(beyond, 1.18) * 1.12 * this.terrain.cutWallScale + microRock * 3.4;
+
+      const leftFlatW = clamp01(1 - ref.leftDropW - ref.leftCutW);
+      const rightFlatW = clamp01(1 - ref.rightDropW - ref.rightCutW);
+      const leftY = flatY * leftFlatW + cutY * ref.leftCutW + dropY * ref.leftDropW;
+      const rightY = flatY * rightFlatW + cutY * ref.rightCutW + dropY * ref.rightDropW;
+      let shelfY = lerp(leftY, rightY, smoothstep(-4, 4, signedLat));
+
+      if (padBlend > 0.001) {
+        shelfY = lerp(shelfY, padY + microRock * 0.25, padBlend);
+      }
+      return lerp(shelfY, macroY, smoothstep(16, searchRadius, beyond));
+    };
+
+    const heightA = evalShelfHeight(refA, beyondEdge);
+
     if (bestBIdx !== -1 && bestBDistSq < searchRadius * searchRadius) {
       const refB = this.refineNearestOnSegment(bestBIdx, x, z);
       const shoulderHalfB = refB.halfWidth + 0.45;
@@ -513,18 +666,42 @@ export class MountainHeightField {
       const entryB = this.entries[bestBIdx];
       const isSwitchbackEmbankment = entryA.segmentIdx === entryB.segmentIdx;
       const isJunctionMerge = Math.abs(refA.y - refB.y) < 5 && refA.dist < 30 && refB.dist < 30;
+      const beyondA = Math.max(0.01, beyondEdge);
+      const beyondB = Math.max(0.01, refB.dist - shoulderHalfB);
+
+      // Symmetric, C1-continuous blend between two nearby road segments:
+      // inverse-distance weights multiplied by radial fade to zero at searchRadius
+      // guarantee BOTH exact symmetry on the Voronoi bisector (dA == dB) AND zero
+      // jump when bestB enters/leaves searchRadius.
+      const heightB = evalShelfHeight(refB, beyondB);
+      const fadeA = 1 - smoothstep(searchRadius * 0.55, searchRadius, refA.dist);
+      const fadeB = 1 - smoothstep(searchRadius * 0.55, searchRadius, refB.dist);
+      const wA = fadeA / Math.pow(beyondA + 0.5, 2);
+      const wB = fadeB / Math.pow(beyondB + 0.5, 2);
+      const wSum = wA + wB;
+      const blended =
+        wSum > 1e-6
+          ? macroY + ((heightA - macroY) * wA + (heightB - macroY) * wB) / wSum
+          : macroY;
 
       if (isSwitchbackEmbankment || isJunctionMerge) {
-        const beyondA = Math.max(0.01, refA.dist - shoulderHalfA);
-        const beyondB = Math.max(0.01, refB.dist - shoulderHalfB);
         if (beyondA < 52 && beyondB < 52) {
           const t = beyondA / (beyondA + beyondB);
           const smoothT = t * t * (3 - 2 * t);
           const midY = lerp(refA.y, refB.y, smoothT);
           const bankNoise = fbm2D(x * 0.065 + this.seedOffset, z * 0.065, 3) * 2.2 * Math.sin(smoothT * Math.PI);
           const wallDrop = smoothstep(0, 5, Math.min(beyondA, beyondB));
+          const embY = midY + bankNoise * wallDrop;
+          const edgeFade = 1 - smoothstep(32, 52, Math.max(beyondA, beyondB));
+          const arcSep = Math.abs(entryA.sNorm - entryB.sNorm) * entryA.segmentLengthM;
+          const arcFade = isSwitchbackEmbankment ? smoothstep(75, 110, arcSep) : 1;
+          const junctionFade = isJunctionMerge
+            ? (1 - smoothstep(6, 14, Math.max(refA.dist, refB.dist))) *
+              (1 - smoothstep(3, 5, Math.abs(refA.y - refB.y)))
+            : 1;
+          const embFade = edgeFade * arcFade * junctionFade * fadeA * fadeB;
           return {
-            height: midY + bankNoise * wallDrop,
+            height: lerp(blended, embY, embFade),
             isRoad: false,
             surface: 'rock',
             distToRoadEdgeM: Math.min(distToRoadEdgeA, refB.dist - refB.halfWidth),
@@ -533,57 +710,19 @@ export class MountainHeightField {
           };
         }
       }
+
+      return {
+        height: blended,
+        isRoad: false,
+        surface: beyondEdge < 2.2 ? refA.surface : 'rock',
+        distToRoadEdgeM: distToRoadEdgeA,
+        roadY: refA.y,
+        cliffSide: refA.cliffSide,
+      };
     }
-
-    const beyondEdge = refA.dist - shoulderHalfA;
-    const microRock = fbm2D(x * 0.055 + this.seedOffset, z * 0.055, 3);
-    const macroY = this.macroMountainHeight(x, z);
-
-    // Terminal / village flat staging pads (Baltal Depot, Chorten Tea-House, Summit Village)
-    let padBlend = 0;
-    let padY = refA.y;
-    for (const pad of this.terminalPads) {
-      const pd = Math.hypot(x - pad.x, z - pad.z);
-      if (pd < pad.radiusM) {
-        const b = 1 - smoothstep(pad.radiusM * 0.45, pad.radiusM, pd);
-        if (b > padBlend) {
-          padBlend = b;
-          padY = pad.y;
-        }
-      }
-    }
-
-    // Determine whether (x, z) lies on the open cliff side or inner mountain rock wall
-    const signedLat = (x - refA.cx) * refA.rightX + (z - refA.cz) * refA.rightZ;
-    let isDropoffSide = false;
-    if (refA.cliffSide === 'both') {
-      isDropoffSide = Math.abs(signedLat) > 0.05;
-    } else if (refA.cliffSide === 'right') {
-      isDropoffSide = signedLat > 0;
-    } else if (refA.cliffSide === 'left') {
-      isDropoffSide = signedLat < 0;
-    }
-
-    let localShelfY: number;
-    if (refA.cliffSide === 'none') {
-      localShelfY = refA.y + microRock * 1.4;
-    } else if (isDropoffSide) {
-      // Sheer Himalayan cliff dropoff directly off the road edge (ZERO barriers/ledges)
-      localShelfY = refA.y - 0.35 - Math.pow(beyondEdge, 1.38) * 1.45 * this.terrain.cliffDropScale + microRock * 2.2 * smoothstep(0, 4, beyondEdge);
-    } else {
-      // Steep cut Himalayan rock wall rising sharply on inner side
-      localShelfY = refA.y + 0.28 + Math.pow(beyondEdge, 1.18) * 1.12 * this.terrain.cutWallScale + microRock * 3.4;
-    }
-
-    if (padBlend > 0.001) {
-      localShelfY = lerp(localShelfY, padY + microRock * 0.25, padBlend);
-    }
-
-    const blendMacro = smoothstep(16, searchRadius, beyondEdge);
-    const height = lerp(localShelfY, macroY, blendMacro);
 
     return {
-      height,
+      height: heightA,
       isRoad: false,
       surface: beyondEdge < 2.2 ? refA.surface : 'rock',
       distToRoadEdgeM: distToRoadEdgeA,
@@ -616,6 +755,10 @@ export class MountainHeightField {
     rightZ: number;
     cliffSide: CliffSide;
     surface: SurfaceType;
+    leftDropW: number;
+    rightDropW: number;
+    leftCutW: number;
+    rightCutW: number;
   } {
     const center = this.entries[globalIdx];
     const segList = this.segmentEntries[center.segmentIdx];
@@ -632,6 +775,10 @@ export class MountainHeightField {
     let bestRightZ = center.rightZ;
     let bestCliff = center.cliffSide;
     let bestSurface = center.surface;
+    let bestLD = center.leftDropW;
+    let bestRD = center.rightDropW;
+    let bestLC = center.leftCutW;
+    let bestRC = center.rightCutW;
 
     const start = Math.max(0, localIdx - 3);
     const end = Math.min(segList.length - 2, localIdx + 2);
@@ -665,6 +812,10 @@ export class MountainHeightField {
         bestRightZ = rz / rLen;
         bestCliff = t < 0.5 ? a.cliffSide : b.cliffSide;
         bestSurface = t < 0.5 ? a.surface : b.surface;
+        bestLD = lerp(a.leftDropW, b.leftDropW, t);
+        bestRD = lerp(a.rightDropW, b.rightDropW, t);
+        bestLC = lerp(a.leftCutW, b.leftCutW, t);
+        bestRC = lerp(a.rightCutW, b.rightCutW, t);
       }
     }
 
@@ -678,6 +829,10 @@ export class MountainHeightField {
       rightZ: bestRightZ,
       cliffSide: bestCliff,
       surface: bestSurface,
+      leftDropW: bestLD,
+      rightDropW: bestRD,
+      leftCutW: bestLC,
+      rightCutW: bestRC,
     };
   }
 

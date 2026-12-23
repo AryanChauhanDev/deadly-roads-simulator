@@ -123,20 +123,18 @@ export class FloatingOriginManager {
 
     const deltaVec = new Vector3(delta.x, delta.y, delta.z);
 
-    // 1. Shift static terrain chunk TransformNodes + re-sync static Havok bodies for 1 frame
+    // 1. Shift static terrain chunk TransformNodes + refresh frozen matrices/bounds + re-sync static Havok bodies for 1 frame
     for (const entry of this.staticChunks.values()) {
-      entry.node.position.subtractInPlace(deltaVec);
-      entry.node.computeWorldMatrix(true);
+      this.shiftNodeTree(entry.node, deltaVec);
       if (entry.body) {
         entry.body.disablePreStep = false;
         this.pendingPreStepReset.add(entry.body);
       }
     }
 
-    // 2. Shift dynamic/animated TransformNodes + re-sync Havok bodies for 1 frame
+    // 2. Shift dynamic/animated TransformNodes + refresh frozen matrices/bounds + re-sync Havok bodies for 1 frame
     for (const entry of this.dynamicNodes.values()) {
-      entry.node.position.subtractInPlace(deltaVec);
-      entry.node.computeWorldMatrix(true);
+      this.shiftNodeTree(entry.node, deltaVec);
       if (entry.body) {
         entry.body.disablePreStep = false;
         this.pendingPreStepReset.add(entry.body);
@@ -156,6 +154,51 @@ export class FloatingOriginManager {
     });
 
     return delta;
+  }
+
+  /**
+   * Shifts a root TransformNode by `-deltaVec` and properly refreshes world
+   * matrices and world bounding info on the root AND all descendants — even
+   * when frozen (`freezeWorldMatrix()` makes `computeWorldMatrix(true)` a
+   * no-op in Babylon 9 unless unfrozen first). Re-freezes nodes that were
+   * previously frozen in top-down order.
+   */
+  private shiftNodeTree(root: TransformNode, deltaVec: Vector3): void {
+    const descendants =
+      typeof root.getDescendants === 'function' ? root.getDescendants(false) : [];
+    const nodes: TransformNode[] = [root];
+    for (const d of descendants) {
+      if (d && typeof (d as TransformNode).computeWorldMatrix === 'function') {
+        nodes.push(d as TransformNode);
+      }
+    }
+
+    const wasFrozen: boolean[] = nodes.map((n) => Boolean(n.isWorldMatrixFrozen));
+    for (let i = 0; i < nodes.length; i++) {
+      if (wasFrozen[i] && typeof nodes[i].unfreezeWorldMatrix === 'function') {
+        nodes[i].unfreezeWorldMatrix();
+      }
+    }
+
+    root.position.subtractInPlace(deltaVec);
+
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      const worldMatrix = node.computeWorldMatrix(true);
+      const withBounds = node as unknown as {
+        getBoundingInfo?: () => { update?: (m: unknown) => void } | null;
+      };
+      if (typeof withBounds.getBoundingInfo === 'function') {
+        const bi = withBounds.getBoundingInfo();
+        bi?.update?.(worldMatrix);
+      }
+    }
+
+    for (let i = 0; i < nodes.length; i++) {
+      if (wasFrozen[i] && typeof nodes[i].freezeWorldMatrix === 'function') {
+        nodes[i].freezeWorldMatrix();
+      }
+    }
   }
 
   /**

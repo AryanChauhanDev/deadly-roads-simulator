@@ -858,6 +858,10 @@ export class WaterfallsAndMudSystem {
     this.root.position.y -= dy;
     this.root.position.z -= dz;
     this.root.computeWorldMatrix(true);
+    for (const mesh of this.meshes) {
+      const mat = mesh.computeWorldMatrix(true);
+      mesh.getBoundingInfo?.()?.update?.(mat);
+    }
   }
 
   private clearBuilt(): void {

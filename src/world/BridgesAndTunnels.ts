@@ -1022,6 +1022,13 @@ export class BridgesAndTunnelsSystem {
     this.root.position.y -= dy;
     this.root.position.z -= dz;
     this.root.computeWorldMatrix(true);
+    for (const item of this.built) {
+      item.root.computeWorldMatrix(true);
+      for (const mesh of item.meshes) {
+        const mat = mesh.computeWorldMatrix(true);
+        mesh.getBoundingInfo?.()?.update?.(mat);
+      }
+    }
   }
 
   private clearBuilt(): void {

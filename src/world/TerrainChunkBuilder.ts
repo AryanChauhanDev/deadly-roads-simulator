@@ -468,6 +468,22 @@ export class TerrainChunkBuilder {
 
     const childMeshes: Mesh[] = [];
 
+    // Downward perimeter skirt closes T-junction cracks between adjacent chunks
+    // of differing LOD (LOD 0 refined 48 vs LOD 1 24 vs LOD 2 12). Kept as a
+    // visual-only child mesh so Havok's PhysicsShapeMesh stays strictly the road surface.
+    const skirtMesh = this.buildChunkPerimeterSkirt(
+      chunkId,
+      lodLevel,
+      sizeM,
+      positions,
+      uvs,
+      colors,
+      mesh,
+    );
+    if (skirtMesh) {
+      childMeshes.push(skirtMesh);
+    }
+
     // Spawn animated water-crossing ford meshes inside this chunk
     if (lodLevel === 0) {
       for (const ford of this.heightField.getWaterCrossings()) {
@@ -569,6 +585,105 @@ export class TerrainChunkBuilder {
       unregisterOrigin,
       dispose,
     };
+  }
+
+  private buildChunkPerimeterSkirt(
+    chunkId: string,
+    lodLevel: 0 | 1 | 2,
+    sizeM: number,
+    positions: readonly number[],
+    uvs: readonly number[],
+    colors: readonly number[],
+    parent: Mesh,
+  ): Mesh | null {
+    const half = sizeM * 0.5;
+    const eps = 1e-3;
+    const skirtDepth = lodLevel === 0 ? 60 : lodLevel === 1 ? 120 : 200;
+    const vCount = Math.floor(positions.length / 3);
+
+    const north: number[] = []; // z === +half
+    const south: number[] = []; // z === -half
+    const west: number[] = [];  // x === -half
+    const east: number[] = [];  // x === +half
+
+    for (let i = 0; i < vCount; i++) {
+      const x = positions[i * 3];
+      const z = positions[i * 3 + 2];
+      if (Math.abs(z - half) <= eps) north.push(i);
+      if (Math.abs(z + half) <= eps) south.push(i);
+      if (Math.abs(x + half) <= eps) west.push(i);
+      if (Math.abs(x - half) <= eps) east.push(i);
+    }
+
+    north.sort((a, b) => positions[a * 3] - positions[b * 3]);
+    south.sort((a, b) => positions[b * 3] - positions[a * 3]);
+    west.sort((a, b) => positions[a * 3 + 2] - positions[b * 3 + 2]);
+    east.sort((a, b) => positions[b * 3 + 2] - positions[a * 3 + 2]);
+
+    const sPos: number[] = [];
+    const sNorm: number[] = [];
+    const sUv: number[] = [];
+    const sCol: number[] = [];
+    const sIdx: number[] = [];
+
+    const pushEdge = (verts: number[], nx: number, nz: number): void => {
+      if (verts.length < 2) return;
+      const base = sPos.length / 3;
+      for (const v of verts) {
+        const px = positions[v * 3];
+        const py = positions[v * 3 + 1];
+        const pz = positions[v * 3 + 2];
+        const u = uvs[v * 2];
+        const vv = uvs[v * 2 + 1];
+        const cr = colors[v * 4];
+        const cg = colors[v * 4 + 1];
+        const cb = colors[v * 4 + 2];
+        const ca = colors[v * 4 + 3];
+
+        // Top vertex hugging terrain border (tiny -0.05m drop avoids z-fighting at crest)
+        sPos.push(px, py - 0.05, pz);
+        sNorm.push(nx, 0.15, nz);
+        sUv.push(u, vv);
+        sCol.push(cr, cg, cb, ca);
+
+        // Bottom vertex dropped straight down into the mountain/valley
+        sPos.push(px, py - skirtDepth, pz);
+        sNorm.push(nx, 0.15, nz);
+        sUv.push(u, vv + skirtDepth / 64);
+        sCol.push(cr * 0.9, cg * 0.9, cb * 0.92, ca);
+      }
+      for (let i = 0; i < verts.length - 1; i++) {
+        const t0 = base + i * 2;
+        const b0 = t0 + 1;
+        const t1 = t0 + 2;
+        const b1 = t0 + 3;
+        // Outward-facing CW winding matching Babylon LH convention
+        sIdx.push(t0, t1, b0, b0, t1, b1);
+      }
+    };
+
+    // Each edge array is ordered counter-clockwise around the chunk exterior from above (+Y):
+    // looking at each edge from outside the chunk, the next vertex runs LEFT-to-RIGHT.
+    pushEdge(south, 0, -1); // z=-half, x descending -> right when looking +Z
+    pushEdge(east, 1, 0);   // x=+half, z descending -> right when looking -X
+    pushEdge(north, 0, 1);  // z=+half, x ascending  -> right when looking -Z
+    pushEdge(west, -1, 0);  // x=-half, z ascending  -> right when looking +X
+
+    if (sIdx.length === 0) return null;
+
+    const skirt = new Mesh(`${chunkId}_skirt`, this.scene);
+    const vd = new VertexData();
+    vd.positions = sPos;
+    vd.normals = sNorm;
+    vd.uvs = sUv;
+    vd.colors = sCol;
+    vd.indices = sIdx;
+    vd.applyToMesh(skirt, false);
+    skirt.parent = parent;
+    skirt.material = this.materials.terrainMaterial;
+    skirt.isPickable = false;
+    skirt.receiveShadows = true;
+    return skirt;
   }
 
   private buildWaterFordMesh(
@@ -729,7 +844,7 @@ export class TerrainChunkBuilder {
       }
       if (!p || !inChunk(p.wx, p.wz)) continue;
       const info = this.heightField.sampleSurfaceInfo(p.wx, p.wz);
-      if (info.isRoad || info.distToRoadEdgeM < 4.0 || info.height > this.baseElevationM + veg.treelineAboveBaseM + 200) continue;
+      if (info.isRoad || info.distToRoadEdgeM < 5.8 || info.height > this.baseElevationM + veg.treelineAboveBaseM + 200) continue;
       // Treeline thinning + moisture patchiness (dry spurs stay bare).
       const treelineY = this.baseElevationM + veg.treelineAboveBaseM;
       if (info.height > treelineY && rng() > clamp01(1 - (info.height - treelineY) / 210)) continue;
@@ -855,7 +970,7 @@ export class TerrainChunkBuilder {
       // Never encroach on the driving shelf: clearance scales with size.
       if (info.isRoad || info.distToRoadEdgeM < 1.15 + scale * 0.85) continue;
       const bSlope = slopeAt(p.wx, p.wz, info.height);
-      if (bSlope > 1.7) continue; // steeper: boulders visibly float downhill
+      if (bSlope > 1.15) continue; // steeper: boulders visibly float downhill
       boulderMatrices.push(
         Matrix.Compose(
           new Vector3(
@@ -866,9 +981,9 @@ export class TerrainChunkBuilder {
           Quaternion.FromEulerAngles(rng() * 0.7, rng() * Math.PI * 2, rng() * 0.7),
           new Vector3(
             p.wx - chunkCenter.x,
-            // Embed: downhill ground drops ~slope*scale below the center
+            // Embed deeply: downhill ground drops ~slope*scale below the center
             // sample; sink past it so no daylight gap shows under the rock.
-            info.height - chunkCenter.y - scale * 0.08 - bSlope * scale * 0.85,
+            info.height - chunkCenter.y - scale * 0.22 - bSlope * scale * 1.15,
             p.wz - chunkCenter.z,
           ),
         ),
@@ -883,29 +998,29 @@ export class TerrainChunkBuilder {
       );
     }
 
-    // Strata slabs: elongated flattened rocks embedded in steep valley
-    // walls / cut faces, same boulder mesh (zero extra draw calls). They
-    // break up smooth slopes at range with readable bedding planes.
-    const maxSlabs = Math.round((near ? 30 : 42) * density);
+    // Strata slabs: elongated flattened rocks embedded in moderate-to-steep
+    // valley walls / cut faces, same boulder mesh (zero extra draw calls).
+    // Tightly slope-capped and deeply buried so no slab juts into empty air.
+    const maxSlabs = Math.round((near ? 24 : 28) * density);
     for (let i = 0; i < maxSlabs * 4 && boulderMatrices.length < maxBoulders + maxSlabs; i++) {
       const p = rng() < 0.55 ? proposeNearRoad(7, 85, 0.5) : proposeUniform();
       if (!p || !inChunk(p.wx, p.wz)) continue;
       const info = this.heightField.sampleSurfaceInfo(p.wx, p.wz);
       if (info.isRoad || info.distToRoadEdgeM < 5.5) continue;
       const sSlope = slopeAt(p.wx, p.wz, info.height);
-      if (sSlope < 0.55 || sSlope > 2.6) continue;
-      const len = 2.2 + Math.pow(rng(), 1.3) * 4.6;
+      if (sSlope < 0.55 || sSlope > 1.45) continue;
+      const len = 1.6 + Math.pow(rng(), 1.3) * 1.9;
       const tone = 0.5 + rng() * 0.36;
       const warm = rng();
       boulderMatrices.push(
         Matrix.Compose(
-          new Vector3(len, 0.32 + rng() * 0.5, len * (0.42 + rng() * 0.3)),
+          new Vector3(len, 0.32 + rng() * 0.45, len * (0.42 + rng() * 0.28)),
           Quaternion.FromEulerAngles(
-            (rng() - 0.5) * 0.35, rng() * Math.PI * 2, (rng() - 0.5) * 0.5,
+            (rng() - 0.5) * 0.3, rng() * Math.PI * 2, (rng() - 0.5) * 0.4,
           ),
           new Vector3(
             p.wx - chunkCenter.x,
-            info.height - chunkCenter.y - 0.3 - sSlope * 0.55,
+            info.height - chunkCenter.y - 0.55 - sSlope * 0.95,
             p.wz - chunkCenter.z,
           ),
         ),

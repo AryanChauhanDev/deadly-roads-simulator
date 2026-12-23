@@ -364,7 +364,7 @@ export function buildRoadsideDetail(
       const rightZ = a.rightZ + (b.rightZ - a.rightZ) * t;
       const arcHere = a.arcM + segLen * t;
       if (fbm2D(arcHere * 0.016, cx * 0.004, 2) > 0.62) continue; // weathered gap
-      const offset = halfWidth + 1.0;
+      const offset = halfWidth + 1.12;
       const wx = cx + rightX * inner * offset;
       const wz = cz + rightZ * inner * offset;
       // Only where the mountain cut genuinely rises behind the shelf.
@@ -372,19 +372,29 @@ export function buildRoadsideDetail(
         wx + rightX * inner * 0.8,
         wz + rightZ * inner * 0.8,
       );
-      if (behind.isRoad || behind.height < cy + 0.12) continue;
+      if (behind.isRoad || behind.height < cy + 0.12 || behind.height > cy + 4.2) continue;
+      const wallFront = heightField.sampleSurfaceInfo(
+        wx - rightX * inner * 0.34,
+        wz - rightZ * inner * 0.34,
+      );
+      if (wallFront.height > cy + 1.25 || wallFront.height < cy - 1.2) continue;
       const h = 1.05 + rng() * 0.45;
       const yaw = Math.atan2(b.x - a.x, b.z - a.z) + (rng() - 0.5) * 0.03;
       const tone = 0.82 + rng() * 0.36;
       const warm = rng();
-      // Two stepped courses with independent tones: a single slab read
-      // as a concrete barrier, coursed masonry reads as retaining stone.
+      // Anchor wall base below the lowest roadward terrain corner so steep
+      // cuts and curves never expose a floating bottom edge.
+      const wallBaseY = Math.min(cy - 0.65, wallFront.height - 0.55);
+      const wallCapTopY = cy + h * 1.01 - 0.44;
+      const wallSplitY = Math.max(wallBaseY + 0.4, cy + h * 0.57 - 0.44);
+      const lowerH = Math.max(0.45, wallSplitY - wallBaseY);
+      const upperH = Math.max(0.32, wallCapTopY - wallSplitY);
       addBox(
         wx,
-        cy + h * 0.28 - 0.44,
+        wallBaseY + lowerH * 0.5,
         wz,
         0.62,
-        h * 0.58,
+        lowerH,
         3.28,
         yaw,
         tone * (0.92 + warm * 0.14),
@@ -395,10 +405,10 @@ export function buildRoadsideDetail(
       const capTone = tone * (1.04 + rng() * 0.22);
       addBox(
         wx + rightX * inner * 0.13,
-        cy + h * 0.78 - 0.44,
+        wallSplitY + upperH * 0.5,
         wz + rightZ * inner * 0.13,
         0.5,
-        h * 0.46,
+        upperH,
         3.18,
         yaw + (rng() - 0.5) * 0.02,
         capTone * (1.0 + warm * 0.12),
@@ -429,13 +439,19 @@ export function buildRoadsideDetail(
         const wx = s.x + s.rightX * inner * offset;
         const wz = s.z + s.rightZ * inner * offset;
         const ground = heightField.sampleSurfaceInfo(wx, wz);
-        // Ground on the sampled terrain and bury the foot; reject spots
-        // far below shelf level instead of floating the stone at road Y.
-        if (!ground.isRoad && ground.distToRoadEdgeM > 1.1 && ground.height > s.y - 1.4) {
+        // Ground on the sampled terrain and bury the foot deeply (>= 0.9 m) so
+        // downhill corners stay anchored even on steep Himalayan cuts; reject
+        // spots perched high above road level or far below the shelf.
+        if (
+          !ground.isRoad &&
+          ground.distToRoadEdgeM > 1.1 &&
+          ground.height > s.y - 1.4 &&
+          ground.height < s.y + 1.65
+        ) {
           const baseY = ground.height;
           // Whitewashed body + ochre-red cap (classic Himalayan km stone).
-          addBox(wx, baseY + 0.34, wz, 0.46, 1.05, 0.46, yawTangent, 2.05, 2.0, 1.9);
-          addBox(wx, baseY + 0.94, wz, 0.5, 0.22, 0.5, yawTangent, 1.85, 0.62, 0.3);
+          addBox(wx, baseY + 0.04, wz, 0.46, 1.9, 0.46, yawTangent, 2.05, 2.0, 1.9);
+          addBox(wx, baseY + 1.06, wz, 0.5, 0.22, 0.5, yawTangent, 1.85, 0.62, 0.3);
           result.milestones++;
         }
       }
@@ -447,12 +463,12 @@ export function buildRoadsideDetail(
       const wx = s.x + s.rightX * inner * offset;
       const wz = s.z + s.rightZ * inner * offset;
       const ground = heightField.sampleSurfaceInfo(wx, wz);
-      if (!ground.isRoad && ground.distToRoadEdgeM > 1.2 && ground.height > s.y - 1.6) {
+      if (!ground.isRoad && ground.distToRoadEdgeM > 1.2 && ground.height > s.y - 1.4 && ground.height < s.y + 1.65) {
         const baseY = ground.height;
         // Board faces the road; pale panel + dark stripe suggest painted
         // original signage without any texture/text dependency.
         const faceYaw = Math.atan2(-s.rightX * inner, -s.rightZ * inner);
-        addBox(wx, baseY + 0.95, wz, 0.13, 2.5, 0.13, yawTangent, 0.72, 0.48, 0.3);
+        addBox(wx, baseY + 0.55, wz, 0.13, 3.1, 0.13, yawTangent, 0.72, 0.48, 0.3);
         addBox(wx, baseY + 1.95, wz, 1.55, 0.88, 0.09, faceYaw, 0.3, 0.85, 0.92);
         const px = wx - s.rightX * inner * 0.07;
         const pz = wz - s.rightZ * inner * 0.07;
@@ -474,7 +490,11 @@ export function buildRoadsideDetail(
       const bz = s.z + s.rightZ * inner * offset + s.tangentZ * 5;
       const ga = heightField.sampleSurfaceInfo(ax, az);
       const gb = heightField.sampleSurfaceInfo(bx, bz);
-      if (!ga.isRoad && !gb.isRoad && ga.height > s.y - 2.6 && gb.height > s.y - 2.6) {
+      if (
+        !ga.isRoad && !gb.isRoad &&
+        ga.height > s.y - 2.0 && ga.height < s.y + 2.2 &&
+        gb.height > s.y - 2.0 && gb.height < s.y + 2.2
+      ) {
         const topA = ga.height + 4.1;
         const topB = gb.height + 4.1;
         addBox(ax, topA - 2.1, az, 0.11, 4.3, 0.11, yawTangent, 0.66, 0.44, 0.28);
@@ -529,9 +549,15 @@ export function buildRoadsideDetail(
         const wx = s.x + s.rightX * inner * offset;
         const wz = s.z + s.rightZ * inner * offset;
         const ground = heightField.sampleSurfaceInfo(wx, wz);
-        if (!ground.isRoad && ground.distToRoadEdgeM > 0.55 && ground.height > s.y - 1.2) {
-          addBox(wx, ground.height + 0.18, wz, 0.34, 0.66, 0.34, yawTangent, 1.95, 1.92, 1.82);
-          addBox(wx, ground.height + 0.56, wz, 0.37, 0.15, 0.37, yawTangent, 0.16, 0.16, 0.17);
+        if (
+          !ground.isRoad &&
+          ground.distToRoadEdgeM > 0.55 &&
+          ground.height > s.y - 1.2 &&
+          ground.height < s.y + 1.9
+        ) {
+          const baseY = ground.height;
+          addBox(wx, baseY - 0.04, wz, 0.34, 1.36, 0.34, yawTangent, 1.95, 1.92, 1.82);
+          addBox(wx, baseY + 0.70, wz, 0.37, 0.15, 0.37, yawTangent, 0.16, 0.16, 0.17);
         }
       }
       if (s.arcM >= nextCover) {
@@ -683,30 +709,45 @@ export function buildRoadsideDetail(
       const stz = s.z + s.rightZ * inner * stallOffset - s.tangentZ * 6;
       const sg = heightField.sampleSurfaceInfo(stx, stz);
       if (!sg.isRoad && sg.distToRoadEdgeM > 2.6 && Math.abs(sg.height - s.y) < 2.6) {
-        const baseY = sg.height - 0.12;
-        addBox(stx, baseY + 0.55, stz, 1.15, 1.1, 3.4, yaw, 0.95, 0.72, 0.48);
-        addBox(stx, baseY + 1.14, stz, 1.35, 0.1, 3.6, yaw, 1.25, 0.95, 0.66);
-        for (const [px, pz] of [[-0.85, -1.7], [-0.85, 1.7], [0.85, -1.7], [0.85, 1.7]] as const) {
-          const [wx2, wz2] = localXZ(s, stx, stz, px, pz);
-          addBox(wx2, baseY + 1.3, wz2, 0.12, 2.6, 0.12, yaw, 0.62, 0.44, 0.3);
-        }
-        const canopyColors: ReadonlyArray<readonly [number, number, number]> = [
-          [1.7, 0.42, 0.3], [0.3, 0.85, 0.95], [1.85, 1.25, 0.3],
+        const postOffsets: ReadonlyArray<readonly [number, number]> = [
+          [-0.85, -1.7], [-0.85, 1.7], [0.85, -1.7], [0.85, 1.7],
         ];
-        const cc = canopyColors[Math.floor(rng() * canopyColors.length)];
-        addBox(stx, baseY + 2.72, stz, 2.5, 0.1, 4.3, yaw, cc[0], cc[1], cc[2], 0, inner * 0.1);
-        // Kettle-black drum, crates and a bench facing the road.
-        const [drx, drz] = localXZ(s, stx, stz, inner * 1.15, 1.15);
-        addCyl(drx, baseY + 0.46, drz, 0.58, 0.92, 0, yaw, 0, 0.3, 0.42, 0.62);
-        const [bnx, bnz] = localXZ(s, stx, stz, -inner * 1.5, 0.2);
-        addBox(bnx, baseY + 0.46, bnz, 0.42, 0.12, 2.6, yaw, 0.85, 0.62, 0.4);
-        addBox(bnx, baseY + 0.2, bnz, 0.36, 0.4, 2.2, yaw, 0.6, 0.44, 0.3);
-        // Hand-painted board on the counter front.
-        const [sbx, sbz] = localXZ(s, stx, stz, -inner * 0.62, 0);
-        addBox(sbx, baseY + 0.72, sbz, 0.07, 0.62, 2.5, yaw, 2.0, 1.9, 1.7);
-        addBox(sbx - s.rightX * inner * 0.05, baseY + 0.86, sbz - s.rightZ * inner * 0.05,
-          0.05, 0.2, 2.2, yaw, 1.8, 0.5, 0.28);
-        result.teaStalls++;
+        const postCoords = postOffsets.map(([px, pz]) => localXZ(s, stx, stz, px, pz));
+        const postGrounds = postCoords.map(([wx2, wz2]) => heightField.sampleSurfaceInfo(wx2, wz2));
+        const minCornerY = Math.min(sg.height, ...postGrounds.map((pg) => pg.height));
+        const maxCornerY = Math.max(sg.height, ...postGrounds.map((pg) => pg.height));
+        const allCornersClear =
+          postGrounds.every((pg) => !pg.isRoad && pg.distToRoadEdgeM > 1.8) &&
+          maxCornerY - minCornerY < 1.35;
+        if (allCornersClear) {
+          const baseY = sg.height - 0.12;
+          const roofBaseY = baseY + 2.6;
+          addBox(stx, baseY + 0.55, stz, 1.15, 1.1, 3.4, yaw, 0.95, 0.72, 0.48);
+          addBox(stx, baseY + 1.14, stz, 1.35, 0.1, 3.6, yaw, 1.25, 0.95, 0.66);
+          for (let pi = 0; pi < postCoords.length; pi++) {
+            const [wx2, wz2] = postCoords[pi];
+            const postFootY = Math.min(baseY, postGrounds[pi].height - 0.45);
+            const postH = Math.max(0.2, roofBaseY - postFootY);
+            addBox(wx2, postFootY + postH * 0.5, wz2, 0.12, postH, 0.12, yaw, 0.62, 0.44, 0.3);
+          }
+          const canopyColors: ReadonlyArray<readonly [number, number, number]> = [
+            [1.7, 0.42, 0.3], [0.3, 0.85, 0.95], [1.85, 1.25, 0.3],
+          ];
+          const cc = canopyColors[Math.floor(rng() * canopyColors.length)];
+          addBox(stx, baseY + 2.72, stz, 2.5, 0.1, 4.3, yaw, cc[0], cc[1], cc[2], 0, inner * 0.1);
+          // Kettle-black drum, crates and a bench facing the road.
+          const [drx, drz] = localXZ(s, stx, stz, inner * 1.15, 1.15);
+          addCyl(drx, baseY + 0.46, drz, 0.58, 0.92, 0, yaw, 0, 0.3, 0.42, 0.62);
+          const [bnx, bnz] = localXZ(s, stx, stz, -inner * 1.5, 0.2);
+          addBox(bnx, baseY + 0.46, bnz, 0.42, 0.12, 2.6, yaw, 0.85, 0.62, 0.4);
+          addBox(bnx, baseY + 0.2, bnz, 0.36, 0.4, 2.2, yaw, 0.6, 0.44, 0.3);
+          // Hand-painted board on the counter front.
+          const [sbx, sbz] = localXZ(s, stx, stz, -inner * 0.62, 0);
+          addBox(sbx, baseY + 0.72, sbz, 0.07, 0.62, 2.5, yaw, 2.0, 1.9, 1.7);
+          addBox(sbx - s.rightX * inner * 0.05, baseY + 0.86, sbz - s.rightZ * inner * 0.05,
+            0.05, 0.2, 2.2, yaw, 1.8, 0.5, 0.28);
+          result.teaStalls++;
+        }
       }
 
       // Chorten + prayer-wheel row at the cluster edge (original forms).
@@ -774,11 +815,11 @@ export function buildRoadsideDetail(
           const bx = s.x + s.rightX * inner * off + s.tangentX * alongOff;
           const bz = s.z + s.rightZ * inner * off + s.tangentZ * alongOff;
           const bg = heightField.sampleSurfaceInfo(bx, bz);
-          if (bg.isRoad || bg.height < s.y - 2.2) continue;
+          if (bg.isRoad || bg.height < s.y - 1.6 || bg.height > s.y + 2.1) continue;
           const size = 1.1 + rng() * 0.9;
-          addBox(bx, bg.height + size * 0.2, bz,
+          addBox(bx, bg.height - size * 0.08, bz,
             size, size * 0.82, size * 1.15, rng() * Math.PI,
-            0.86, 0.82, 0.76, (rng() - 0.5) * 0.4, (rng() - 0.5) * 0.4);
+            0.86, 0.82, 0.76, (rng() - 0.5) * 0.32, (rng() - 0.5) * 0.32);
         }
         // Closure signage: striped A-board on the inner shoulder warning
         // of the debris ahead (visual only, never blocks the shelf).
@@ -787,21 +828,26 @@ export function buildRoadsideDetail(
         const signX = s.x + s.rightX * inner * signOff + s.tangentX * signAlong;
         const signZ = s.z + s.rightZ * inner * signOff + s.tangentZ * signAlong;
         const signGround = heightField.sampleSurfaceInfo(signX, signZ);
-        if (!signGround.isRoad && signGround.distToRoadEdgeM > 0.7 && signGround.height > s.y - 2.2) {
+        if (
+          !signGround.isRoad &&
+          signGround.distToRoadEdgeM > 0.7 &&
+          signGround.height > s.y - 1.5 &&
+          signGround.height < s.y + 1.55
+        ) {
           const signBaseY = signGround.height;
           const faceYaw = Math.atan2(-s.tangentX, -s.tangentZ);
           addBox(signX, signBaseY + 0.62, signZ, 1.5, 1.05, 0.09, faceYaw,
-            2.0, 1.95, 1.85, 0.16);
+            2.0, 1.95, 1.85, 0.14);
           for (let stripe = 0; stripe < 3; stripe++) {
             const stripeX = signX - s.tangentX * 0.08 + s.rightX * (stripe - 1) * 0.42;
             const stripeZ = signZ - s.tangentZ * 0.08 + s.rightZ * (stripe - 1) * 0.42;
-            addBox(stripeX, signBaseY + 0.62, stripeZ, 0.3, 0.92, 0.06, faceYaw,
-              1.9, 0.42, 0.26, 0.16, 0.5);
+            addBox(stripeX, signBaseY + 0.62, stripeZ, 0.3, 0.88, 0.06, faceYaw,
+              1.9, 0.42, 0.26, 0.14, 0.0);
           }
           for (const legSide of [-0.6, 0.6]) {
             const legX = signX + s.rightX * legSide;
             const legZ = signZ + s.rightZ * legSide;
-            addBox(legX, signBaseY + 0.32, legZ, 0.1, 0.85, 0.1, yaw, 0.55, 0.4, 0.28, -0.35);
+            addBox(legX, signBaseY + 0.08, legZ, 0.1, 1.35, 0.1, faceYaw, 0.55, 0.4, 0.28, -0.22);
           }
         }
         result.debrisPiles++;
@@ -1075,7 +1121,12 @@ export function pineCanopyMesh(scene: Scene, name: string, seed: number): Mesh {
         shade * (0.76 + cool * 0.22 - warm * 0.30),
         1,
       );
-      uvs.push(0.5 + pt[0] * 0.23 + pt[2] * 0.16, (pt[1] + 2.95) / 6.3 + pt[2] * 0.11);
+      // Sample the dense inner conifer needle core so solid 3D tiers stay full
+      // while outer radiating frond cards keep feathered alpha-cutout branch tips.
+      uvs.push(
+        0.5 + clamp(pt[0] * 0.036 + pt[2] * 0.022, -0.14, 0.14),
+        0.46 + clamp((pt[1] + 2.95) / 6.3, 0, 1) * 0.24,
+      );
     }
     indices.push(base, base + 1, base + 2);
   };
@@ -1334,7 +1385,10 @@ export function shrubMesh(scene: Scene, name: string, seed: number): Mesh {
         shade * (0.60 - dry * 0.22),
         1,
       );
-      uvs.push(0.5 + pt[0] * 0.45, clamp01((pt[1] + 0.25) / 1.4));
+      uvs.push(
+        0.5 + clamp(pt[0] * 0.11, -0.14, 0.14),
+        0.46 + clamp01((pt[1] + 0.25) / 1.4) * 0.24,
+      );
     }
     indices.push(base, base + 1, base + 2);
   };

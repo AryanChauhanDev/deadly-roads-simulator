@@ -11,6 +11,7 @@ import type { LevelId, RoadSample, SurfaceType, Vec3 } from '../schemas/index.ts
 import type { FloatingOriginManager } from './FloatingOriginManager.ts';
 import { innerSideSign } from './HeroRouteDetail.ts';
 import type { MountainHeightField } from './MountainHeightField.ts';
+import { displaceFracturedBoulderVertices } from './MountainDisasterDirector.ts';
 import type { RoadGraphSampler } from './RoadGraphSampler.ts';
 
 /**
@@ -291,7 +292,7 @@ export class TacticalHazardsSystem {
     roadGraph: RoadGraphSampler,
     levelId: LevelId,
     originManager: FloatingOriginManager,
-    _heightField?: MountainHeightField | null,
+    heightField?: MountainHeightField | null,
   ): readonly TacticalHazardInfo[] {
     this.clearBuilt();
     this.disposed = false;
@@ -304,6 +305,8 @@ export class TacticalHazardsSystem {
 
     const rockMatrices: Matrix[] = [];
     const rockColors: number[] = [];
+    const boulderMatrices: Matrix[] = [];
+    const boulderColors: number[] = [];
     const timberMatrices: Matrix[] = [];
     const timberColors: number[] = [];
     const iceMatrices: Matrix[] = [];
@@ -340,17 +343,22 @@ export class TacticalHazardsSystem {
       const wx = sample.worldPos.x + sample.right.x * sideSign * dist;
       const wy = sample.worldPos.y;
       const wz = sample.worldPos.z + sample.right.z * sideSign * dist;
+      const groundY = heightField ? heightField.sampleGroundHeight(wx, wz) : wy;
+      // Bury post deeply past the lower of road Y or hillside Y so it never floats.
+      const baseY = Math.min(wy - 0.55, groundY - 0.45);
+      const topY = Math.max(wy + 1.05, groundY + 0.85);
+      const postH = Math.max(1.2, topY - baseY);
       const yaw = yawOf(sample);
 
       // Sturdy steel/timber winch bollard + glowing amber top cap (visible anchor cue)
-      push(timberMatrices, timberColors, wx, wy + 0.58, wz, 0.24, 1.18, 0.24, yaw, 0, 0, [0.42, 0.34, 0.26]);
-      push(signMatrices, signColors, wx, wy + 1.04, wz, 0.29, 0.22, 0.29, yaw, 0, 0, [1.55, 0.96, 0.22]);
+      push(timberMatrices, timberColors, wx, baseY + postH * 0.5, wz, 0.24, postH, 0.24, yaw, 0, 0, [0.42, 0.34, 0.26]);
+      push(signMatrices, signColors, wx, topY + 0.08, wz, 0.28, 0.20, 0.28, yaw, 0, 0, [1.45, 0.90, 0.22]);
 
       this.anchors.push({
         id: `anchor-${hazardId}-${idx}`,
         hazardId,
         label,
-        worldPos: { x: wx, y: wy + 0.92, z: wz },
+        worldPos: { x: wx, y: topY - 0.08, z: wz },
         side: sideSign >= 0 ? 'right' : 'left',
       });
     };
@@ -441,10 +449,10 @@ export class TacticalHazardsSystem {
             // Sits near the edge — encroaches <= 1.25 m so a wide truck/bus can always weave past!
             const lat = lobe.side * (s.widthM * 0.5 - 0.55 - rand() * 0.32);
             push(
-              rockMatrices,
-              rockColors,
+              boulderMatrices,
+              boulderColors,
               s.worldPos.x + s.right.x * lat,
-              s.worldPos.y + boulderRadius * 0.38,
+              s.worldPos.y + boulderRadius * 0.26,
               s.worldPos.z + s.right.z * lat,
               boulderRadius * 1.45,
               boulderRadius * 0.92,
@@ -459,7 +467,12 @@ export class TacticalHazardsSystem {
           const sm = roadGraph.sampleSegment(spec.segmentId, sStart + (sEnd - sStart) * midFrac);
           const wx = sm.worldPos.x + sm.right.x * innerSign * (sm.widthM * 0.5 + 0.6);
           const wz = sm.worldPos.z + sm.right.z * innerSign * (sm.widthM * 0.5 + 0.6);
-          push(signMatrices, signColors, wx, sm.worldPos.y + 0.85, wz, 0.55, 0.38, 0.08, yawOf(sm), 0, 0, [1.5, 0.72, 0.16]);
+          const gY = heightField ? heightField.sampleGroundHeight(wx, wz) : sm.worldPos.y;
+          const baseY = Math.min(sm.worldPos.y - 0.45, gY - 0.45);
+          const boardY = Math.max(sm.worldPos.y + 0.85, gY + 0.72);
+          const postH = Math.max(1.0, boardY - baseY);
+          push(timberMatrices, timberColors, wx, baseY + postH * 0.5, wz, 0.11, postH, 0.11, yawOf(sm), 0, 0, [0.42, 0.34, 0.26]);
+          push(signMatrices, signColors, wx, boardY, wz, 0.55, 0.38, 0.08, yawOf(sm), 0, 0, [1.5, 0.72, 0.16]);
         }
       } else if (spec.kind === 'cliff_washout_pinch') {
         // Broken timber cribbing hanging UNDER the outer cliff lip (no rail above deck!) + inner chevrons
@@ -505,11 +518,16 @@ export class TacticalHazardsSystem {
               [0.44, 0.36, 0.28],
             );
           }
-          // Inner-wall red/amber washout chevron board
+          // Inner-wall red/amber washout chevron board (with grounded timber post)
           if (i === 1 || i === 4 || i === 7) {
             const cx = s.worldPos.x + s.right.x * innerSign * (s.widthM * 0.5 + 0.52);
             const cz = s.worldPos.z + s.right.z * innerSign * (s.widthM * 0.5 + 0.52);
-            push(signMatrices, signColors, cx, s.worldPos.y + 0.92, cz, 0.62, 0.44, 0.08, yaw, 0, 0, [1.55, 0.24, 0.16]);
+            const gY = heightField ? heightField.sampleGroundHeight(cx, cz) : s.worldPos.y;
+            const baseY = Math.min(s.worldPos.y - 0.45, gY - 0.45);
+            const boardY = Math.max(s.worldPos.y + 0.92, gY + 0.78);
+            const postH = Math.max(1.0, boardY - baseY);
+            push(timberMatrices, timberColors, cx, baseY + postH * 0.5, cz, 0.11, postH, 0.11, yaw, 0, 0, [0.42, 0.34, 0.26]);
+            push(signMatrices, signColors, cx, boardY, cz, 0.62, 0.44, 0.08, yaw, 0, 0, [1.55, 0.24, 0.16]);
           }
         }
       } else if (spec.kind === 'corduroy_mud_trap') {
@@ -608,13 +626,36 @@ export class TacticalHazardsSystem {
       this.materials.push(mat);
     };
 
-    const rockMat = new PBRMaterial(`v099-hz-rock-${levelId}`, scene);
-    rockMat.albedoColor = Color3.White();
-    rockMat.roughness = 0.92;
-    rockMat.metallic = 0.04;
-    rockMat.maxSimultaneousLights = 6;
-    applyCc0Set(rockMat, scene, 'cliff', 1.4);
-    finalize('v099-hz-rocks', rockMatrices, rockColors, rockMat, true);
+    if (rockMatrices.length > 0 || boulderMatrices.length > 0) {
+      const rockMat = new PBRMaterial(`v099-hz-rock-${levelId}`, scene);
+      rockMat.albedoColor = Color3.White();
+      rockMat.roughness = 0.92;
+      rockMat.metallic = 0.04;
+      rockMat.maxSimultaneousLights = 6;
+      applyCc0Set(rockMat, scene, 'cliff', 1.4);
+      if (rockMatrices.length > 0) {
+        finalize('v099-hz-rocks', rockMatrices, rockColors, rockMat, true);
+      } else {
+        this.materials.push(rockMat);
+      }
+      if (boulderMatrices.length > 0) {
+        const boulderMesh = MeshBuilder.CreateIcoSphere(
+          'v099-hz-boulders',
+          { radius: 0.52, subdivisions: 2, flat: true },
+          scene,
+        );
+        displaceFracturedBoulderVertices(boulderMesh, 7319, 1);
+        boulderMesh.material = rockMat;
+        for (const m of boulderMatrices) boulderMesh.thinInstanceAdd(m);
+        boulderMesh.thinInstanceSetBuffer('color', new Float32Array(boulderColors), 4);
+        boulderMesh.parent = root;
+        boulderMesh.isPickable = false;
+        boulderMesh.receiveShadows = true;
+        boulderMesh.metadata = { castShadow: true, tacticalHazard: 'v099-hz-boulders' };
+        boulderMesh.thinInstanceRefreshBoundingInfo();
+        this.meshes.push(boulderMesh);
+      }
+    }
 
     const timberMat = new PBRMaterial(`v099-hz-timber-${levelId}`, scene);
     timberMat.albedoColor = Color3.White();
@@ -837,6 +878,10 @@ export class TacticalHazardsSystem {
     this.root.position.y -= Number.isFinite(delta.y) ? delta.y : 0;
     this.root.position.z -= Number.isFinite(delta.z) ? delta.z : 0;
     this.root.computeWorldMatrix(true);
+    for (const mesh of this.meshes) {
+      const mat = mesh.computeWorldMatrix(true);
+      mesh.getBoundingInfo?.()?.update?.(mat);
+    }
   }
 
   private clearBuilt(): void {

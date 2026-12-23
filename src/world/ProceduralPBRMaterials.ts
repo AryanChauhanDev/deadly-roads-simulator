@@ -951,6 +951,10 @@ export class ProceduralPBRMaterials {
   private readonly windPlugins: WindSwayPlugin[] = [];
   private windTime = 0;
   private wetness = 0;
+  private baseFoliageRgb: [number, number, number] = [0.68, 0.78, 0.64];
+  private baseShrubRgb: [number, number, number] = [0.54, 0.62, 0.44];
+  private baseTrunkRgb: [number, number, number] = [0.56, 0.46, 0.38];
+  private baseBoulderRgb: [number, number, number] = [0.4, 0.38, 0.35];
 
   constructor(scene: Scene) {
     const t0 = performance.now();
@@ -1183,24 +1187,31 @@ export class ProceduralPBRMaterials {
       mat.albedoColor.set(rgb[0], rgb[1], rgb[2]);
     // Lift botanical foliage tint gently so the rich needle branch texture
     // retains natural olive/spruce depth without crushing to black or neon.
-    this.pineFoliageMaterial.albedoColor.set(
+    this.baseFoliageRgb = [
       clamp(palette.foliageAlbedo[0] * 1.65 + 0.36, 0.38, 0.98),
       clamp(palette.foliageAlbedo[1] * 1.52 + 0.34, 0.42, 0.98),
       clamp(palette.foliageAlbedo[2] * 1.55 + 0.30, 0.32, 0.94),
-    );
-    this.pineFoliageMaterial.sheen.color.set(
-      palette.foliageAlbedo[0], palette.foliageAlbedo[1], palette.foliageAlbedo[2],
-    );
-    this.shrubMaterial.albedoColor.set(
+    ];
+    this.baseShrubRgb = [
       clamp(palette.shrubAlbedo[0] * 1.45 + 0.24, 0.24, 0.92),
       clamp(palette.shrubAlbedo[1] * 1.35 + 0.22, 0.26, 0.92),
       clamp(palette.shrubAlbedo[2] * 1.4 + 0.2, 0.2, 0.88),
+    ];
+    this.baseTrunkRgb = [palette.trunkAlbedo[0], palette.trunkAlbedo[1], palette.trunkAlbedo[2]];
+    this.baseBoulderRgb = [palette.boulderAlbedo[0], palette.boulderAlbedo[1], palette.boulderAlbedo[2]];
+    this.pineFoliageMaterial.albedoColor.set(...this.baseFoliageRgb);
+    this.pineFoliageMaterial.sheen.color.set(
+      palette.foliageAlbedo[0], palette.foliageAlbedo[1], palette.foliageAlbedo[2],
     );
+    this.shrubMaterial.albedoColor.set(...this.baseShrubRgb);
     set(this.pineTrunkMaterial, palette.trunkAlbedo);
     set(this.boulderMaterial, palette.boulderAlbedo);
     set(this.waterCrossingMaterial, palette.waterAlbedo);
     set(this.screeMaterial, palette.shoulderOuter);
     set(this.snowMaterial, palette.snow);
+    if (this.wetness > 0) {
+      this.setWetness(this.wetness, true);
+    }
   }
 
   /**
@@ -1210,9 +1221,9 @@ export class ProceduralPBRMaterials {
    * shader puddle patches on flat road. Called from the weather system
    * potentially every frame, so unchanged values early-out.
    */
-  public setWetness(wetness: number): void {
+  public setWetness(wetness: number, force = false): void {
     const w = clamp(wetness, 0, 1);
-    if (Math.abs(w - this.wetness) < 0.002) return;
+    if (!force && Math.abs(w - this.wetness) < 0.002) return;
     this.wetness = w;
     this.splatPlugin.wetness = w;
 
@@ -1269,14 +1280,29 @@ export class ProceduralPBRMaterials {
 
     this.boulderMaterial.roughness = 0.9 - w * 0.45;
     const bTone = 1 - w * 0.26;
-    this.boulderMaterial.albedoColor.set(0.4 * bTone, 0.38 * bTone, 0.35 * bTone);
+    this.boulderMaterial.albedoColor.set(
+      this.baseBoulderRgb[0] * bTone,
+      this.baseBoulderRgb[1] * bTone,
+      this.baseBoulderRgb[2] * bTone,
+    );
 
-    // Rain-darkened vegetation (botanical needle texture stays crisp, matte-damp).
+    // Rain-darkened vegetation (preserves active level palette tints).
     const vegTone = 1 - w * 0.2;
-    this.pineFoliageMaterial.albedoColor.set(0.68 * vegTone, 0.78 * vegTone, 0.64 * vegTone);
-    this.shrubMaterial.albedoColor.set(0.54 * vegTone, 0.62 * vegTone, 0.44 * vegTone);
+    this.pineFoliageMaterial.albedoColor.set(
+      this.baseFoliageRgb[0] * vegTone,
+      this.baseFoliageRgb[1] * vegTone,
+      this.baseFoliageRgb[2] * vegTone,
+    );
+    this.shrubMaterial.albedoColor.set(
+      this.baseShrubRgb[0] * vegTone,
+      this.baseShrubRgb[1] * vegTone,
+      this.baseShrubRgb[2] * vegTone,
+    );
+    const tTone = 1 - w * 0.28;
     this.pineTrunkMaterial.albedoColor.set(
-      0.56 * (1 - w * 0.28), 0.46 * (1 - w * 0.28), 0.38 * (1 - w * 0.28),
+      this.baseTrunkRgb[0] * tTone,
+      this.baseTrunkRgb[1] * tTone,
+      this.baseTrunkRgb[2] * tTone,
     );
     this.pineTrunkMaterial.roughness = 0.96 - w * 0.32;
 
@@ -1388,6 +1414,20 @@ export class ProceduralPBRMaterials {
 
     if (aCtx && bCtx) {
       aCtx.clearRect(0, 0, size, size);
+
+      // Soft dense inner core around the bough spine so solid 3D canopy UVs
+      // never punch swiss-cheese holes while outer frond margins remain feathered.
+      const coreGrad = aCtx.createRadialGradient(
+        size * 0.5, size * 0.58, size * 0.04,
+        size * 0.5, size * 0.58, size * 0.28,
+      );
+      coreGrad.addColorStop(0, 'rgba(34, 58, 38, 1.0)');
+      coreGrad.addColorStop(0.7, 'rgba(32, 56, 36, 0.96)');
+      coreGrad.addColorStop(1, 'rgba(28, 48, 32, 0.0)');
+      aCtx.fillStyle = coreGrad;
+      aCtx.beginPath();
+      aCtx.ellipse(size * 0.5, size * 0.58, size * 0.24, size * 0.34, 0, 0, Math.PI * 2);
+      aCtx.fill();
 
       // Deterministic PRNG for organic needle placement
       let s = 48271;

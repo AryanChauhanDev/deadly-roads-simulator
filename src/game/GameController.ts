@@ -673,6 +673,7 @@ export class GameController {
         // matrix); refresh them after every rebase, before the next render.
         this.eventBus.on('origin:rebase', () => {
           this.frameGen.resetHistory();
+          this.chunkStreamer.refreshFrozenWorldMatrices();
           this.refreshFrozenStaticMeshes();
           this.camSmoothedReady = false;
           this.camPrevHeading = null;
@@ -983,7 +984,8 @@ export class GameController {
     // Always keep chunks & sky updated even while menu/paused, at 60 Hz visual
     // cadence (avoiding redundant 120 Hz CPU work & Vector3 allocations).
     if (visualTick) {
-      this.chunkStreamer.requestAround(worldPos);
+      const velForStream = this.vehiclePhysics.getLinearVelocity();
+      this.chunkStreamer.requestAround(worldPos, { x: velForStream.x, z: velForStream.z });
       this.materials.updateWaterAnimation(visualDt);
 
       const weatherState = this.weatherSystem.getWeatherState();
@@ -2145,6 +2147,8 @@ export class GameController {
         !this.playerMeshSet.has(mesh) &&
         (mesh.name.startsWith('chunk_') || mesh.parent?.name.startsWith('chunk_'))
       ) {
+        const m = mesh.computeWorldMatrix(true);
+        mesh.getBoundingInfo?.()?.update?.(m);
         mesh.freezeWorldMatrix();
         this.frozenStaticMeshes.add(mesh);
       }
@@ -2212,6 +2216,10 @@ export class GameController {
       .filter((m) => !m.isDisposed())
       .sort((a, b) => depthOf(a) - depthOf(b));
     for (const mesh of meshes) mesh.unfreezeWorldMatrix();
+    for (const mesh of meshes) {
+      const worldMat = mesh.computeWorldMatrix(true);
+      mesh.getBoundingInfo?.()?.update?.(worldMat);
+    }
     for (const mesh of meshes) mesh.freezeWorldMatrix();
   }
 
@@ -2451,7 +2459,7 @@ export class GameController {
         this.originManager.checkAndRebase(
           this.originManager.worldToLocal(sample.worldPos),
         );
-        this.chunkStreamer.update(sample.worldPos, 8);
+        this.chunkStreamer.preloadAround(sample.worldPos);
         this.vehiclePhysics.placeAlongRoadSample(
           sample,
           this.originManager.getOriginOffset(),

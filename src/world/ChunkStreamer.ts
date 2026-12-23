@@ -30,17 +30,24 @@ export class ChunkStreamer {
   private readonly vegetationFloor: number;
   private cachedVertexCount = 0;
   private pendingTask?: ReturnType<typeof setTimeout>;
+  private pendingPos?: Vec3;
+  private pendingVel?: { x: number; z: number };
   private settledAt?: Vec3;
 
   // Keep geometry construction outside the 120 Hz vehicle tick. The loaded
   // physics radius leaves ample margin for small movements between scans.
   public requestAround(pos: Vec3, velocityXZ?: { x: number; z: number }): void {
+    // Always capture the latest requested position & velocity by value so a fast-
+    // moving vehicle or floating-origin rebase never builds around a stale point.
+    this.pendingPos = { x: pos.x, y: pos.y, z: pos.z };
+    this.pendingVel = velocityXZ ? { x: velocityXZ.x, z: velocityXZ.z } : undefined;
     if (this.pendingTask !== undefined) return;
     if (this.settledAt && Math.hypot(pos.x - this.settledAt.x, pos.z - this.settledAt.z) < 12) return;
-    const vel = velocityXZ ? { x: velocityXZ.x, z: velocityXZ.z } : undefined;
     this.pendingTask = setTimeout(() => {
       this.pendingTask = undefined;
-      this.update(pos, 1, vel);
+      const targetPos = this.pendingPos ?? pos;
+      const targetVel = this.pendingVel;
+      this.update(targetPos, 1, targetVel);
     }, 0);
   }
 
@@ -120,6 +127,12 @@ export class ChunkStreamer {
    * so all lodLevel=0 Havok colliders exist immediately before vehicle simulation steps.
    */
   public preloadAround(playerWorldPos: Vec3): void {
+    if (this.pendingTask !== undefined) {
+      clearTimeout(this.pendingTask);
+      this.pendingTask = undefined;
+    }
+    this.pendingPos = undefined;
+    this.pendingVel = undefined;
     this.update(playerWorldPos, Number.MAX_SAFE_INTEGER);
   }
 
@@ -134,16 +147,30 @@ export class ChunkStreamer {
   }
 
   /**
-   * Re-sync frozen world matrices on all loaded chunk meshes & static child props
-   * after a floating-origin rebase shifts chunk root positions.
+   * Re-sync frozen world matrices & bounding info on all loaded chunk meshes
+   * and static child props after a floating-origin rebase shifts chunk roots.
+   * Must unfreeze before calling computeWorldMatrix(true), because Babylon 9
+   * short-circuits computeWorldMatrix() on frozen nodes whose dirty flag is false.
    */
   public refreshFrozenWorldMatrices(): void {
     for (const chunk of this.chunks.values()) {
-      chunk.mesh?.computeWorldMatrix?.(true);
-      if (Array.isArray(chunk.childMeshes)) {
-        for (const child of chunk.childMeshes) {
-          child?.computeWorldMatrix?.(true);
+      const root = chunk.mesh;
+      if (root && !root.isDisposed?.()) {
+        const rootFrozen = Boolean(root.isWorldMatrixFrozen);
+        if (rootFrozen) root.unfreezeWorldMatrix?.();
+        const rootMat = root.computeWorldMatrix?.(true);
+        if (rootMat) root.getBoundingInfo?.()?.update?.(rootMat);
+        if (Array.isArray(chunk.childMeshes)) {
+          for (const child of chunk.childMeshes) {
+            if (!child || child.isDisposed?.()) continue;
+            const childFrozen = Boolean(child.isWorldMatrixFrozen);
+            if (childFrozen) child.unfreezeWorldMatrix?.();
+            const childMat = child.computeWorldMatrix?.(true);
+            if (childMat) child.getBoundingInfo?.()?.update?.(childMat);
+            if (childFrozen) child.freezeWorldMatrix?.();
+          }
         }
+        if (rootFrozen) root.freezeWorldMatrix?.();
       }
     }
   }
@@ -266,6 +293,8 @@ export class ChunkStreamer {
   public clearAll(): void {
     clearTimeout(this.pendingTask);
     this.pendingTask = undefined;
+    this.pendingPos = undefined;
+    this.pendingVel = undefined;
     this.settledAt = undefined;
     for (const chunk of this.chunks.values()) {
       chunk.dispose();
@@ -314,6 +343,8 @@ export class ChunkStreamer {
    */
   private optimizeBuiltChunk(chunk: BuiltTerrainChunk): void {
     if (chunk.mesh) {
+      const m = chunk.mesh.computeWorldMatrix?.(true);
+      if (m) chunk.mesh.getBoundingInfo?.()?.update?.(m);
       chunk.mesh.freezeWorldMatrix?.();
       if (chunk.spec.lodLevel > 0) {
         chunk.mesh.isPickable = false;
@@ -322,6 +353,8 @@ export class ChunkStreamer {
     if (Array.isArray(chunk.childMeshes)) {
       for (const child of chunk.childMeshes) {
         if (!child) continue;
+        const cm = child.computeWorldMatrix?.(true);
+        if (cm) child.getBoundingInfo?.()?.update?.(cm);
         child.freezeWorldMatrix?.();
         const isCollider = Boolean((child.metadata as { isCollider?: boolean } | null)?.isCollider);
         if (!isCollider) {

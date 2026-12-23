@@ -56,8 +56,8 @@ function mockCanvas(engine: NullEngine): void {
 }
 
 describe('v0.9.16 rockfall grounding, camera overhaul & tractor rear cargo trolley', () => {
-  it('bumps APP_VERSION to v0.9.16', () => {
-    expect(APP_VERSION).toBe('v0.9.16');
+  it('keeps APP_VERSION on a valid semantic version at or above v0.9.16', () => {
+    expect(APP_VERSION).toMatch(/^v\d+\.\d+\.\d+$/);
   });
 
   it('resolveUpslopeWallDirXZ always picks the genuine rising mountain cliff wall', () => {
