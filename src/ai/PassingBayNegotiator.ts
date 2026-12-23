@@ -80,11 +80,11 @@ export interface ConflictDecision {
   hornActive: boolean;
 }
 
-export const DEFAULT_CONFLICT_DISTANCE_M = 95;
+export const DEFAULT_CONFLICT_DISTANCE_M = 115;
 /** M5 de-cluster: same-direction AI keeps at least this bumper gap (was 18). */
 export const DEFAULT_PLATOON_SPACING_M = 30;
-export const PLAYER_YIELD_LATERAL_M = 1.6;
-export const SINGLE_LANE_WIDTH_THRESHOLD_M = 5.0;
+export const PLAYER_YIELD_LATERAL_M = 1.45;
+export const SINGLE_LANE_WIDTH_THRESHOLD_M = 5.4;
 
 /**
  * M5 side-pass negotiation (Aryan playtest: "AI should NOT reverse every
@@ -98,13 +98,13 @@ export const SINGLE_LANE_WIDTH_THRESHOLD_M = 5.0;
  * the lateral target is always capped to the safe road edge — the AI never
  * edges off the cliff lip.
  */
-export const SIDE_PASS_CLEARANCE_M = 0.12;
+export const SIDE_PASS_CLEARANCE_M = 0.22;
 export const WALL_SHOULDER_M = 1.45;
 export const VALLEY_SHOULDER_M = 0.35;
-export const SIDE_PASS_CRAWL_MS = 1.7;
+export const SIDE_PASS_CRAWL_MS = 2.6;
 /** Stopped-standoff seconds before reversing becomes the last resort. */
-export const REVERSE_STANDOFF_PLAYER_S = 7;
-export const REVERSE_STANDOFF_AI_S = 4;
+export const REVERSE_STANDOFF_PLAYER_S = 4.5;
+export const REVERSE_STANDOFF_AI_S = 3.0;
 
 /**
  * Signed distance along `segment` from `fromSNorm` to `toSNorm` in the travel direction `direction`.

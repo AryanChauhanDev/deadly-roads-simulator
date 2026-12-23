@@ -243,14 +243,14 @@ describe('M5 side-pass negotiation + de-cluster', () => {
     expect(yieldDecision.reversing).toBe(true);
   });
 
-  it('caps active AI at 5 and spawns them separated, not clustered', () => {
+  it('caps active AI at MAX_ACTIVE_AI_AGENTS and spawns them separated, not clustered', () => {
     const roadGraph = createHimalayanRoadGraphSampler();
     const engine = new LivingWorldEngine({
       scene: null, roadGraph, eventBus: new EventBus(), trafficCount: 12,
     });
     const agents = engine.getAIVehicles();
     expect(agents.length).toBe(MAX_ACTIVE_AI_AGENTS);
-    expect(agents.length).toBeLessThanOrEqual(5);
+    expect(agents.length).toBeLessThanOrEqual(7);
     for (let i = 0; i < agents.length; i++) {
       for (let j = i + 1; j < agents.length; j++) {
         const a = agents[i], b = agents[j];

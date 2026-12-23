@@ -411,7 +411,7 @@ describe('TrafficAISystem integration: cliff tumble + recycle + preserved negoti
     const traffic = new TrafficAISystem({
       scene,
       roadGraph: sampler,
-      agentCount: 5,
+      agentCount: MAX_ACTIVE_AI_AGENTS,
     });
     expect(traffic.getAgentCount()).toBe(MAX_ACTIVE_AI_AGENTS);
 
@@ -433,10 +433,10 @@ describe('TrafficAISystem integration: cliff tumble + recycle + preserved negoti
     await Promise.resolve();
 
     const stats = traffic.getGlbSwapStats();
-    expect(stats.requested).toBe(5);
+    expect(stats.requested).toBe(MAX_ACTIVE_AI_AGENTS);
     expect(stats.failed).toBe(0);
-    // In ai_config.json first 5 templates: truck, bus, car, car, truck => 3 GLB swaps + 2 procedural cars
-    expect(stats.swapped).toBe(3);
+    // In ai_config.json first 7 templates: truck, bus, car, car, truck, bus, tractor => 5 GLB swaps + 2 procedural cars
+    expect(stats.swapped).toBe(5);
     expect(stats.fallbackProcedural).toBe(2);
     expect(stats.cacheSize).toBeLessThanOrEqual(AI_GLB_DEFAULT_MAX_CACHE_ENTRIES);
 

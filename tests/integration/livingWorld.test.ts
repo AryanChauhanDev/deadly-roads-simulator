@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import weatherPresetsJson from '../../src/schemas/data/weather_presets.json' with { type: 'json' };
 import { EventBus } from '../../src/engine/EventBus.ts';
 import { LivingWorldEngine } from '../../src/ai/LivingWorldEngine.ts';
+import { MAX_ACTIVE_AI_AGENTS } from '../../src/ai/TrafficAISystem.ts';
 import { createHimalayanRoadGraphSampler } from '../../src/world/RoadGraphSampler.ts';
 import {
   vec3Distance,
@@ -40,7 +41,7 @@ describe('LivingWorldEngine (Headless Integration)', () => {
     });
 
     const initial = engine.getAIVehicles();
-    expect(initial.length).toBe(5); // M5 de-cluster cap (requested 8)
+    expect(initial.length).toBe(MAX_ACTIVE_AI_AGENTS); // M5 de-cluster cap (requested 8)
 
     const playerFar = roadGraph.sampleSegment('seg-main-01', 0.02);
     const weather = makeWeather('clear');
@@ -77,7 +78,7 @@ describe('LivingWorldEngine (Headless Integration)', () => {
 
     // Ensure no two AI collision hulls overlap/clip in world space
     const hulls = engine.getActiveHulls();
-    expect(hulls.length).toBe(5); // M5 de-cluster cap
+    expect(hulls.length).toBe(MAX_ACTIVE_AI_AGENTS); // M5 de-cluster cap
     for (let i = 0; i < hulls.length; i++) {
       for (let j = i + 1; j < hulls.length; j++) {
         const dist = vec3Distance(hulls[i].worldPos, hulls[j].worldPos);

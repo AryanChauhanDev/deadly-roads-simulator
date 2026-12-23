@@ -249,13 +249,19 @@ function buildExtraExtremeLevel(bp: ExtremeMapBlueprint, index: number): LevelSp
             ? 32 + (seed % 16)
             : 26 + (seed % 14);
 
+  // Widen extreme mountain roads enough for oncoming AI trucks/buses (2.4–2.5 m)
+  // to cross mirror-to-mirror on cliff ledges with zero guardrails.
+  const effWidthMinM = Math.round(Math.min(5.0, bp.widthMinM + 1.3) * 10) / 10;
+  const effWidthMaxM =
+    Math.round(Math.min(5.9, Math.max(effWidthMinM + 0.7, bp.widthMaxM + 1.5)) * 10) / 10;
+
   return {
     ...base,
     id,
     name: `${numLabel} · ${bp.name}`,
     regionLabel: bp.regionLabel,
     environment: `${bp.tier} ${arch.replace(/-/g, ' ')} cliff route`,
-    description: `${bp.regionLabel}: ${bp.tier} mountain expedition — ${ARCHETYPE_LABELS[arch]} (${bp.widthMinM.toFixed(1)}–${bp.widthMaxM.toFixed(1)} m wide, ${bp.totalClimbM} m climb, zero guardrails). Clear the summit to auto-advance.`,
+    description: `${bp.regionLabel}: ${bp.tier} mountain expedition — ${ARCHETYPE_LABELS[arch]} (${effWidthMinM.toFixed(1)}–${effWidthMaxM.toFixed(1)} m wide, ${bp.totalClimbM} m climb, zero guardrails). Clear the summit to auto-advance.`,
     difficulty: 5,
     weather: bp.weather,
     season: bp.season,
@@ -280,8 +286,8 @@ function buildExtraExtremeLevel(bp: ExtremeMapBlueprint, index: number): LevelSp
       lateralAmplitudeM,
       switchbackCycles,
       wiggleAmplitudeM,
-      widthMinM: bp.widthMinM,
-      widthMaxM: bp.widthMaxM,
+      widthMinM: effWidthMinM,
+      widthMaxM: effWidthMaxM,
       cliffSides: cliffCycle,
       nodeNames: [
         `${bp.name} Base Depot`,

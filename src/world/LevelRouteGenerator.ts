@@ -702,8 +702,8 @@ function buildExtremePassingBays(
     segmentId,
     sNorm,
     side: 'wall' as const,
-    bayWidthM: Math.round((6.8 + rng() * 0.6) * 10) / 10,
-    lengthM: 22 + Math.round(rng() * 6),
+    bayWidthM: Math.round((7.6 + rng() * 0.7) * 10) / 10,
+    lengthM: 28 + Math.round(rng() * 6),
   }));
 }
 

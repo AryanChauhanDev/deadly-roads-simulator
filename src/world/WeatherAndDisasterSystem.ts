@@ -769,41 +769,59 @@ export class WeatherAndDisasterSystem {
   }
 
   private initRainParticleSystem(scene: Scene): void {
-    const tex = new DynamicTexture('tex-rain-streak', { width: 32, height: 64 }, scene, false);
+    // High-res mipmapped anti-aliased rain-needle texture (no boxy fillRect pixels!)
+    const tex = new DynamicTexture('tex-rain-streak', { width: 64, height: 256 }, scene, true);
+    tex.hasAlpha = true;
     const ctx = tex.getContext() as unknown as CanvasRenderingContext2D | null;
     if (ctx) {
-      ctx.clearRect(0, 0, 32, 64);
-      const grad = ctx.createLinearGradient(16, 0, 16, 64);
-      grad.addColorStop(0, 'rgba(210, 230, 255, 0)');
-      grad.addColorStop(0.25, 'rgba(220, 235, 255, 0.75)');
-      grad.addColorStop(0.8, 'rgba(200, 222, 248, 0.85)');
-      grad.addColorStop(1, 'rgba(180, 210, 245, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(13, 2, 6, 60);
+      ctx.clearRect(0, 0, 64, 256);
+      // Soft feathered atmospheric outer halo
+      const halo = ctx.createLinearGradient(32, 0, 32, 256);
+      halo.addColorStop(0, 'rgba(215, 228, 244, 0)');
+      halo.addColorStop(0.22, 'rgba(215, 228, 244, 0.22)');
+      halo.addColorStop(0.75, 'rgba(205, 220, 238, 0.30)');
+      halo.addColorStop(1, 'rgba(195, 212, 235, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.ellipse(32, 128, 4.2, 118, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Razor-thin motion-blurred teardrop core
+      const core = ctx.createLinearGradient(32, 6, 32, 250);
+      core.addColorStop(0, 'rgba(235, 244, 255, 0)');
+      core.addColorStop(0.32, 'rgba(232, 242, 255, 0.62)');
+      core.addColorStop(0.84, 'rgba(220, 234, 248, 0.85)');
+      core.addColorStop(1, 'rgba(210, 226, 245, 0)');
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.ellipse(32, 130, 1.5, 116, 0, 0, Math.PI * 2);
+      ctx.fill();
       tex.update(false);
     }
     this.rainTexture = tex;
 
-    const ps = new ParticleSystem('himalayan-rain-particles', 1400, scene);
+    const ps = new ParticleSystem('himalayan-rain-particles', 2200, scene);
     ps.particleTexture = tex;
-    ps.emitter = new Vector3(0, 15, 0);
-    ps.minEmitBox = new Vector3(-24, 0, -24);
-    ps.maxEmitBox = new Vector3(24, 4, 24);
-    ps.color1 = new Color4(0.78, 0.86, 0.95, 0.0);
-    ps.color2 = new Color4(0.68, 0.78, 0.9, 0.0);
-    ps.colorDead = new Color4(0.6, 0.7, 0.82, 0.0);
-    ps.minSize = 0.14;
-    ps.maxSize = 0.28;
-    ps.minScaleY = 3.4;
-    ps.maxScaleY = 5.8;
-    ps.minLifeTime = 0.55;
-    ps.maxLifeTime = 0.95;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.billboardMode = ParticleSystem.BILLBOARDMODE_Y;
+    ps.emitter = new Vector3(0, 13, 0);
+    ps.minEmitBox = new Vector3(-19, 0, -19);
+    ps.maxEmitBox = new Vector3(19, 4, 19);
+    ps.color1 = new Color4(0.84, 0.90, 0.96, 0.0);
+    ps.color2 = new Color4(0.74, 0.82, 0.90, 0.0);
+    ps.colorDead = new Color4(0.68, 0.76, 0.86, 0.0);
+    // Hair-thin silky streaks instead of fat 28cm ribbons
+    ps.minSize = 0.042;
+    ps.maxSize = 0.088;
+    ps.minScaleY = 9.0;
+    ps.maxScaleY = 16.0;
+    ps.minLifeTime = 0.42;
+    ps.maxLifeTime = 0.72;
     ps.emitRate = 0;
-    ps.gravity = new Vector3(0, -28, 0);
-    ps.direction1 = new Vector3(-0.6, -24, -0.6);
-    ps.direction2 = new Vector3(0.6, -30, 0.6);
+    ps.gravity = new Vector3(0, -34, 0);
+    ps.direction1 = new Vector3(-0.7, -30, -0.7);
+    ps.direction2 = new Vector3(0.7, -38, 0.7);
     ps.minEmitPower = 1.0;
-    ps.maxEmitPower = 1.4;
+    ps.maxEmitPower = 1.35;
     ps.updateSpeed = 0.016;
     ps.start();
 
@@ -815,7 +833,7 @@ export class WeatherAndDisasterSystem {
     if (!ps) return;
 
     if (playerLocalPos && ps.emitter instanceof Vector3) {
-      ps.emitter.set(playerLocalPos.x, playerLocalPos.y + 15, playerLocalPos.z);
+      ps.emitter.set(playerLocalPos.x, playerLocalPos.y + 13, playerLocalPos.z);
     }
 
     const intensity = clamp(
@@ -832,10 +850,10 @@ export class WeatherAndDisasterSystem {
       return;
     }
 
-    ps.emitRate = Math.round(intensity * 1200 * this.particleMultiplier);
-    ps.color1.a = 0.18 + intensity * 0.42;
-    ps.color2.a = 0.12 + intensity * 0.34;
-    if (this.precipitationKind === 'rain') ps.gravity.x = this.weatherState.crosswindMps * 0.38;
+    ps.emitRate = Math.round(intensity * 1850 * this.particleMultiplier);
+    ps.color1.a = 0.16 + intensity * 0.30;
+    ps.color2.a = 0.11 + intensity * 0.24;
+    if (this.precipitationKind === 'rain') ps.gravity.x = this.weatherState.crosswindMps * 0.42;
     else if (this.precipitationKind === 'snow') ps.gravity.x = this.weatherState.crosswindMps * 0.12;
   }
 

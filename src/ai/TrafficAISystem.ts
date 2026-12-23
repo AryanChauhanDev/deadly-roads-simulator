@@ -107,8 +107,8 @@ export function aiMassKg(role: string): number {
  * minimum separation enforced at spawn and recycle so encounters stay
  * occasional and readable instead of platooned.
  */
-export const MAX_ACTIVE_AI_AGENTS = 5;
-export const MIN_AI_SEPARATION_M = 160;
+export const MAX_ACTIVE_AI_AGENTS = 7;
+export const MIN_AI_SEPARATION_M = 135;
 
 export interface TrafficAISystemOptions {
   scene: Scene | null;

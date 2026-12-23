@@ -43,7 +43,7 @@ describe('v0.9.25 100 Extreme Hard Maps & Auto-Win Next-Map Progression', () => 
     for (const m of EXTREME_MAPS_100.slice(12)) {
       expect(m.difficulty).toBe(5);
       expect(m.route.useAuthoredRoute).toBe(false);
-      expect(m.route.widthMaxM).toBeLessThanOrEqual(4.5);
+      expect(m.route.widthMaxM).toBeLessThanOrEqual(5.9);
       expect(m.route.totalClimbM).toBeGreaterThanOrEqual(600);
     }
   });
