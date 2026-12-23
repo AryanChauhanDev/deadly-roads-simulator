@@ -242,6 +242,8 @@ export function fleetVehicleToSpec(fleet: FleetVehicle): VehicleSpec {
         ? clamp(180 + fleet.powerHp * 0.55, 220, 460)
         : clamp(140 + fleet.powerHp * 0.8, 180, 620),
   );
+  const torqueBoost = fleet.category === 'tractor' ? 1.32 : 1.24;
+  const powerBoost = fleet.category === 'tractor' ? 1.26 : 1.20;
   return {
     schemaVersion: 1,
     id: fleet.id,
@@ -250,8 +252,8 @@ export function fleetVehicleToSpec(fleet: FleetVehicle): VehicleSpec {
     category: fleet.category,
     drivetrain: deriveDrivetrain(fleet.axles),
     defaultDriveHand: 'RHD',
-    powerHp: fleet.powerHp,
-    torqueNm: fleet.torqueNm,
+    powerHp: Math.round(fleet.powerHp * powerBoost),
+    torqueNm: Math.round(fleet.torqueNm * torqueBoost),
     idleRpm: powertrain.idleRpm,
     peakTorqueRpm: powertrain.peakTorqueRpm,
     redlineRpm: powertrain.redlineRpm,

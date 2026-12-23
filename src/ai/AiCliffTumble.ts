@@ -224,8 +224,8 @@ export function computeBoundedAiPush(
 
   const rawDeltaV =
     closing > 0.15
-      ? closing * massRatio * 2.2 + 0.8
-      : closing * massRatio * 2.2;
+      ? closing * massRatio * 2.95 + 1.25
+      : closing * massRatio * 2.95;
   const boundedDeltaV = clamp(rawDeltaV, 0, cfg.maxPushDeltaVMs);
 
   const existing = clamp(
@@ -244,11 +244,12 @@ export function computeBoundedAiPush(
       : boundedDeltaV;
 
   const lateralContact = clamp(safeNum(input.lateralContactOffsetM, 0), -6, 6);
-  const yawSpinRadS = clamp(lateralContact * closing * 0.06, -1.2, 1.2);
+  const yawSpinRadS = clamp(lateralContact * closing * 0.085, -1.2, 1.2);
+  // Keep player momentum strong when shoving AI vehicles back or over cliff edges.
   const playerSpeedLossFrac = clamp(
-    closing > 0.5 ? (1 - massRatio) * 0.3 : 0,
+    closing > 0.5 ? (1 - massRatio) * 0.08 : 0,
     0,
-    0.25,
+    0.08,
   );
 
   return {

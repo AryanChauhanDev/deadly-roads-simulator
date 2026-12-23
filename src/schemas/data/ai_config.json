@@ -15,7 +15,7 @@
       "lengthM": 6.8,
       "widthM": 2.35,
       "heightM": 3.05,
-      "maxCruiseKmh": 34,
+      "maxCruiseKmh": 44,
       "primaryColor": "#b45309"
     },
     {
@@ -25,7 +25,7 @@
       "lengthM": 8.6,
       "widthM": 2.38,
       "heightM": 3.1,
-      "maxCruiseKmh": 32,
+      "maxCruiseKmh": 42,
       "primaryColor": "#0284c7"
     },
     {
@@ -35,7 +35,7 @@
       "lengthM": 4.4,
       "widthM": 1.85,
       "heightM": 1.88,
-      "maxCruiseKmh": 42,
+      "maxCruiseKmh": 54,
       "primaryColor": "#e5e7eb"
     },
     {
@@ -45,7 +45,7 @@
       "lengthM": 4.6,
       "widthM": 1.9,
       "heightM": 1.92,
-      "maxCruiseKmh": 40,
+      "maxCruiseKmh": 52,
       "primaryColor": "#4b5563"
     },
     {
@@ -55,7 +55,7 @@
       "lengthM": 7.4,
       "widthM": 2.4,
       "heightM": 3.15,
-      "maxCruiseKmh": 30,
+      "maxCruiseKmh": 40,
       "primaryColor": "#166534"
     },
     {
@@ -65,7 +65,7 @@
       "lengthM": 9.2,
       "widthM": 2.42,
       "heightM": 3.25,
-      "maxCruiseKmh": 31,
+      "maxCruiseKmh": 41,
       "primaryColor": "#7c2d12"
     },
     {
@@ -75,7 +75,7 @@
       "lengthM": 4.1,
       "widthM": 2.05,
       "heightM": 2.55,
-      "maxCruiseKmh": 22,
+      "maxCruiseKmh": 32,
       "primaryColor": "#15803d"
     }
   ]

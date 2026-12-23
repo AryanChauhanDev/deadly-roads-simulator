@@ -97,9 +97,9 @@ export function computeImpactPush(params: {
 }
 
 export function aiMassKg(role: string): number {
-  // Aryan 2026-12-19: side vehicle weight very low — player easily shoves
-  // it back/side/off the cliff even at low speed.
-  return role === 'bus' ? 1200 : role === 'truck' ? 900 : role === 'tractor' ? 500 : 300;
+  // Low side-vehicle mass lets the player easily shove oncoming AI back
+  // or off the mountain cliff edge while preserving bus > truck > tractor > car feel.
+  return role === 'bus' ? 580 : role === 'truck' ? 420 : role === 'tractor' ? 260 : 160;
 }
 
 /**
@@ -393,9 +393,9 @@ export class TrafficAISystem implements IAICollisionProbe {
       if (Math.abs(agent.pushLatVelMs) > 0.02 || Math.abs(agent.pushLongVelMs) > 0.02) {
         agent.lateralOffsetM += agent.pushLatVelMs * safeDt;
         agent.pushYawRad += agent.pushYawVelRadS * safeDt;
-        const fric = Math.exp(-2.2 * safeDt);
+        const fric = Math.exp(-1.1 * safeDt);
         agent.pushLatVelMs *= fric; agent.pushLongVelMs *= fric; agent.pushYawVelRadS *= fric;
-        agent.pushYawRad *= Math.exp(-0.7 * safeDt);
+        agent.pushYawRad *= Math.exp(-0.45 * safeDt);
 
         // Check cliff lip transition (cliffEdgeDistM < -0.6 triggers rigid-body tumble).
         const cliffCheck = computeCliffEdgeDistM({

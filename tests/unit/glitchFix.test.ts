@@ -85,8 +85,8 @@ describe('M8 glitch fix: AI impact push + cliff fall', () => {
     const tap = computeImpactPush({ playerMassKg: 11000, aiMassKg: 8500, relVelAlongNormalMs: 1 });
     const hit = computeImpactPush({ playerMassKg: 11000, aiMassKg: 8500, relVelAlongNormalMs: 10 });
     expect(hit.aiDeltaVMs).toBeGreaterThan(tap.aiDeltaVMs * 3);
-    expect(hit.playerSpeedLossFrac).toBeGreaterThan(0.1);
-    expect(hit.playerSpeedLossFrac).toBeLessThanOrEqual(0.6);
+    expect(hit.playerSpeedLossFrac).toBeGreaterThan(0);
+    expect(hit.playerSpeedLossFrac).toBeLessThanOrEqual(0.08);
   });
 
   it('ramming an AI truck shoves it; pushed off cliff it falls and recycles', () => {
