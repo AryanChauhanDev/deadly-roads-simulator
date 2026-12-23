@@ -224,11 +224,13 @@ export class TyreTrackSystem {
         continue;
       }
       const dx = p.x - trail.x;
+      const dy = Math.abs(p.y - trail.y);
       const dz = p.z - trail.z;
       const dist = Math.hypot(dx, dz);
       if (dist < emitStep) continue;
-      if (dist > 14) {
-        // Teleport / respawn: restart the trail, never streak across map.
+      if (dist > 14 || dy > dist * 0.85 + 0.35 || dy > 2.2) {
+        // Teleport, respawn, or steep cliff fall: restart the trail instead of
+        // stretching vertical tyre-tread curtains up cliffs or across the void.
         trail.x = p.x; trail.y = p.y; trail.z = p.z;
         continue;
       }

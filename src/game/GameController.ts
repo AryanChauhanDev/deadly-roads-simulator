@@ -933,14 +933,41 @@ export class GameController {
         RECOVERY_DIALOG_ENABLED && this.saveGame.playerPose.immobilized,
       );
     } else if (currentPose) {
-      this.vehiclePhysics.placeAtWorldPose(
-        currentPose.worldPos,
-        currentPose.rotationQuat,
-        this.originManager.getOriginOffset(),
-      );
+      // Ensure LOD0 Havok terrain colliders exist around the vehicle before placing
+      // a newly swapped truck/bus/tractor, and snap cleanly onto the road if the
+      // previous vehicle sat low, tilted, or had sunk below the surface.
+      this.chunkStreamer.preloadAround(currentPose.worldPos);
+      const nearest = this.roadGraph.findClosestSample(currentPose.worldPos);
+      const dy = currentPose.worldPos.y - nearest.worldPos.y;
+      const lateral =
+        (currentPose.worldPos.x - nearest.worldPos.x) * nearest.right.x +
+        (currentPose.worldPos.z - nearest.worldPos.z) * nearest.right.z;
+      if (Math.abs(dy) > 0.35 && Math.abs(lateral) <= nearest.widthM * 1.6) {
+        this.vehiclePhysics.placeAlongRoadSample(
+          nearest,
+          this.originManager.getOriginOffset(),
+          Math.max(-1, Math.min(1, lateral)),
+        );
+      } else if (dy < -0.25) {
+        const groundY = Math.max(nearest.worldPos.y, this.heightField.sampleGroundHeight(currentPose.worldPos.x, currentPose.worldPos.z));
+        this.vehiclePhysics.placeAtWorldPose(
+          { x: currentPose.worldPos.x, y: groundY + 0.18, z: currentPose.worldPos.z },
+          currentPose.rotationQuat,
+          this.originManager.getOriginOffset(),
+        );
+      } else {
+        this.vehiclePhysics.placeAtWorldPose(
+          currentPose.worldPos,
+          currentPose.rotationQuat,
+          this.originManager.getOriginOffset(),
+        );
+      }
+      this.tyreTracks?.clear();
     } else {
       const sample = this.roadGraph.sampleSegment('seg-main-01', 0.015);
+      this.chunkStreamer.preloadAround(sample.worldPos);
       this.vehiclePhysics.placeAlongRoadSample(sample, this.originManager.getOriginOffset(), 0);
+      this.tyreTracks?.clear();
     }
 
     this.vehicleBundle.setCargoLoadRatio(

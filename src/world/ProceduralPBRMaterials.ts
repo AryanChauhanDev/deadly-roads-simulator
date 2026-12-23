@@ -639,13 +639,16 @@ class TerrainSplatPlugin extends MaterialPluginBase {
   }
 
   public override getSamplers(samplers: string[]): void {
+    // Keep total fragment samplers <= 14 (under WebGL2 MAX_TEXTURE_IMAGE_UNITS=16
+    // even with CSM shadows + env cube). Drop 3 redundant normal maps (scree,
+    // grass, asphalt) and share crisp relief from bumpSampler / rock / mud.
     samplers.push(
       'drRockAlbedoSampler', 'drRockNormalSampler',
-      'drScreeAlbedoSampler', 'drScreeNormalSampler',
+      'drScreeAlbedoSampler',
       'drMudAlbedoSampler', 'drMudNormalSampler',
-      'drGrassAlbedoSampler', 'drGrassNormalSampler',
+      'drGrassAlbedoSampler',
       'drSnowAlbedoSampler',
-      'drAsphaltAlbedoSampler', 'drAsphaltNormalSampler',
+      'drAsphaltAlbedoSampler',
     );
   }
 
@@ -661,14 +664,11 @@ class TerrainSplatPlugin extends MaterialPluginBase {
     uniformBuffer.setTexture('drRockAlbedoSampler', this.layers.rock.albedo);
     uniformBuffer.setTexture('drRockNormalSampler', this.layers.rock.bump);
     uniformBuffer.setTexture('drScreeAlbedoSampler', this.layers.scree.albedo);
-    uniformBuffer.setTexture('drScreeNormalSampler', this.layers.scree.bump);
     uniformBuffer.setTexture('drMudAlbedoSampler', this.layers.mud.albedo);
     uniformBuffer.setTexture('drMudNormalSampler', this.layers.mud.bump);
     uniformBuffer.setTexture('drGrassAlbedoSampler', this.layers.grass.albedo);
-    uniformBuffer.setTexture('drGrassNormalSampler', this.layers.grass.bump);
     uniformBuffer.setTexture('drSnowAlbedoSampler', this.layers.snow.albedo);
     uniformBuffer.setTexture('drAsphaltAlbedoSampler', this.layers.asphalt.albedo);
-    uniformBuffer.setTexture('drAsphaltNormalSampler', this.layers.asphalt.bump);
   }
 
   public override hardBindForSubMesh(
@@ -699,14 +699,11 @@ class TerrainSplatPlugin extends MaterialPluginBase {
 uniform sampler2D drRockAlbedoSampler;
 uniform sampler2D drRockNormalSampler;
 uniform sampler2D drScreeAlbedoSampler;
-uniform sampler2D drScreeNormalSampler;
 uniform sampler2D drMudAlbedoSampler;
 uniform sampler2D drMudNormalSampler;
 uniform sampler2D drGrassAlbedoSampler;
-uniform sampler2D drGrassNormalSampler;
 uniform sampler2D drSnowAlbedoSampler;
 uniform sampler2D drAsphaltAlbedoSampler;
-uniform sampler2D drAsphaltNormalSampler;
 uniform float drWetness;
 float drRoughRatio = 1.0;
 `,
@@ -804,12 +801,12 @@ float drRoughRatio = 1.0;
 
   vec2 drNormalXY = vec2(0.0);
   #ifdef BUMP
-    drNormalXY = (texture2D(bumpSampler, drUv).xy * 2.0 - 1.0) * wGravel
-      + (texture2D(drRockNormalSampler, ${uv(L.rock)}).xy * 2.0 - 1.0) * wRock * 1.18
-      + (texture2D(drScreeNormalSampler, ${uv(L.scree)}).xy * 2.0 - 1.0) * wScree
-      + (texture2D(drMudNormalSampler, ${uv(L.mud)}).xy * 2.0 - 1.0) * wMud * 1.12
-      + (texture2D(drGrassNormalSampler, ${uv(L.grass)}).xy * 2.0 - 1.0) * wGrass
-      + (texture2D(drAsphaltNormalSampler, ${uv(L.asphalt)}).xy * 2.0 - 1.0) * wAsphalt;
+    vec2 drBaseNorm = texture2D(bumpSampler, drUv).xy * 2.0 - 1.0;
+    vec2 drRockNorm = texture2D(drRockNormalSampler, ${uv(L.rock)}).xy * 2.0 - 1.0;
+    vec2 drMudNorm = texture2D(drMudNormalSampler, ${uv(L.mud)}).xy * 2.0 - 1.0;
+    drNormalXY = drBaseNorm * (wGravel + wGrass * 0.65 + wAsphalt * 0.35)
+      + drRockNorm * (wRock * 1.18 + wScree * 0.82)
+      + drMudNorm * (wMud * 1.12);
     drNormalXY *= mix(1.08, 0.18, drPuddle);
   #endif
   // Crisp crevice AO: darken tight fractures without muddying sunlit rock faces.
