@@ -251,9 +251,9 @@ function buildExtraExtremeLevel(bp: ExtremeMapBlueprint, index: number): LevelSp
 
   // Widen extreme mountain roads enough for oncoming AI trucks/buses (2.4–2.5 m)
   // to cross mirror-to-mirror on cliff ledges with zero guardrails.
-  const effWidthMinM = Math.round(Math.min(5.0, bp.widthMinM + 1.3) * 10) / 10;
+  const effWidthMinM = Math.round(Math.max(4.4, Math.min(5.0, bp.widthMinM + 1.6)) * 10) / 10;
   const effWidthMaxM =
-    Math.round(Math.min(5.9, Math.max(effWidthMinM + 0.7, bp.widthMaxM + 1.5)) * 10) / 10;
+    Math.round(Math.min(5.9, Math.max(effWidthMinM + 0.7, bp.widthMaxM + 1.7)) * 10) / 10;
 
   return {
     ...base,

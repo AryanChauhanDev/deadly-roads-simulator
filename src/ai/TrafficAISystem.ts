@@ -45,6 +45,7 @@ import {
   type AiGlbSwapStats,
 } from './AiGlbAdapter.ts';
 import {
+  PLAYER_YIELD_LATERAL_M,
   PassingBayNegotiator,
   computeCurveGradientSpeedMs,
   computeFollowSpeedMs,
@@ -332,7 +333,7 @@ export class TrafficAISystem implements IAICollisionProbe {
       vec3Dot(vec3Sub(player.worldPos, playerSample.worldPos), playerSample.right);
     const playerInPassingBay =
       player.inPassingBay ??
-      (playerSample.isPassingBay || Math.abs(playerLateralOffsetM) >= 1.6);
+      (playerSample.isPassingBay || Math.abs(playerLateralOffsetM) >= PLAYER_YIELD_LATERAL_M);
 
     const weatherSpeedMult = this.computeWeatherSpeedMultiplier(weather);
     const isDarkOrLowVis =
@@ -1222,7 +1223,7 @@ export class TrafficAISystem implements IAICollisionProbe {
           inPassingBay:
             other.state === 'waiting_in_bay' ||
             other.lastClosestSample.isPassingBay ||
-            Math.abs(other.lateralOffsetM) >= 1.6,
+            Math.abs(other.lateralOffsetM) >= PLAYER_YIELD_LATERAL_M,
           isYieldingOrReversing:
             other.state === 'yielding_to_bay' ||
             other.state === 'reversing_to_bay' ||
@@ -1251,7 +1252,7 @@ export class TrafficAISystem implements IAICollisionProbe {
             bestTarget = {
               id: other.id, isPlayer: false, segmentId: other.segmentId, sNorm: other.sNorm,
               direction: other.direction, speedMs: other.speedMs, lateralOffsetM: other.lateralOffsetM,
-              inPassingBay: other.state === 'waiting_in_bay' || Math.abs(other.lateralOffsetM) >= 1.6,
+              inPassingBay: other.state === 'waiting_in_bay' || Math.abs(other.lateralOffsetM) >= PLAYER_YIELD_LATERAL_M,
               isYieldingOrReversing: other.state === 'yielding_to_bay' || other.state === 'reversing_to_bay' || other.state === 'waiting_in_bay',
               lengthM: other.lengthM,
               widthM: other.widthM,

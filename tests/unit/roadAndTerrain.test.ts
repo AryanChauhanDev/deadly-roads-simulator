@@ -48,7 +48,7 @@ describe('RoadGraphSampler & MountainHeightField (Himalayan Corridor)', () => {
     }
   });
 
-  it('widens all passing bays to 6.5–8.0 m at their centers', () => {
+  it('widens all passing bays to 6.5–8.4 m at their centers', () => {
     const graph = sampler.getGraph();
     let bayCount = 0;
 
@@ -56,13 +56,13 @@ describe('RoadGraphSampler & MountainHeightField (Himalayan Corridor)', () => {
       for (const bay of seg.passingBays) {
         bayCount++;
         expect(bay.bayWidthM).toBeGreaterThanOrEqual(6.5);
-        expect(bay.bayWidthM).toBeLessThanOrEqual(8.0);
+        expect(bay.bayWidthM).toBeLessThanOrEqual(8.4);
 
         const sample = sampler.sampleSegment(seg.id, bay.sNorm);
         expect(sample.isPassingBay).toBe(true);
         expect(sample.activeBayId).toBe(bay.id);
         expect(sample.widthM).toBeGreaterThanOrEqual(6.5);
-        expect(sample.widthM).toBeLessThanOrEqual(8.0);
+        expect(sample.widthM).toBeLessThanOrEqual(8.4);
         expect(sample.widthM).toBeCloseTo(bay.bayWidthM, 1);
       }
     }

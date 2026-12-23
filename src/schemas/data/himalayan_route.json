@@ -142,23 +142,23 @@
         }
       ],
       "lengthM": 1195,
-      "widthMinM": 5.1,
-      "widthMaxM": 5.9,
+      "widthMinM": 5.2,
+      "widthMaxM": 6,
       "widthProfile": [
-        5.9,
-        5.6,
-        5.3,
-        5.2,
-        5.5,
+        6,
         5.7,
         5.4,
-        5.1,
         5.3,
-        5.5
+        5.6,
+        5.8,
+        5.5,
+        5.2,
+        5.4,
+        5.6
       ],
       "surfaceProfile": [
         {
-          "sStart": 0.0,
+          "sStart": 0,
           "sEnd": 0.585,
           "surface": "gravel"
         },
@@ -169,7 +169,7 @@
         },
         {
           "sStart": 0.65,
-          "sEnd": 1.0,
+          "sEnd": 1,
           "surface": "gravel"
         }
       ],
@@ -180,16 +180,16 @@
           "segmentId": "seg-main-01",
           "sNorm": 0.34,
           "side": "wall",
-          "bayWidthM": 7.9,
-          "lengthM": 34
+          "bayWidthM": 8.3,
+          "lengthM": 38
         },
         {
           "id": "bay-m1-b",
           "segmentId": "seg-main-01",
           "sNorm": 0.78,
           "side": "wall",
-          "bayWidthM": 7.8,
-          "lengthM": 32
+          "bayWidthM": 8.2,
+          "lengthM": 36
         }
       ],
       "blindCornerZones": [
@@ -269,22 +269,22 @@
         }
       ],
       "lengthM": 1027,
-      "widthMinM": 4.6,
-      "widthMaxM": 5.3,
+      "widthMinM": 4.9,
+      "widthMaxM": 5.4,
       "widthProfile": [
+        5.4,
         5.3,
-        5.0,
-        4.7,
-        4.6,
-        4.8,
+        5,
         4.9,
-        4.7,
-        5.0,
-        5.2
+        5.1,
+        5.2,
+        5,
+        5.3,
+        5.4
       ],
       "surfaceProfile": [
         {
-          "sStart": 0.0,
+          "sStart": 0,
           "sEnd": 0.35,
           "surface": "gravel"
         },
@@ -295,7 +295,7 @@
         },
         {
           "sStart": 0.75,
-          "sEnd": 1.0,
+          "sEnd": 1,
           "surface": "gravel"
         }
       ],
@@ -306,16 +306,16 @@
           "segmentId": "seg-main-02",
           "sNorm": 0.28,
           "side": "wall",
-          "bayWidthM": 7.6,
-          "lengthM": 30
+          "bayWidthM": 8,
+          "lengthM": 34
         },
         {
           "id": "bay-m2-b",
           "segmentId": "seg-main-02",
           "sNorm": 0.72,
           "side": "wall",
-          "bayWidthM": 7.7,
-          "lengthM": 32
+          "bayWidthM": 8.1,
+          "lengthM": 36
         }
       ],
       "blindCornerZones": [
@@ -393,28 +393,28 @@
         }
       ],
       "lengthM": 1096,
-      "widthMinM": 4.8,
-      "widthMaxM": 5.5,
+      "widthMinM": 5.1,
+      "widthMaxM": 5.6,
       "widthProfile": [
+        5.6,
         5.5,
         5.2,
-        4.9,
-        4.8,
-        5.0,
         5.1,
-        4.9,
         5.3,
-        5.5
+        5.4,
+        5.2,
+        5.6,
+        5.6
       ],
       "surfaceProfile": [
         {
-          "sStart": 0.0,
+          "sStart": 0,
           "sEnd": 0.5,
           "surface": "rock"
         },
         {
           "sStart": 0.5,
-          "sEnd": 1.0,
+          "sEnd": 1,
           "surface": "gravel"
         }
       ],
@@ -425,8 +425,8 @@
           "segmentId": "seg-alt-ridge",
           "sNorm": 0.5,
           "side": "wall",
-          "bayWidthM": 7.8,
-          "lengthM": 34
+          "bayWidthM": 8.2,
+          "lengthM": 38
         }
       ],
       "blindCornerZones": [
@@ -521,23 +521,23 @@
         }
       ],
       "lengthM": 1192,
-      "widthMinM": 4.5,
-      "widthMaxM": 5.2,
+      "widthMinM": 4.8,
+      "widthMaxM": 5.3,
       "widthProfile": [
+        5.3,
         5.2,
         4.9,
-        4.6,
+        5.1,
         4.8,
-        4.5,
-        4.7,
+        5,
+        5.2,
         4.9,
-        4.6,
-        5.0,
-        5.2
+        5.3,
+        5.3
       ],
       "surfaceProfile": [
         {
-          "sStart": 0.0,
+          "sStart": 0,
           "sEnd": 0.25,
           "surface": "gravel"
         },
@@ -548,7 +548,7 @@
         },
         {
           "sStart": 0.68,
-          "sEnd": 1.0,
+          "sEnd": 1,
           "surface": "gravel"
         }
       ],
@@ -559,24 +559,24 @@
           "segmentId": "seg-main-03",
           "sNorm": 0.22,
           "side": "wall",
-          "bayWidthM": 7.6,
-          "lengthM": 30
+          "bayWidthM": 8,
+          "lengthM": 34
         },
         {
           "id": "bay-m3-b",
           "segmentId": "seg-main-03",
           "sNorm": 0.52,
           "side": "wall",
-          "bayWidthM": 8.0,
-          "lengthM": 34
+          "bayWidthM": 8.3,
+          "lengthM": 38
         },
         {
           "id": "bay-m3-c",
           "segmentId": "seg-main-03",
           "sNorm": 0.82,
           "side": "wall",
-          "bayWidthM": 7.7,
-          "lengthM": 32
+          "bayWidthM": 8.1,
+          "lengthM": 36
         }
       ],
       "blindCornerZones": [
@@ -655,29 +655,29 @@
         }
       ],
       "lengthM": 995,
-      "widthMinM": 4.5,
-      "widthMaxM": 4.9,
+      "widthMinM": 4.8,
+      "widthMaxM": 5,
       "widthProfile": [
+        5,
+        5,
         4.9,
-        4.7,
-        4.6,
-        4.5,
-        4.5,
-        4.6,
-        4.7,
-        4.6,
         4.8,
-        4.9
+        4.8,
+        4.9,
+        5,
+        4.9,
+        5,
+        5
       ],
       "surfaceProfile": [
         {
-          "sStart": 0.0,
+          "sStart": 0,
           "sEnd": 0.6,
           "surface": "rock"
         },
         {
           "sStart": 0.6,
-          "sEnd": 1.0,
+          "sEnd": 1,
           "surface": "gravel"
         }
       ],
@@ -688,16 +688,16 @@
           "segmentId": "seg-main-04",
           "sNorm": 0.3,
           "side": "wall",
-          "bayWidthM": 7.5,
-          "lengthM": 30
+          "bayWidthM": 7.9,
+          "lengthM": 34
         },
         {
           "id": "bay-m4-b",
           "segmentId": "seg-main-04",
           "sNorm": 0.74,
           "side": "wall",
-          "bayWidthM": 7.6,
-          "lengthM": 32
+          "bayWidthM": 8,
+          "lengthM": 36
         }
       ],
       "blindCornerZones": [
@@ -770,22 +770,22 @@
         }
       ],
       "lengthM": 739,
-      "widthMinM": 4.7,
-      "widthMaxM": 5.9,
+      "widthMinM": 5,
+      "widthMaxM": 6,
       "widthProfile": [
-        4.9,
-        5.0,
-        5.3,
         5.2,
-        4.8,
-        4.7,
-        4.9,
         5.3,
-        5.9
+        5.6,
+        5.5,
+        5.1,
+        5,
+        5.2,
+        5.6,
+        6
       ],
       "surfaceProfile": [
         {
-          "sStart": 0.0,
+          "sStart": 0,
           "sEnd": 0.18,
           "surface": "gravel"
         },
@@ -801,7 +801,7 @@
         },
         {
           "sStart": 0.72,
-          "sEnd": 1.0,
+          "sEnd": 1,
           "surface": "gravel"
         }
       ],
@@ -812,8 +812,8 @@
           "segmentId": "seg-main-05",
           "sNorm": 0.56,
           "side": "wall",
-          "bayWidthM": 7.8,
-          "lengthM": 32
+          "bayWidthM": 8.2,
+          "lengthM": 36
         }
       ],
       "blindCornerZones": [

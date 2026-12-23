@@ -165,6 +165,7 @@ export class WeatherAndDisasterSystem {
   private rockfallDust: DustAndSpraySystem | null = null;
   private rockfallDustTimer = 0;
   private rainTexture: DynamicTexture | null = null;
+  private softFlakeTexture: DynamicTexture | null = null;
   private readonly zones = new Map<string, RockfallZoneRuntime>();
   private readonly unsubscribeCallbacks: Array<() => void> = [];
   private disposed = false;
@@ -317,8 +318,10 @@ export class WeatherAndDisasterSystem {
     const ps = this.rainParticleSystem;
     if (!ps) return;
     if (this.precipitationKind === 'snow') {
-      // Slow, large, near-round flakes drifting on the crosswind.
-      ps.minSize = 0.16; ps.maxSize = 0.34;
+      // Slow, large, soft round flakes drifting on the crosswind.
+      if (this.softFlakeTexture) ps.particleTexture = this.softFlakeTexture;
+      ps.billboardMode = ParticleSystem.BILLBOARDMODE_ALL;
+      ps.minSize = 0.14; ps.maxSize = 0.30;
       ps.minScaleY = 0.9; ps.maxScaleY = 1.15;
       ps.minLifeTime = 2.6; ps.maxLifeTime = 4.2;
       ps.gravity.set(0, -1.6, 0);
@@ -328,8 +331,10 @@ export class WeatherAndDisasterSystem {
       ps.color2.set(0.86, 0.92, 1.0, 0);
     } else if (this.precipitationKind === 'dust') {
       // Heat-haze dust motes blowing sideways through the canyon.
+      if (this.softFlakeTexture) ps.particleTexture = this.softFlakeTexture;
+      ps.billboardMode = ParticleSystem.BILLBOARDMODE_ALL;
       ps.minSize = 0.1; ps.maxSize = 0.24;
-      ps.minScaleY = 0.8; ps.maxScaleY = 1.1;
+      ps.minScaleY = 0.85; ps.maxScaleY = 1.1;
       ps.minLifeTime = 1.8; ps.maxLifeTime = 3.2;
       ps.gravity.set(2.2, -0.35, 0);
       ps.direction1.set(2.5, -0.7, -1.2);
@@ -337,14 +342,17 @@ export class WeatherAndDisasterSystem {
       ps.color1.set(0.92, 0.76, 0.52, 0);
       ps.color2.set(0.85, 0.68, 0.44, 0);
     } else {
-      ps.minSize = 0.14; ps.maxSize = 0.28;
-      ps.minScaleY = 3.4; ps.maxScaleY = 5.8;
-      ps.minLifeTime = 0.55; ps.maxLifeTime = 0.95;
-      ps.gravity.set(0, -28, 0);
-      ps.direction1.set(-0.6, -24, -0.6);
-      ps.direction2.set(0.6, -30, 0.6);
-      ps.color1.set(0.78, 0.86, 0.95, 0);
-      ps.color2.set(0.68, 0.78, 0.9, 0);
+      // Hair-thin silky anti-aliased rain needles (matches initRainParticleSystem).
+      if (this.rainTexture) ps.particleTexture = this.rainTexture;
+      ps.billboardMode = ParticleSystem.BILLBOARDMODE_Y;
+      ps.minSize = 0.042; ps.maxSize = 0.088;
+      ps.minScaleY = 9.0; ps.maxScaleY = 16.0;
+      ps.minLifeTime = 0.42; ps.maxLifeTime = 0.72;
+      ps.gravity.set(0, -34, 0);
+      ps.direction1.set(-0.7, -30, -0.7);
+      ps.direction2.set(0.7, -38, 0.7);
+      ps.color1.set(0.84, 0.90, 0.96, 0);
+      ps.color2.set(0.74, 0.82, 0.90, 0);
     }
   }
 
@@ -766,6 +774,10 @@ export class WeatherAndDisasterSystem {
       this.rainTexture.dispose();
       this.rainTexture = null;
     }
+    if (this.softFlakeTexture) {
+      this.softFlakeTexture.dispose();
+      this.softFlakeTexture = null;
+    }
   }
 
   private initRainParticleSystem(scene: Scene): void {
@@ -798,6 +810,24 @@ export class WeatherAndDisasterSystem {
       tex.update(false);
     }
     this.rainTexture = tex;
+
+    // Soft radial mipmapped texture for snow flakes & canyon dust motes
+    const flakeTex = new DynamicTexture('tex-soft-flake', { width: 64, height: 64 }, scene, true);
+    flakeTex.hasAlpha = true;
+    const fCtx = flakeTex.getContext() as unknown as CanvasRenderingContext2D | null;
+    if (fCtx) {
+      fCtx.clearRect(0, 0, 64, 64);
+      const rg = fCtx.createRadialGradient(32, 32, 2, 32, 32, 28);
+      rg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      rg.addColorStop(0.45, 'rgba(240, 246, 255, 0.55)');
+      rg.addColorStop(1, 'rgba(225, 236, 250, 0)');
+      fCtx.fillStyle = rg;
+      fCtx.beginPath();
+      fCtx.arc(32, 32, 28, 0, Math.PI * 2);
+      fCtx.fill();
+      flakeTex.update(false);
+    }
+    this.softFlakeTexture = flakeTex;
 
     const ps = new ParticleSystem('himalayan-rain-particles', 2200, scene);
     ps.particleTexture = tex;
@@ -850,7 +880,8 @@ export class WeatherAndDisasterSystem {
       return;
     }
 
-    ps.emitRate = Math.round(intensity * 1850 * this.particleMultiplier);
+    const baseRate = this.precipitationKind === 'snow' ? 920 : this.precipitationKind === 'dust' ? 680 : 1850;
+    ps.emitRate = Math.round(intensity * baseRate * this.particleMultiplier);
     ps.color1.a = 0.16 + intensity * 0.30;
     ps.color2.a = 0.11 + intensity * 0.24;
     if (this.precipitationKind === 'rain') ps.gravity.x = this.weatherState.crosswindMps * 0.42;

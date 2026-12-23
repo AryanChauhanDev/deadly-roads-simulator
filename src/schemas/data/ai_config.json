@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "maxActiveTrafficAgents": 5,
-  "conflictDetectionDistanceM": 95,
+  "maxActiveTrafficAgents": 7,
+  "conflictDetectionDistanceM": 115,
   "platoonFollowDistanceM": 30,
   "visibilitySlowdownFactor": 0.45,
   "deadEndRockfallClearTimeoutS": 25,

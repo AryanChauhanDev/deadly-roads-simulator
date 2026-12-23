@@ -9,7 +9,7 @@
       "name": "Himalayan Pass",
       "regionLabel": "Zoji La Corridor",
       "environment": "High alpine cliff shelf",
-      "description": "The original Baltal\u2013Zoji corridor: single-lane gravel shelf, sheer drops, pine forest and prayer flags. No guardrails.",
+      "description": "The original Baltal–Zoji corridor: single-lane gravel shelf, sheer drops, pine forest and prayer flags. No guardrails.",
       "difficulty": 5,
       "weather": "clear",
       "season": "summer",
@@ -26,12 +26,12 @@
         "useAuthoredRoute": true,
         "baseElevationM": 2840,
         "totalClimbM": 688,
-        "lengthScale": 1.0,
+        "lengthScale": 1,
         "lateralAmplitudeM": 120,
         "switchbackCycles": 5,
         "wiggleAmplitudeM": 26,
-        "widthMinM": 4.4,
-        "widthMaxM": 5.5,
+        "widthMinM": 4.8,
+        "widthMaxM": 5.9,
         "surfaceSet": "himalayan",
         "cliffSides": [
           "right",
@@ -59,14 +59,14 @@
         ]
       },
       "terrain": {
-        "reliefScale": 1.0,
+        "reliefScale": 1,
         "gorgeDepthM": 360,
         "massifRisePerM": 0.58,
         "seedOffset": 17.43,
         "snowlineAboveBaseM": 590,
         "grasslineAboveBaseM": 420,
         "cliffDropScale": 1.15,
-        "cutWallScale": 1.0
+        "cutWallScale": 1
       },
       "palette": {
         "rockTint": [
@@ -157,9 +157,9 @@
       },
       "vegetation": {
         "kind": "pine",
-        "densityScale": 1.0,
-        "treeScale": 1.0,
-        "shrubScale": 1.0,
+        "densityScale": 1,
+        "treeScale": 1,
+        "shrubScale": 1,
         "treelineAboveBaseM": 480,
         "foliageTint": [
           1,
@@ -195,12 +195,12 @@
           0.3
         ],
         "sunTint": [
-          1.0,
+          1,
           0.93,
           0.81
         ],
-        "ridgeScaleY": 1.0,
-        "fogDensityScale": 1.0
+        "ridgeScaleY": 1,
+        "fogDensityScale": 1
       },
       "props": "himalayan"
     },
@@ -210,7 +210,7 @@
       "id": "border-checkpoint",
       "name": "Border Checkpoint Pass",
       "regionLabel": "Kargil Frontier Road",
-      "environment": "Narrow frontier pass \u00b7 checkpoint",
+      "environment": "Narrow frontier pass · checkpoint",
       "description": "A tight military frontier road: checkpoint gate, watchtower, striped barriers and pennant lines guarding a narrow switchback pass.",
       "difficulty": 5,
       "weather": "clear",
@@ -232,8 +232,8 @@
         "lateralAmplitudeM": 165,
         "switchbackCycles": 5.4,
         "wiggleAmplitudeM": 38,
-        "widthMinM": 4.3,
-        "widthMaxM": 5.2,
+        "widthMinM": 4.7,
+        "widthMaxM": 5.6,
         "surfaceSet": "border",
         "cliffSides": [
           "right",
@@ -365,17 +365,17 @@
         "treelineAboveBaseM": 420,
         "foliageTint": [
           0.9,
-          1.0,
+          1,
           0.85
         ],
         "shrubTint": [
           1.05,
-          1.0,
+          1,
           0.8
         ],
         "tuftTint": [
           1.1,
-          1.0,
+          1,
           0.75
         ],
         "deadTreeChance": 0.06
@@ -397,12 +397,12 @@
           0.3
         ],
         "sunTint": [
-          1.0,
+          1,
           0.86,
           0.68
         ],
         "ridgeScaleY": 1.08,
-        "fogDensityScale": 1.0
+        "fogDensityScale": 1
       },
       "props": "border"
     },
@@ -412,7 +412,7 @@
       "id": "desert-canyon",
       "name": "Desert Canyon",
       "regionLabel": "Thar Escarpment",
-      "environment": "Sandstone canyon \u00b7 heat haze",
+      "environment": "Sandstone canyon · heat haze",
       "description": "Fast blind sweepers through red sandstone: cactus scrub, dry washes, sheer mesa drops and shimmering midday haze.",
       "difficulty": 4,
       "weather": "clear",
@@ -434,8 +434,8 @@
         "lateralAmplitudeM": 190,
         "switchbackCycles": 3.2,
         "wiggleAmplitudeM": 28,
-        "widthMinM": 4.8,
-        "widthMaxM": 5.8,
+        "widthMinM": 5.1,
+        "widthMaxM": 6,
         "surfaceSet": "desert",
         "cliffSides": [
           "right",
@@ -571,7 +571,7 @@
           0.7
         ],
         "shrubTint": [
-          1.0,
+          1,
           0.9,
           0.6
         ],
@@ -599,7 +599,7 @@
           0.24
         ],
         "sunTint": [
-          1.0,
+          1,
           0.94,
           0.82
         ],
@@ -614,7 +614,7 @@
       "id": "snow-summit",
       "name": "Snow Summit",
       "regionLabel": "Changthang High Plateau",
-      "environment": "Snowbound summit \u00b7 snowfall",
+      "environment": "Snowbound summit · snowfall",
       "description": "A whiteout climb above the treeline: falling snow, orange snow poles, buried shelf edges and a low winter sun.",
       "difficulty": 5,
       "weather": "fog",
@@ -636,8 +636,8 @@
         "lateralAmplitudeM": 160,
         "switchbackCycles": 4.8,
         "wiggleAmplitudeM": 36,
-        "widthMinM": 4.4,
-        "widthMaxM": 5.4,
+        "widthMinM": 4.8,
+        "widthMaxM": 5.6,
         "surfaceSet": "snow",
         "cliffSides": [
           "right",
@@ -774,7 +774,7 @@
         ],
         "shrubTint": [
           0.9,
-          1.0,
+          1,
           1.1
         ],
         "tuftTint": [
@@ -801,7 +801,7 @@
           0.8
         ],
         "sunTint": [
-          1.0,
+          1,
           0.88,
           0.72
         ],
@@ -816,7 +816,7 @@
       "id": "monsoon-valley",
       "name": "Monsoon Valley",
       "regionLabel": "Western Ghats Escarpment",
-      "environment": "Lush valley \u00b7 monsoon rain",
+      "environment": "Lush valley · monsoon rain",
       "description": "Rain-slick mud and tarmac through dripping green forest: waterfalls off the cut wall, swollen fords, low cloud.",
       "difficulty": 4,
       "weather": "rain",
@@ -836,10 +836,10 @@
         "totalClimbM": 430,
         "lengthScale": 1.1,
         "lateralAmplitudeM": 160,
-        "switchbackCycles": 5.0,
+        "switchbackCycles": 5,
         "wiggleAmplitudeM": 38,
-        "widthMinM": 4.5,
-        "widthMaxM": 5.5,
+        "widthMinM": 4.9,
+        "widthMaxM": 5.6,
         "surfaceSet": "monsoon",
         "cliffSides": [
           "right",
@@ -1018,7 +1018,7 @@
       "id": "autumn-forest",
       "name": "Autumn Forest",
       "regionLabel": "Kumaon Ridge Road",
-      "environment": "Golden forest \u00b7 autumn light",
+      "environment": "Golden forest · autumn light",
       "description": "Copper and gold broadleaf forest in late-afternoon glare: leaf-slick ridge switchbacks, steep drops and long shadows.",
       "difficulty": 4,
       "weather": "clear",
@@ -1040,7 +1040,7 @@
         "lateralAmplitudeM": 155,
         "switchbackCycles": 4.4,
         "wiggleAmplitudeM": 34,
-        "widthMinM": 4.5,
+        "widthMinM": 4.9,
         "widthMaxM": 5.6,
         "surfaceSet": "autumn",
         "cliffSides": [
@@ -1205,7 +1205,7 @@
           0.18
         ],
         "sunTint": [
-          1.0,
+          1,
           0.8,
           0.55
         ],
@@ -1220,7 +1220,7 @@
       "id": "night-ridge",
       "name": "Night Ridge",
       "regionLabel": "Pir Panjal Night Road",
-      "environment": "Dark ridge \u00b7 headlights & stars",
+      "environment": "Dark ridge · headlights & stars",
       "description": "The same kind of shelf road after dark: headlight beams, reflective delineators, moonlit ridges and a star field.",
       "difficulty": 5,
       "weather": "clear",
@@ -1242,8 +1242,8 @@
         "lateralAmplitudeM": 168,
         "switchbackCycles": 5.2,
         "wiggleAmplitudeM": 38,
-        "widthMinM": 4.35,
-        "widthMaxM": 5.35,
+        "widthMinM": 4.75,
+        "widthMaxM": 5.6,
         "surfaceSet": "night",
         "cliffSides": [
           "right",
@@ -1271,14 +1271,14 @@
         ]
       },
       "terrain": {
-        "reliefScale": 1.0,
+        "reliefScale": 1,
         "gorgeDepthM": 385,
         "massifRisePerM": 0.58,
         "seedOffset": 77.3,
         "snowlineAboveBaseM": 700,
         "grasslineAboveBaseM": 420,
         "cliffDropScale": 1.24,
-        "cutWallScale": 1.0
+        "cutWallScale": 1
       },
       "palette": {
         "rockTint": [
@@ -1371,12 +1371,12 @@
         "kind": "sparse-pine",
         "densityScale": 0.8,
         "treeScale": 1.05,
-        "shrubScale": 1.0,
+        "shrubScale": 1,
         "treelineAboveBaseM": 480,
         "foliageTint": [
           0.8,
           0.95,
-          1.0
+          1
         ],
         "shrubTint": [
           0.85,
@@ -1385,7 +1385,7 @@
         ],
         "tuftTint": [
           0.9,
-          1.0,
+          1,
           1.05
         ],
         "deadTreeChance": 0.05
@@ -1407,7 +1407,7 @@
           0.3
         ],
         "sunTint": [
-          1.0,
+          1,
           0.93,
           0.81
         ],
@@ -1421,8 +1421,8 @@
       "headlightsOnSpawn": true,
       "id": "sach-pass",
       "name": "Sach Pass Glacial Cornice",
-      "regionLabel": "Himachal \u00b7 Pangi Corridor",
-      "environment": "Glacial cornice \u00b7 blizzard hairpins",
+      "regionLabel": "Himachal · Pangi Corridor",
+      "environment": "Glacial cornice · blizzard hairpins",
       "description": "4,420 m glacial cornice into Pangi Valley: ultra-tight icy hairpins, howling crosswinds, +14% climbs and sheer ice-wall drops.",
       "difficulty": 5,
       "weather": "storm",
@@ -1442,10 +1442,10 @@
         "totalClimbM": 840,
         "lengthScale": 1.14,
         "lateralAmplitudeM": 195,
-        "switchbackCycles": 7.0,
+        "switchbackCycles": 7,
         "wiggleAmplitudeM": 42,
-        "widthMinM": 4.3,
-        "widthMaxM": 5.3,
+        "widthMinM": 4.7,
+        "widthMaxM": 5.6,
         "surfaceSet": "glacial",
         "cliffSides": [
           "both",
@@ -1516,7 +1516,7 @@
         "snow": [
           0.94,
           0.97,
-          1.0
+          1
         ],
         "roadGravel": [
           0.74,
@@ -1611,7 +1611,7 @@
         "sunTint": [
           0.94,
           0.96,
-          1.0
+          1
         ],
         "ridgeScaleY": 1.42,
         "fogDensityScale": 1.15
@@ -1623,8 +1623,8 @@
       "headlightsOnSpawn": true,
       "id": "yungas-death-road",
       "name": "Yungas Mist Abyss",
-      "regionLabel": "Andes \u00b7 Coroico Cliff Shelf",
-      "environment": "Cloud-forest abyss \u00b7 torrential rain",
+      "regionLabel": "Andes · Coroico Cliff Shelf",
+      "environment": "Cloud-forest abyss · torrential rain",
       "description": "Bolivia's infamous cliff shelf carved into vertical jungle rock: blind rain-swept hairpins, slippery red-clay mud and bottomless mist.",
       "difficulty": 5,
       "weather": "storm",
@@ -1646,8 +1646,8 @@
         "lateralAmplitudeM": 205,
         "switchbackCycles": 6.6,
         "wiggleAmplitudeM": 44,
-        "widthMinM": 4.3,
-        "widthMaxM": 5.25,
+        "widthMinM": 4.7,
+        "widthMaxM": 5.6,
         "surfaceSet": "yungas",
         "cliffSides": [
           "both",
@@ -1825,8 +1825,8 @@
       "headlightsOnSpawn": false,
       "id": "spiti-gorge",
       "name": "Spiti Shale Gorge",
-      "regionLabel": "Spiti \u00b7 Kaza Shale Canyon",
-      "environment": "Loose shale gorge \u00b7 dust squalls",
+      "regionLabel": "Spiti · Kaza Shale Canyon",
+      "environment": "Loose shale gorge · dust squalls",
       "description": "High-altitude cold-desert canyon at 3,840 m: brittle loose-shale cliff ledges, twin icy river fords and tight switchback climbs.",
       "difficulty": 5,
       "weather": "clear",
@@ -1848,8 +1848,8 @@
         "lateralAmplitudeM": 182,
         "switchbackCycles": 6.2,
         "wiggleAmplitudeM": 40,
-        "widthMinM": 4.3,
-        "widthMaxM": 5.35,
+        "widthMinM": 4.7,
+        "widthMaxM": 5.6,
         "surfaceSet": "shale",
         "cliffSides": [
           "right",
@@ -2013,7 +2013,7 @@
           0.3
         ],
         "sunTint": [
-          1.0,
+          1,
           0.95,
           0.85
         ],
@@ -2027,8 +2027,8 @@
       "headlightsOnSpawn": true,
       "id": "karakoram-glacier",
       "name": "Karakoram Glacier Track",
-      "regionLabel": "High Karakoram \u00b7 Baltoro Approach",
-      "environment": "Granite chasm \u00b7 glacial fog",
+      "regionLabel": "High Karakoram · Baltoro Approach",
+      "environment": "Granite chasm · glacial fog",
       "description": "Relentless granite-chasm ascent to 4,080 m: razor-thin moraine shelves, steep alpine climbs, freezing glacier mist and unforgiving drops.",
       "difficulty": 5,
       "weather": "fog",
@@ -2050,8 +2050,8 @@
         "lateralAmplitudeM": 188,
         "switchbackCycles": 6.4,
         "wiggleAmplitudeM": 42,
-        "widthMinM": 4.3,
-        "widthMaxM": 5.25,
+        "widthMinM": 4.7,
+        "widthMaxM": 5.6,
         "surfaceSet": "karakoram",
         "cliffSides": [
           "both",
@@ -2184,7 +2184,7 @@
         "foliageTint": [
           0.78,
           0.88,
-          1.0
+          1
         ],
         "shrubTint": [
           0.82,
@@ -2229,8 +2229,8 @@
       "headlightsOnSpawn": true,
       "id": "siberia-mud-bog",
       "name": "Siberian Taiga Mudway",
-      "regionLabel": "Siberia \u00b7 Kolyma Timber Track",
-      "environment": "Waterlogged taiga \u00b7 twilight rain",
+      "regionLabel": "Siberia · Kolyma Timber Track",
+      "environment": "Waterlogged taiga · twilight rain",
       "description": "Kolyma permafrost timber road at twilight: deep waterlogged mud ruts, swollen river crossings and slick log-cut ridge bends.",
       "difficulty": 5,
       "weather": "rain",
@@ -2252,8 +2252,8 @@
         "lateralAmplitudeM": 178,
         "switchbackCycles": 5.6,
         "wiggleAmplitudeM": 46,
-        "widthMinM": 4.4,
-        "widthMaxM": 5.4,
+        "widthMinM": 4.8,
+        "widthMaxM": 5.6,
         "surfaceSet": "taiga",
         "cliffSides": [
           "right",
