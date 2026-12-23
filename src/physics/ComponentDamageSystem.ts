@@ -342,12 +342,18 @@ export class ComponentDamageSystem {
     };
   }
 
+  public recordDetachedPart(id: string): void {
+    const parts = this.state.detachedParts ??= [];
+    if (!parts.includes(id)) parts.push(id);
+  }
+
   public getState(): VehicleDamageState {
     return {
       overallPct: this.state.overallPct,
       components: { ...this.state.components },
       brakeHeatPct: this.state.brakeHeatPct,
       airPressurePsi: this.state.airPressurePsi,
+      detachedParts: [...(this.state.detachedParts ?? [])],
       deformHits: this.state.deformHits.map((h) => ({
         localPos: { ...h.localPos },
         localNormal: { ...h.localNormal },
@@ -368,6 +374,7 @@ export class ComponentDamageSystem {
       components,
       brakeHeatPct: clamp(saved.brakeHeatPct ?? 0, 0, 100),
       airPressurePsi: clamp(saved.airPressurePsi ?? this.spec.airTankCapacityPsi, 0, this.spec.airTankCapacityPsi),
+      detachedParts: Array.isArray(saved.detachedParts) ? [...saved.detachedParts] : [],
       deformHits: Array.isArray(saved.deformHits)
         ? saved.deformHits.slice(-MAX_STORED_DEFORM_HITS).map((h) => ({
             localPos: { ...h.localPos },
@@ -402,6 +409,7 @@ export class ComponentDamageSystem {
     this.state.brakeHeatPct = 0;
     this.state.airPressurePsi = this.spec.airTankCapacityPsi;
     this.state.deformHits = [];
+    this.state.detachedParts = [];
     this.onDeformCallback?.({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0, 1.0);
   }
 }

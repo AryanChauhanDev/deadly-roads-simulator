@@ -34,6 +34,7 @@ export interface SurfaceQueryResult {
   isRoad: boolean;
   surface: SurfaceType;
   distToRoadEdgeM: number;
+  roadCenterDistanceM?: number;
   roadY: number;
   cliffSide: CliffSide;
 }
@@ -431,6 +432,7 @@ export class MountainHeightField {
         isRoad: true,
         surface: refA.surface,
         distToRoadEdgeM: distToRoadEdgeA,
+        roadCenterDistanceM: refA.dist,
         roadY: refA.y,
         cliffSide: refA.cliffSide,
       };
@@ -451,6 +453,7 @@ export class MountainHeightField {
           isRoad: true,
           surface: refB.surface,
           distToRoadEdgeM: refB.dist - refB.halfWidth,
+          roadCenterDistanceM: refB.dist,
           roadY: refB.y,
           cliffSide: refB.cliffSide,
         };
@@ -518,8 +521,13 @@ export class MountainHeightField {
       // Sheer Himalayan cliff dropoff directly off the road edge (ZERO barriers/ledges)
       localShelfY = refA.y - 0.35 - Math.pow(beyondEdge, 1.38) * 1.45 + microRock * 2.2 * smoothstep(0, 4, beyondEdge);
     } else {
-      // Steep cut Himalayan rock wall rising sharply on inner side
-      localShelfY = refA.y + 0.28 + Math.pow(beyondEdge, 1.18) * 1.12 + microRock * 3.4;
+      // Fade relief out at the shoulder. A constant offset here created a
+      // step beside the flat road, even where the bank noise was negative.
+      const fracture = fbm2D(x * 0.34 + this.seedOffset, z * 0.34, 3);
+      const ribs = ridgeNoise2D(x * 0.095, z * 0.095 + this.seedOffset, 3);
+      const rise = Math.pow(beyondEdge, 1.18) * 1.12;
+      const relief = microRock * 3.4 + fracture * 2.6 + (ribs - 0.35) * 5;
+      localShelfY = refA.y + Math.max(rise * 0.36, rise + relief * smoothstep(0, 4, beyondEdge));
     }
 
     if (padBlend > 0.001) {

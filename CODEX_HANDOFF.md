@@ -1,5 +1,7 @@
 # CODEX_HANDOFF.md — Engineering & Codex Continuation Guide
 
+PR #7 / #1. Run npm run test:unit, npm run build and npm run preview, then node scripts/rebase-audit.mjs in another terminal. This accelerated keyboard check covers the first origin crossing only. At the first fork, inspect seg-main-02 versus seg-alt-ridge and use forward road samples for steering. Never override the vehicle pose or remove traffic to certify a drive.
+
 This handoff guide enables OpenAI Codex or any incoming studio engineer to immediately navigate, extend, wire, test, and port **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR**.
 
 ---
@@ -65,16 +67,44 @@ Before modifying or adding code, verify you preserve:
 
 ---
 
-## 4. UE5 C++ Port Mapping Reference
+## 4. Browser Rendering and Compatibility
 
-When migrating from WebGPU/Babylon to native Unreal Engine 5 C++ (Phase 6):
+The shipped client is browser-native. `BabylonEngineManager` currently selects WebGL2 by default; `?renderer=webgpu` is a diagnostic opt-in. Visible Chromium initialized WebGPU but the scene reported a fragment-stage input limit error and rendered black. Keep WebGL2 as the working path until the WebGPU scene is corrected and verified. Choose the backend before constructing the scene, preserve offline PWA loading, and report physical GPU and SwiftShader results separately. Keep data contracts in `src/schemas/` free of browser/engine imports.
 
-| TypeScript Module | Target UE5 C++ Module / Class | Migration Notes |
-| --- | --- | --- |
-| `src/schemas/*.ts` & `data/*.json` | `FVehicleSpecRow`, `FRoadGraphAsset`, `FMissionSpecRow` (`UDataAsset` / `FTableRowBase`) | Import JSON directly into UE5 DataTables; convert left-handed Babylon `Vec3` (`+Y` up, `+Z` fwd, `+X` right) to UE5 left-handed Z-up (`+Z` up, `+X` fwd, `+Y` right) in cm (`×100`). |
-| `RoadGraphSampler` | `ADeadlyRoadSplineActor` (`USplineComponent` + `ARoadGraphManager`) | Replace Barry-Goldman LUT sampling with UE5 `USplineComponent` arc-length queries; keep passing-bay bell curves & Dijkstra graph intact. |
-| `FloatingOriginManager` + `ChunkStreamer` | UE5 World Partition + Large World Coordinates (LWC) | Native double-precision LWC eliminates manual `500 m` rebasing in UE5. |
-| `HeavyVehiclePhysics` + `ComponentDamageSystem` | `UDeadlyVehicleMovementComponent` (extending `UChaosWheeledVehicleMovementComponent`) + `UVehicleDamageComponent` | Port custom air-brake PSI, brake thermal fade, water-ford quadratic drag, and 18-component fault modifiers directly into Chaos vehicle substeps. |
-| `PassingBayNegotiator` + `RockfallReactionPlanner` | `UPassingBayNegotiator` + `AAIHaulerController` (StateTree / BehaviorTree) | Port pure state transitions (`evaluateSingleLaneConflict`, `planAgentReaction`) directly to C++ with zero architectural change. |
-| `ProceduralPBRMaterials` + `SkyAndDayNightSystem` | Landscape Auto-Material + `ASkyAtmosphere` / Volumetric Clouds + Lumen | Replace procedural `DynamicTexture` noise with Nanite/photogrammetry meshes and virtual textures. |
-| `ProceduralAudioEngine` | MetaSounds (`UMetaSoundSource`) | Map RPM, throttle, retarder, air PSI, horn, and surface enum parameters to MetaSound graph inputs. |
+## Driving overlay on draft #7
+
+Road shows conditions, More opens settings and recovery, Systems exposes gauges and vehicle switches. Keep App's touch callback stable across telemetry updates because changing it releases held inputs. Production headed Chromium at 390×844 and 1280×720 passed Systems → 4L → Escape → More → Settings. The small viewport used a mouse pointer on the touch steering button and reached >0.25 rad then <0.03 rad after release. Physical touch and chassis trajectory still need verification. The Vite dev session intermittently detached the 4L control. Investigate remounts separately. Compare docs/gameplay/drive-hud-*.jpg with milestone-2b-cargo-road.jpg. Run the full browser suite after integrating the More menu steps.
+
+## Havok steering regression for #1
+
+Run npm run build, start npm run preview on 4173, then run node scripts/turn-audit.mjs. Headed Chromium uses W with 1.2 seconds of deterministic advancement followed by A or D with 0.75 seconds of advancement. Live frames may also occur between input events. On d259f3c both vehicles slid about 0.53–0.56 m sideways with only about 0.000022 rad of heading change. Passing unit mass moments to Havok with chassis-aligned axes produced about ±0.177 rad for cargo and ±0.129 rad for passenger. All four checks and 31 unit/integration tests passed locally. Recheck pitch, roll, braking, collisions and full routes because all rotational axes changed. Keep mass-scaled moments in the analytical integrator.
+
+## Orbit controls
+
+GameController.bindOrbitControls handles canvas drag and wheel zoom in Orbit. The terrain check samples the destination only. Intervening cliffs can still obstruct the camera. Compare docs/gameplay/orbit-start.jpg and orbit-drag.jpg from headed Chromium at 960×540. Mouse drag and scroll verified. Physical touchscreen verification remains open. Build, 31 unit/integration tests and both desktop visible Playwright cases passed locally (32.8 s for Playwright).
+
+### Traffic verification for #1
+
+GameController projects chassis +Z onto the sampled road tangent. TrafficAISystem follows a same-heading player on the same segment and checks the direction toward a shared node for cross-segment conflicts. Tests in tests/integration/livingWorld.test.ts isolate an AI follower and a shared turnout queue. Traffic normally spawns at least six vehicles. Preserve that fleet for live route checks. Inspect the west fork separately because junction fallback targets are not surveyed passing bays.
+
+The 40 m bay-m2-b now provides 24 m of full-width shelf for two trucks and a car. The three-agent regression exercises waiting, clearance and resumed travel. The subsequent keyboard probe reached seg-main-03 at about 434 m along the segment before exceeding its lateral tracking limit. Check the switchback there independently of traffic.
+
+### Crash continuity and detachable bumpers
+
+Cargo loss or evacuation keeps the trip active. Reaching the destination after either event yields zero credits. Escape or View vehicle dismisses recovery. R reopens it. An immobilized vehicle still needs manual help. Full garage repair replaces broken bumpers. BreakawayParts flushes pending pieces after the Havok step, registers them with the floating origin and releases them on repair, vehicle swap or disposal. The save records missing parts, not the positions of loose debris.
+
+Run node scripts/audio-audit.mjs to render the actual procedural sound graph in Chromium OfflineAudioContext. It compares RMS for a running engine, destroyed engine, empty tank and two impact impulses. It does not judge timbre or replace listening on device. GameController passes raw N s to triggerImpact. Brake and horn transitions are handled once in ProceduralAudioEngine.
+
+### Launch and pause UI
+
+MainMenu.tsx uses the same Babylon scene for the selected vehicle. GameController.updateCamera frames the parked rig during menus and restores the driver's camera on resume. OS reduced motion disables the menu pan and CSS entrance animation. With the production preview running on 4173, node scripts/menu-audit.mjs checks keyboard activation, panel dismissal, no scroll overflow and pause/resume at 1280×720, 390×844 and 844×390. These are Chromium viewports, not physical device certification. Check the view beside cliff walls and after crashes separately.
+
+MountainWalker.ts builds village pedestrians with one material and eight independently articulated meshes per person. PedestrianAndWildlifeAI drives gait from distance and probes terrain at 0.12 m nearby or 0.6 m farther away. These remain stylized procedural models. Bus passenger models are separate. Ground probes limit steep steps without implementing navigation meshes or foot IK.
+
+## Vehicle finish · PR #7
+
+Compare docs/gameplay/launch-desktop.jpg with docs/gameplay/coachwork.jpg. Rounded panels retain original mounting dimensions. Vehicle PBR swatches now convert from sRGB once, including garage repaints. Inspect dark interior trim and glass in night driving before further material tuning.
+
+## Garuda front assembly · #1
+
+Compare docs/gameplay/front-before.jpg and front-after.jpg in Orbit at cargo spawn. The original grille and fixed trim share one mesh. The lenses remain separate for signals and headlights. Check the lamp carriers after impacts as the rigid trim does not follow local grille dents.

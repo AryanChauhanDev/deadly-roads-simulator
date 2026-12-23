@@ -9,7 +9,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AxleSpec, DamageComponentId } from '../schemas/index.ts';
@@ -48,7 +48,7 @@ export function hexToColor3(hex: string, fallback = new Color3(0.85, 0.47, 0.02)
   const g = Number.parseInt(clean.slice(2, 4), 16);
   const b = Number.parseInt(clean.slice(4, 6), 16);
   if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return fallback;
-  return new Color3(r / 255, g / 255, b / 255);
+  return new Color3(r / 255, g / 255, b / 255).toLinearSpace();
 }
 
 export function createPbrMaterial(
@@ -90,14 +90,14 @@ export function createSharedVehicleMaterials(
   accentHex: string,
 ): SharedVehicleMaterials {
   return {
-    primaryMat: createPbrMaterial(scene, `${prefix}-primary`, primaryHex, 0.35, 0.42),
+    primaryMat: createPbrMaterial(scene, `${prefix}-primary`, primaryHex, 0.23, 0.29),
     accentMat: createPbrMaterial(scene, `${prefix}-accent`, accentHex, 0.28, 0.55),
     chassisSteelMat: createPbrMaterial(scene, `${prefix}-chassis`, '#1e2229', 0.65, 0.62),
     chromeMat: createPbrMaterial(scene, `${prefix}-chrome`, '#cbd5e1', 0.92, 0.16),
     darkSteelMat: createPbrMaterial(scene, `${prefix}-dark-steel`, '#2a303a', 0.55, 0.55),
     rubberMat: createPbrMaterial(scene, `${prefix}-rubber`, '#17191d', 0.05, 0.88),
     alloyRimMat: createPbrMaterial(scene, `${prefix}-rim`, '#94a3b8', 0.78, 0.32),
-    glassMat: createPbrMaterial(scene, `${prefix}-glass`, '#1a2d3d', 0.12, 0.08, 0.36),
+    glassMat: createPbrMaterial(scene, `${prefix}-glass`, '#1a2d3d', 0.12, 0.08, 0.32),
     interiorTrimMat: createPbrMaterial(scene, `${prefix}-interior`, '#191d24', 0.08, 0.78),
     seatFabricMat: createPbrMaterial(scene, `${prefix}-seat`, '#2b313c', 0.04, 0.86),
     crateWoodMat: createPbrMaterial(scene, `${prefix}-crate`, '#8b5e34', 0.05, 0.82),
@@ -212,6 +212,8 @@ export function createDetailedWheelAssembly(
   wheelSpinPivot.parent = steerPivot;
 
   const wheelMeshes: Mesh[] = [];
+  const rubber: Mesh[] = [];
+  const chrome: Mesh[] = [];
   const tireCount = axle.dualTires ? 2 : 1;
   const singleTireWidth = axle.dualTires ? axle.wheelWidthM * 0.46 : axle.wheelWidthM;
   const dualGap = axle.dualTires ? singleTireWidth * 0.56 : 0;
@@ -246,15 +248,13 @@ export function createDetailedWheelAssembly(
       },
       scene,
     );
-    tire.parent = wheelSpinPivot;
     tire.rotation.z = Math.PI / 2;
     tire.position.x = xOff;
     tire.material = mats.rubberMat;
-    wheelMeshes.push(tire);
-    allMeshes.push(tire);
+    rubber.push(tire);
 
     // Sculpted deep-lug off-road tread blocks around circumference
-    const lugCount = 12;
+    const lugCount = 24;
     for (let l = 0; l < lugCount; l++) {
       const ang = (l / lugCount) * Math.PI * 2;
       const tread = CreateBox(
@@ -262,20 +262,18 @@ export function createDetailedWheelAssembly(
         {
           width: singleTireWidth * 0.88,
           height: 0.045,
-          depth: 0.11,
+          depth: 0.085,
         },
         scene,
       );
-      tread.parent = wheelSpinPivot;
       tread.position.set(
         xOff,
         Math.cos(ang) * (axle.wheelRadiusM - 0.015),
         Math.sin(ang) * (axle.wheelRadiusM - 0.015),
       );
-      tread.rotation.x = -ang;
+      tread.rotation.x = ang;
       tread.material = mats.rubberMat;
-      wheelMeshes.push(tread);
-      allMeshes.push(tread);
+      rubber.push(tread);
     }
 
     // Rim + hubcap on outer tire
@@ -305,12 +303,10 @@ export function createDetailedWheelAssembly(
         },
         scene,
       );
-      hub.parent = wheelSpinPivot;
       hub.rotation.z = Math.PI / 2;
       hub.position.x = xOff + sideSign * (singleTireWidth * 0.48);
       hub.material = mats.chromeMat;
-      wheelMeshes.push(hub);
-      allMeshes.push(hub);
+      chrome.push(hub);
 
       const lugBoltCount = 8;
       for (let b = 0; b < lugBoltCount; b++) {
@@ -320,7 +316,6 @@ export function createDetailedWheelAssembly(
           { height: 0.04, diameter: 0.032, tessellation: 6 },
           scene,
         );
-        lug.parent = wheelSpinPivot;
         lug.rotation.z = Math.PI / 2;
         lug.position.set(
           xOff + sideSign * (singleTireWidth * 0.49),
@@ -328,9 +323,18 @@ export function createDetailedWheelAssembly(
           Math.sin(bAng) * (axle.wheelRadiusM * 0.36),
         );
         lug.material = mats.chromeMat;
-        wheelMeshes.push(lug);
-        allMeshes.push(lug);
+        chrome.push(lug);
       }
+    }
+  }
+
+  // Merge in wheel space before parenting so the chassis transform is applied once.
+  for (const parts of [rubber, chrome]) {
+    const merged = Mesh.MergeMeshes(parts, true);
+    for (const mesh of merged ? [merged] : parts) {
+      mesh.parent = wheelSpinPivot;
+      wheelMeshes.push(mesh);
+      allMeshes.push(mesh);
     }
   }
 
@@ -381,49 +385,53 @@ export function createDashboardWithNeedles(
 
   const dashFaceTexture = new DynamicTexture(
     `${prefix}-dash-tex`,
-    { width: 512, height: 192 },
+    { width: 1536, height: 576 },
     scene,
     true,
   );
   const ctx = dashFaceTexture.getContext() as unknown as CanvasRenderingContext2D;
-  ctx.fillStyle = '#0d1016';
+  ctx.scale(3, 3);
+  ctx.fillStyle = '#090e12';
   ctx.fillRect(0, 0, 512, 192);
 
-  const drawDial = (cx: number, cy: number, r: number, label: string, redZoneStart = 1.0) => {
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25);
-    ctx.stroke();
-
-    if (redZoneStart < 1.0) {
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 5;
+  const drawDial = (cx: number, cy: number, r: number, label: string, max: number, steps: number) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, (192 * 0.62) / (512 * 0.2));
+    for (const [radius, color] of [[r + 4, '#87919a'], [r + 2, '#20282f'], [r, '#081116']] as const) {
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(cx, cy, r - 3, Math.PI * (0.75 + 1.5 * redZoneStart), Math.PI * 2.25);
-      ctx.stroke();
+      ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+      ctx.fill();
     }
-
-    for (let i = 0; i <= 8; i++) {
-      const a = Math.PI * 0.75 + (i / 8) * Math.PI * 1.5;
-      ctx.strokeStyle = i >= 7 && redZoneStart < 1 ? '#f87171' : '#f59e0b';
-      ctx.lineWidth = i % 2 === 0 ? 3 : 1.5;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * (r - 12), cy + Math.sin(a) * (r - 12));
-      ctx.lineTo(cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3));
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 14px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(label, cx, cy + r * 0.55);
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 12px sans-serif';
+    for (let i = 0; i <= Math.floor(steps) * 4; i++) {
+      const fraction = i / (steps * 4);
+      const a = Math.PI * (0.75 + fraction * 1.5);
+      const x = Math.cos(a), y = Math.sin(a);
+      const major = i % 4 === 0;
+      ctx.strokeStyle = label === 'RPM' && fraction >= 0.85 ? '#ff623e' : '#e2eee9';
+      ctx.lineWidth = major ? 2.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x * (r - 2), y * (r - 2));
+      ctx.lineTo(x * (r - (major ? 10 : 6)), y * (r - (major ? 10 : 6)));
+      ctx.stroke();
+      if (major && r > 40 && (i % 8 === 0 || fraction === 1)) {
+        ctx.fillStyle = '#edf8f6';
+        ctx.fillText(String(Math.round(max * fraction)), x * (r - 23), y * (r - 23));
+      }
+    }
+    ctx.fillStyle = '#ffca79';
+    ctx.fillText(label, 0, r * 0.56);
+    ctx.restore();
   };
 
-  drawDial(115, 98, 66, `KM/H ${maxSpeedKmh}`);
-  drawDial(265, 98, 66, `RPM ${Math.round(redlineRpm / 100)}x`, 0.8);
-  drawDial(388, 72, 38, 'AIR PSI');
-  drawDial(462, 122, 38, 'FUEL');
+  drawDial(112, 96, 71, 'km/h', maxSpeedKmh, maxSpeedKmh / 10);
+  drawDial(268, 96, 71, 'RPM', redlineRpm, redlineRpm / 200);
+  drawDial(393, 58, 40, 'PSI', 1, 4);
+  drawDial(462, 131, 40, 'FUEL', 1, 4);
   dashFaceTexture.update();
 
   const dashFaceMat = new StandardMaterial(`${prefix}-dash-face-mat`, scene);
@@ -434,13 +442,12 @@ export function createDashboardWithNeedles(
 
   const facePlane = CreatePlane(
     `${prefix}-dash-face`,
-    { width: 0.62, height: 0.18 },
+    { width: 0.62, height: 0.2 },
     scene,
   );
   facePlane.parent = parent;
   facePlane.position.set(0, 0.025, -0.055);
-  // Face toward driver (-Z)
-  facePlane.rotation.y = Math.PI;
+  // Babylon planes already face -Z in this scene.
   facePlane.material = dashFaceMat;
   allMeshes.push(facePlane);
 
@@ -468,11 +475,12 @@ export function createDashboardWithNeedles(
     return pivot;
   };
 
-  // Plane width 0.62 maps x in [-0.31, +0.31] when facing -Z (left on screen = -x from driver POV)
-  const speedNeedle = makeNeedle('speed', -0.17, 0.02, 0.058);
-  const rpmNeedle = makeNeedle('rpm', 0.012, 0.02, 0.058);
-  const airPsiNeedle = makeNeedle('air', 0.16, 0.048, 0.034);
-  const fuelNeedle = makeNeedle('fuel', 0.245, -0.002, 0.034);
+  const dialNeedle = (name: string, x: number, y: number, length: number) =>
+    makeNeedle(name, (x / 512 - 0.5) * 0.62, 0.025 + (0.5 - y / 192) * 0.2, length);
+  const speedNeedle = dialNeedle('speed', 112, 96, 0.08);
+  const rpmNeedle = dialNeedle('rpm', 268, 96, 0.08);
+  const airPsiNeedle = dialNeedle('air', 393, 58, 0.043);
+  const fuelNeedle = dialNeedle('fuel', 462, 131, 0.043);
 
   const warningLampMat = createEmissiveMaterial(
     scene,
@@ -522,7 +530,7 @@ export function createSteeringWheelAssembly(
 
   const rim = CreateTorus(
     `${prefix}-steer-rim`,
-    { diameter: 0.42, thickness: 0.034, tessellation: 20 },
+    { diameter: 0.42, thickness: 0.034, tessellation: 40 },
     scene,
   );
   rim.parent = wheelPivot;
@@ -538,7 +546,7 @@ export function createSteeringWheelAssembly(
   hub.material = mats.interiorTrimMat;
   allMeshes.push(hub);
 
-  const spokeAngles = [Math.PI * 0.5, Math.PI * 1.18, Math.PI * 1.82];
+  const spokeAngles = [-Math.PI * 0.5, Math.PI * 0.96, Math.PI * 0.04];
   for (let i = 0; i < spokeAngles.length; i++) {
     const a = spokeAngles[i];
     const spoke = CreateBox(

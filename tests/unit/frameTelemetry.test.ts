@@ -1,0 +1,30 @@
+import { expect, it } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { PerformanceGovernor } from '../../src/engine/PerformanceGovernor.ts';
+
+it('keeps rendered counts through streaming disposal and records a genuinely empty next frame', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const camera = new FreeCamera('camera', new Vector3(0,0,-5), scene);
+  camera.setTarget(Vector3.Zero());
+  const governor = new PerformanceGovernor(engine, scene, 'webgl2');
+  const mesh = CreateBox('streamed', {}, scene);
+  scene.render();
+  governor.recordFrame(420, 2, 1);
+  const vertices = governor.getTelemetry().activeVertices;
+  expect(vertices).toBeGreaterThan(0);
+  mesh.dispose();
+  scene.freeActiveMeshes();
+  expect(governor.getTelemetry().activeVertices).toBe(vertices);
+  expect(governor.getTelemetry().frameMs).toBe(420);
+  scene.render();
+  governor.recordFrame(16, 1, 0);
+  expect(governor.getTelemetry().activeVertices).toBe(0);
+  governor.dispose();
+  scene.dispose();
+  engine.dispose();
+});

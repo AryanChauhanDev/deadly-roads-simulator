@@ -25,6 +25,7 @@ import { ScriptedDispatcherSystem } from './ScriptedDispatcherSystem.ts';
 import { TrafficAISystem, type PlayerTrafficContext } from './TrafficAISystem.ts';
 
 export interface LivingWorldEngineOptions {
+  groundHeight?: (x: number, z: number) => number;
   scene: Scene | null;
   roadGraph: IRoadGraphQuery;
   eventBus: EventBus;
@@ -104,6 +105,7 @@ export class LivingWorldEngine implements IAICollisionProbe {
       options.eventBus,
       config,
       options.initialOriginOffset,
+      options.groundHeight,
     );
     this.dispatcher = new ScriptedDispatcherSystem(
       options.roadGraph,

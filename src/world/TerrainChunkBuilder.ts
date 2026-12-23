@@ -107,6 +107,7 @@ export class TerrainChunkBuilder {
     const edges: number[] = [], indices: number[] = [];
     let minY = Infinity;
     let maxY = -Infinity;
+    const outcrops: number[] = [];
     const vertex = (wx: number, wz: number) => {
         const vIdx = edges.length;
         const info = this.heightField.sampleSurfaceInfo(wx, wz);
@@ -119,8 +120,9 @@ export class TerrainChunkBuilder {
         positions[vIdx * 3 + 1] = wy - worldCenter.y;
         positions[vIdx * 3 + 2] = wz - worldCenter.z;
 
-        uvs[vIdx * 2] = wx / 150;
-        uvs[vIdx * 2 + 1] = (wz + wy * 0.44) / 150;
+        // World-space alignment keeps the texture continuous across chunk seams.
+        uvs[vIdx * 2] = (wx - wy * 0.63) / 108;
+        uvs[vIdx * 2 + 1] = (wz + wy * 0.48) / 108;
 
         // Vertex color splatting: road surface vs rock wall vs alpine tundra/snow
         const n = fbm2D(wx * 0.045, wz * 0.045, 2) * 0.08;
@@ -153,14 +155,24 @@ export class TerrainChunkBuilder {
           const hDz = this.heightField.sampleGroundHeight(wx, wz + 2.5) - wy;
           const slopeApprox = Math.hypot(hDx, hDz) / 2.5;
 
+          // Anchor exposed strata to actual terrain vertices on the uphill
+          // bank. Keep the full road shoulder and the valley side clear.
+          if (lodLevel === 0 && info.distToRoadEdgeM > 2.4 && info.distToRoadEdgeM < 14 &&
+              wy > info.roadY + 1 && slopeApprox > 0.8 && wx < maxX && wz < maxZ) {
+            outcrops.push(vIdx);
+          }
           const snowMask = clamp01((wy - 3440) / 260) * clamp01(1.15 - slopeApprox * 0.75);
           const grassMask =
             clamp01(1 - slopeApprox * 1.35) * clamp01(1 - (wy - 3320) / 380) * clamp01(info.distToRoadEdgeM / 3.0);
 
           // Base dark Himalayan schist rock
-          r = 0.36 + n * 0.7;
-          g = 0.35 + n * 0.7;
-          b = 0.34 + n * 0.7;
+          const fault = fbm2D(wx * 0.23, wz * 0.23, 2);
+          const layer = Math.sin(wy * 2.1 + wx * 0.38 + wz * 0.25 + fault * 2);
+          const seam = Math.max(0, layer - 0.58) * 0.26;
+          const stone = 0.31 + n * 1.5 + fault * 0.22 - seam;
+          r = stone + 0.04 * layer;
+          g = stone;
+          b = stone - 0.025 * layer;
 
           // Blend alpine lichen/grass on gentler slopes
           if (grassMask > 0.01) {
@@ -182,7 +194,10 @@ export class TerrainChunkBuilder {
         colors[vIdx * 4 + 2] = clamp01(b);
         colors[vIdx * 4 + 3] = 1.0;
         if (info.isRoad) {
-          const tint = 1 + 0.12 * fbm2D(wx * 2, wz * 2, 2);
+          // Compacted wheel paths on loose surfaces follow the sampled centre line.
+          const track = Math.max(0, 1 - Math.abs((info.roadCenterDistanceM ?? 0) - 0.96) / 0.46);
+          const loose = info.surface === 'gravel' || info.surface === 'mud';
+          const tint = 1 + 0.24 * fbm2D(wx * 2, wz * 2, 2) - (loose ? 0.29 * track : 0);
           colors[vIdx * 4] *= 1.65 * tint;
           colors[vIdx * 4 + 1] *= 1.46 * tint;
           colors[vIdx * 4 + 2] *= 1.24 * tint;
@@ -292,7 +307,7 @@ export class TerrainChunkBuilder {
         worldCenter,
         mesh,
         lodLevel as 0 | 1,
-        vegetationDensity,
+        vegetationDensity, positions, edges, outcrops,
       );
       childMeshes.push(...propMeshes);
     }
@@ -374,6 +389,9 @@ export class TerrainChunkBuilder {
     parent: Mesh,
     lodLevel: 0 | 1,
     vegetationDensity: number,
+    positions: number[],
+    edges: number[],
+    outcrops: number[],
   ): Mesh[] {
     const created: Mesh[] = [];
     const seed = ((gridX * 73856093) ^ (gridZ * 19349663) ^ 0x5f3759df) | 0;
@@ -437,7 +455,7 @@ export class TerrainChunkBuilder {
       const wx = minX + 3 + rng() * (sizeM - 6);
       const wz = minZ + 3 + rng() * (sizeM - 6);
       const info = this.heightField.sampleSurfaceInfo(wx, wz);
-      if (info.isRoad || info.distToRoadEdgeM < 4.2) continue;
+      if (info.isRoad || info.distToRoadEdgeM < 4.2 || info.height < info.roadY - 3) continue;
 
       const scale = 0.65 + rng() * 1.75;
       const mat = Matrix.Compose(
@@ -493,18 +511,49 @@ export class TerrainChunkBuilder {
       created.push(shrub);
     }
 
+    // Vary slab proportions and bedding angle in clusters. Reuse the
+    // boulder batch and upload the transforms in one buffer per chunk.
+    const rockRng = seededRandom(seed ^ 0x54a6);
+    const stride = Math.max(1, Math.ceil(outcrops.length / (120 * density)));
+    for (let i = 0; i < outcrops.length; i += stride) {
+      const v = outcrops[i];
+      const x = positions[v*3], y = positions[v*3+1], z = positions[v*3+2];
+      const size = Math.min(edges[v] * 0.58, 0.48 + rockRng() * 2.1);
+      const bedding = 0.26 + Math.sin((z + chunkCenter.z) * 0.08) * 0.22;
+      boulderMatrices.push(Matrix.Compose(
+        new Vector3(size, size * (0.24 + rockRng()*0.46), size * (0.7 + rockRng()*0.65)),
+        Quaternion.FromEulerAngles(bedding, rockRng()*1.3, -0.22 + rockRng()*0.4),
+        new Vector3(x, y - size * 0.17, z),
+      ));
+    }
     if (boulderMatrices.length > 0) {
-      const boulder = MeshBuilder.CreatePolyhedron(
+      const boulder = MeshBuilder.CreateIcoSphere(
         `${prefix}_boulders`,
-        { type: 1, size: 0.85 },
+        { radius: 0.88, subdivisions: lodLevel === 0 ? 3 : 2, flat: false },
         this.scene,
       );
+      const rock = VertexData.ExtractFromMesh(boulder);
+      const points = rock.positions!;
+      const tones = new Float32Array(points.length / 3 * 4);
+      for (let j = 0; j < points.length; j += 3) {
+        const x = points[j], y = points[j+1], z = points[j+2];
+        const split = Math.sin(x*11 + y*7 + z*6) * Math.cos(z*9 - y*4);
+        const scale = 0.94 + 0.19 * split + 0.07 * Math.sin(x*23 + z*14);
+        points[j] = x * scale + y * 0.14;
+        points[j+1] = clamp(y * scale, -0.62, 0.64) + x * 0.12;
+        points[j+2] = z * scale;
+        const tone = 0.72 + 0.25 * split + y * 0.14;
+        tones.set([tone, tone * 0.96, tone * 0.9, 1], j / 3 * 4);
+      }
+      rock.colors = tones;
+      VertexData.ComputeNormals(points, rock.indices!, rock.normals!);
+      rock.applyToMesh(boulder);
       boulder.material = this.materials.boulderMaterial;
       boulder.parent = parent;
       boulder.isPickable = false;
-      for (const m of boulderMatrices) {
-        boulder.thinInstanceAdd(m);
-      }
+      const transforms = new Float32Array(boulderMatrices.length * 16);
+      boulderMatrices.forEach((matrix, index) => matrix.copyToArray(transforms, index * 16));
+      boulder.thinInstanceSetBuffer('matrix', transforms, 16, true);
       created.push(boulder);
     }
 

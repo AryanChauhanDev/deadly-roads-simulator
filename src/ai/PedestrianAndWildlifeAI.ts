@@ -1,3 +1,4 @@
+import { walkCycle } from './MountainWalker.ts';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { EventBus } from '../engine/EventBus.ts';
@@ -26,6 +27,10 @@ interface PedestrianAgent {
   yawRad: number;
   patrolOffset: Vec3;
   patrolPhase: number;
+  footingRetryS: number;
+  lastFooting: Vec3;
+  stridePhase: number;
+  swing: number;
   state: PedestrianState;
   fleeDir: Vec3;
   fleeTimerS: number;
@@ -46,7 +51,7 @@ interface WildlifeAgent {
 }
 
 const VILLAGE_NODE_IDS = ['node-baltal-depot', 'node-mid-shelter', 'node-summit-village'];
-const JACKET_COLORS = ['#dc2626', '#d97706', '#2563eb', '#059669', '#9333ea', '#ca8a04'];
+const JACKET_COLORS = ['#954733', '#ac712b', '#335975', '#456451', '#554752', '#826039'];
 const DEFAULT_CONFIG = aiConfigJson as AIConfigSpec;
 
 export interface PedestrianWildlifeContext {
@@ -73,6 +78,7 @@ export class PedestrianAndWildlifeAI {
     eventBus?: EventBus,
     config: AIConfigSpec = DEFAULT_CONFIG,
     initialOriginOffset?: Vec3,
+    private readonly groundHeight?: (x: number, z: number) => number,
   ) {
     this.scene = scene;
     this.roadGraph = roadGraph;
@@ -150,7 +156,11 @@ export class PedestrianAndWildlifeAI {
         }
       }
 
-      if (p.state === 'fleeing') {
+      const oldX = p.worldPos.x, oldZ = p.worldPos.z;
+      if (p.footingRetryS > 0) {
+        p.footingRetryS = Math.max(0, p.footingRetryS - safeDt);
+        p.state = 'idle';
+      } else if (p.state === 'fleeing') {
         const speedMs = 2.9;
         const distFromHome = vec3Distance(p.worldPos, p.homePos);
         if (distFromHome < 12) {
@@ -158,7 +168,6 @@ export class PedestrianAndWildlifeAI {
           p.worldPos.z += p.fleeDir.z * speedMs * safeDt;
         }
         p.yawRad = Math.atan2(p.fleeDir.x, p.fleeDir.z);
-        this.animateLimbs(p.bundle, this.clockS * 9.5, 0.55);
       } else {
         p.patrolPhase += safeDt * 0.48;
         const cycle = Math.sin(p.patrolPhase);
@@ -175,9 +184,34 @@ export class PedestrianAndWildlifeAI {
           p.worldPos.z += (dz / dist) * step;
           p.yawRad = Math.atan2(dx, dz);
         }
-        this.animateLimbs(p.bundle, this.clockS * 4.2, moving ? 0.32 : 0.02);
       }
 
+      // Probe by distance, not every fixed tick. Stop at steep drops instead
+      // of walking off a shelf at the village's original elevation.
+      const footing = p.lastFooting;
+      const span = Math.hypot(p.worldPos.x - footing.x, p.worldPos.z - footing.z);
+      if (this.groundHeight && span >= (playerDist < 70 ? 0.12 : 0.6)) {
+        const height = this.groundHeight(p.worldPos.x, p.worldPos.z);
+        if (Math.abs(height - footing.y) > span * 0.8 + 0.06) {
+          p.worldPos.x = oldX;
+          p.worldPos.z = oldZ;
+          p.footingRetryS = 0.5;
+          p.patrolPhase = Math.PI - p.patrolPhase;
+          p.fleeTimerS = 0;
+          p.state = 'idle';
+        } else {
+          footing.x = p.worldPos.x;
+          footing.z = p.worldPos.z;
+          footing.y = height;
+        }
+      }
+      p.worldPos.y += (footing.y - p.worldPos.y) * (1 - Math.exp(-20 * safeDt));
+      const travelled = Math.hypot(p.worldPos.x - oldX, p.worldPos.z - oldZ);
+      const stride = p.state === 'fleeing' ? 1.86 : 1.16;
+      p.stridePhase = (p.stridePhase + travelled * 2 * Math.PI / stride) % (2 * Math.PI);
+      const target = Math.min(0.55, travelled / safeDt * 0.29);
+      p.swing += (target - p.swing) * (1 - Math.exp(-12 * safeDt));
+      if (p.bundle) walkCycle(p.bundle, p.stridePhase, p.swing);
       this.syncBundleTransform(p.bundle, p.worldPos, p.yawRad);
     }
 
@@ -294,6 +328,7 @@ export class PedestrianAndWildlifeAI {
           z: node.position.z + sample.right.z * latOffset + sample.tangent.z * alongOffset,
         };
 
+        if (this.groundHeight) homePos.y = this.groundHeight(homePos.x, homePos.z);
         const jacket = JACKET_COLORS[(counter - 1) % JACKET_COLORS.length];
         const bundle = this.meshFactory
           ? this.meshFactory.createPedestrianMesh(id, jacket)
@@ -310,6 +345,9 @@ export class PedestrianAndWildlifeAI {
             y: 0,
             z: sample.tangent.z * 3.5,
           },
+          footingRetryS: 0,
+          lastFooting: { ...homePos },
+          swing: 0, stridePhase: counter * 1.5,
           patrolPhase: counter * 1.15,
           state: 'walking',
           fleeDir: { x: sideSign * sample.right.x, y: 0, z: sideSign * sample.right.z },

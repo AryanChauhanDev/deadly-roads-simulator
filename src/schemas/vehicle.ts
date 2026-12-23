@@ -102,6 +102,7 @@ export interface VehicleDamageState {
   components: Record<DamageComponentId, number>;
   brakeHeatPct: number;
   airPressurePsi: number;
+  detachedParts?: string[];
   deformHits: VehicleDeformHit[];
 }
 

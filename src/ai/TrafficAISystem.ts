@@ -29,6 +29,8 @@ import {
 } from './AIMeshFactory.ts';
 import {
   PassingBayNegotiator,
+  sharedBaySlot,
+  computeBayLateralOffset,
   signedSegmentDistanceM,
   type NegotiableAgentState,
   type OncomingTarget,
@@ -168,7 +170,7 @@ export class TrafficAISystem implements IAICollisionProbe {
       vec3Dot(vec3Sub(player.worldPos, playerSample.worldPos), playerSample.right);
     const playerInPassingBay =
       player.inPassingBay ??
-      (playerSample.isPassingBay || Math.abs(playerLateralOffsetM) >= 1.6);
+      (playerSample.isPassingBay && Math.abs(playerLateralOffsetM) >= 1.6);
 
     const weatherSpeedMult = this.computeWeatherSpeedMultiplier(weather);
     const isDarkOrLowVis =
@@ -265,6 +267,52 @@ export class TrafficAISystem implements IAICollisionProbe {
         hornActive = conflictDecision.hornActive;
       }
 
+      // A shared turnout is a low-speed parking manoeuvre. Keep normal
+      // platoon spacing everywhere else, including undersized turnouts.
+      // A stopped follower can block a reversing leader before the follower
+      // itself detects the oncoming vehicle. Join only if both fit.
+      if (!rockfallDecision.handled && agent.state === 'cruising' && !agent.targetBayId) {
+        const leader = sameDirPeers.find(p => p.gapAheadM > 0 && p.gapAheadM < 30 &&
+          p.agent.state === 'reversing_to_bay')?.agent;
+        const turnout = leader && seg.passingBays.find(b => b.id === leader.targetBayId);
+        if (turnout && sharedBaySlot(turnout, agent, this.agents) !== null) {
+          const distance = signedSegmentDistanceM(seg.lengthM, agent.sNorm, turnout.sNorm, agent.direction);
+          // A follower already on the standing area may need to back
+          // farther than the midpoint to leave room for the queue.
+          if (distance <= turnout.lengthM * 0.3 && distance >= -turnout.lengthM) {
+            agent.targetBayId = turnout.id;
+            agent.targetBaySNorm = turnout.sNorm;
+            agent.targetBaySegmentId = seg.id;
+            agent.targetBayWidthM = turnout.bayWidthM;
+            agent.targetBaySide = turnout.side;
+            agent.state = 'reversing_to_bay';
+          }
+        }
+      }
+      const bay = !rockfallDecision.handled && agent.targetBayId &&
+        (agent.state === 'reversing_to_bay' || agent.state === 'waiting_in_bay')
+        ? seg.passingBays.find(b => b.id === agent.targetBayId) : undefined;
+      const slot = bay ? sharedBaySlot(bay, agent, this.agents) : null;
+      if (bay && slot !== null) {
+        agent.targetBaySNorm = bay.sNorm + slot / seg.lengthM;
+        const remaining = (agent.sNorm - agent.targetBaySNorm) * seg.lengthM * agent.direction;
+        if (remaining > 0.25) {
+          reversing = true;
+          agent.state = 'reversing_to_bay';
+          targetSpeedMs = Math.min(3.8, remaining * 1.2);
+          braking = true;
+          hazardLights = true;
+        } else {
+          agent.state = 'waiting_in_bay';
+          reversing = false;
+          targetSpeedMs = 0;
+          braking = true;
+        }
+        if (sample.activeBayId === bay.id) {
+          targetLat = computeBayLateralOffset(sample, bay.side, bay.bayWidthM, agent.widthM);
+        }
+      }
+
       // 3. Apply >= 18 m AI-vs-AI platoon spacing
       const forwardPeers = sameDirPeers.filter((p) => p.gapAheadM > 0);
       if (!reversing && forwardPeers.length > 0) {
@@ -282,11 +330,29 @@ export class TrafficAISystem implements IAICollisionProbe {
         const behindPeer = sameDirPeers.find(
           (p) =>
             p.gapAheadM < 0 &&
-            Math.abs(p.gapAheadM) < (agent.lengthM + p.agent.lengthM) * 0.5 + 8,
+            Math.abs(p.gapAheadM) < (agent.lengthM + p.agent.lengthM) * 0.5 +
+              (slot !== null && p.agent.targetBayId === agent.targetBayId
+                ? 0.8 + agent.speedMs ** 2 / (2 * 9.5) : 8),
         );
         if (behindPeer) {
           targetSpeedMs = 0;
           braking = true;
+        }
+      }
+
+      // Same-heading traffic follows the player instead of negotiating
+      // an oncoming pass. Keep bumper clearance even when backing up.
+      if (player.segmentId === agent.segmentId && player.direction === agent.direction &&
+          !playerInPassingBay) {
+        const gap = signedSegmentDistanceM(seg.lengthM, agent.sNorm, player.sNorm, agent.direction);
+        const clearance = Math.abs(gap) - (agent.lengthM + (player.lengthM ?? 8.2)) / 2;
+        if (reversing ? gap < 0 : gap > 0) {
+          const buffer = reversing ? 3 : this.config.platoonFollowDistanceM;
+          const safeSpeed = Math.max(0, (clearance - buffer) / 1.5);
+          if (targetSpeedMs > safeSpeed) {
+            targetSpeedMs = safeSpeed;
+            braking = true;
+          }
         }
       }
 
@@ -697,7 +763,8 @@ export class TrafficAISystem implements IAICollisionProbe {
         player.sNorm,
         agent.direction,
       );
-      if (dist >= -agent.lengthM && dist <= this.config.conflictDetectionDistanceM + 15) {
+      if (player.direction !== agent.direction &&
+          dist >= -(agent.lengthM + (player.lengthM ?? 8.2)) * 0.5 - 3 && dist <= this.config.conflictDetectionDistanceM + 15) {
         bestDistM = dist;
         bestTarget = {
           id: 'player',
@@ -721,6 +788,8 @@ export class TrafficAISystem implements IAICollisionProbe {
       const aheadNodeId = agent.direction === 1 ? seg.toNodeId : seg.fromNodeId;
       if (
         playerSeg &&
+        (player.direction === undefined ||
+          (player.direction === 1 ? playerSeg.toNodeId : playerSeg.fromNodeId) === aheadNodeId) &&
         distToNodeM <= this.config.conflictDetectionDistanceM &&
         (playerSeg.fromNodeId === aheadNodeId || playerSeg.toNodeId === aheadNodeId)
       ) {
@@ -771,8 +840,7 @@ export class TrafficAISystem implements IAICollisionProbe {
           speedMs: other.speedMs,
           lateralOffsetM: other.lateralOffsetM,
           inPassingBay:
-            other.state === 'waiting_in_bay' ||
-            other.lastClosestSample.isPassingBay ||
+            other.lastClosestSample.isPassingBay &&
             Math.abs(other.lateralOffsetM) >= 1.6,
           isYieldingOrReversing:
             other.state === 'yielding_to_bay' ||

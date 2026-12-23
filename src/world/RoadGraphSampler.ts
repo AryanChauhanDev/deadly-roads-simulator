@@ -289,10 +289,20 @@ export class RoadGraphSampler implements IRoadGraphQuery {
       }
     }
 
-    // Fall back to full graph scan when no hint or vehicle is far from hinted segment (> 25m)
-    if (!bestSegment || bestDistSq > 25 * 25) {
+    // Near a fork the hinted branch can still be metres from the actual
+    // path. Compare connected roads, retaining the hint on exact ties.
+    const radiusM = 25;
+    const fullScan = !bestSegment || bestDistSq > radiusM ** 2;
+    const start = bestSegment && bestSNorm * bestSegment.actualLengthM <= radiusM
+      ? bestSegment.segment.fromNodeId : undefined;
+    const end = bestSegment && (1 - bestSNorm) * bestSegment.actualLengthM <= radiusM
+      ? bestSegment.segment.toNodeId : undefined;
+    if (fullScan || start !== undefined || end !== undefined) {
       for (const segData of this.segmentOrder) {
-        if (segData.segment.id === hintSegmentId) continue;
+        const { id, fromNodeId, toNodeId } = segData.segment;
+        if (id === hintSegmentId) continue;
+        if (!fullScan && fromNodeId !== start && toNodeId !== start &&
+            fromNodeId !== end && toNodeId !== end) continue;
         const res = this.findClosestOnSegment(segData, worldPos);
         if (res.distSq < bestDistSq) {
           bestDistSq = res.distSq;
@@ -574,7 +584,9 @@ export class RoadGraphSampler implements IRoadGraphQuery {
         const halfSpanNorm = (bay.lengthM * 0.5) / actualLengthM;
         const dist = Math.abs(sNorm - bay.sNorm);
         if (dist <= halfSpanNorm) {
-          const factor = Math.cos((dist / halfSpanNorm) * (Math.PI * 0.5));
+          // A level standing area for long vehicles with smooth entry/exit tapers.
+          const taper = Math.max(0, (dist / halfSpanNorm - 0.6) / 0.4);
+          const factor = Math.cos(taper * Math.PI * 0.5);
           const bell = factor * factor;
           const bayWidth = baseWidth + Math.max(0, bay.bayWidthM - baseWidth) * bell;
           if (bayWidth > widthM) {

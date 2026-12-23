@@ -1,5 +1,5 @@
 import React from 'react';
-import type { MissionRating, MissionSpec, SaveGameV1, VehicleSpec } from '../schemas/index.ts';
+import type { MissionSpec, SaveGameV1, VehicleSpec } from '../schemas/index.ts';
 
 export interface MainMenuProps {
   saveGame: SaveGameV1;
@@ -10,11 +10,6 @@ export interface MainMenuProps {
   onStartMission: (missionId: string) => void;
   onOpenGarage: () => void;
   onOpenSettings: () => void;
-}
-
-function getRatingClass(rating: MissionRating | undefined): string {
-  if (!rating) return 'dr-rating-pill';
-  return `dr-rating-pill rating-${rating}`;
 }
 
 export const MainMenu: React.FC<MainMenuProps> = ({
@@ -49,216 +44,89 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     ? Math.round(saveGame.vehicleFuelPct[selectedVehicle.id] ?? 100)
     : 100;
 
+  const [panel, setPanel] = React.useState<'controls' | 'rig' | null>(null);
+  const detailsTrigger = React.useRef<HTMLButtonElement | null>(null);
+  const closePanel = () => {
+    setPanel(null);
+    detailsTrigger.current?.focus();
+  };
+  const routes = [
+    { id: cargoId, test: 'btn-mission-cargo', type: 'cargo', name: cargoMission?.title ?? "Baltal Supply Run",
+      label: 'Truck', reward: cargoMission?.rewardCredits ?? 0, rating: cargoRating },
+    { id: passengerId, test: 'btn-mission-passenger', type: 'passenger', name: passengerMission?.title ?? "Zoji Ridge Express",
+      label: 'Bus', reward: passengerMission?.rewardCredits ?? 0, rating: passengerRating },
+    { id: freeRoamId, test: 'btn-free-roam', type: 'free', name: 'Free Roam',
+      label: 'Explore', reward: 0, rating: freeRoamCompleted ? '✓' : undefined },
+  ];
+  const bindings = [
+    ['W / S', 'Throttle / brake'], ['A / D', 'Steering'], ['Space', 'Parking brake'],
+    ['C', 'Camera'], ['G', 'Bus doors'], ['R', 'Recovery'], ['H', 'Horn'],
+    ['Shift H', 'Hide HUD'], ['F', 'Headlights'], ['V', 'Wipers'], ['Q / E', 'Signals'],
+    ['Z', 'Hazards'], ['L / X', 'Low range / diff lock'], ['U', 'AWD'],
+    ['B', 'Retarder'], [', / .', 'Shift gear'], ['T', 'Driving side'], ['F9', 'Inspector'],
+  ];
   return (
-    <div className="dr-menu-overlay" role="dialog" aria-modal="true" aria-label="Main Menu">
-      <div className="dr-menu-shell">
-        <header className="dr-menu-header">
-          <div>
-            <div className="dr-menu-kicker">Himalayan Vertical Slice · Zoji La Corridor</div>
-            <h1 className="dr-menu-title">DEADLY ROADS: WORLD TRUCK &amp; BUS SIMULATOR</h1>
-            <p className="dr-menu-subtitle">
-              5.1 km single-lane cliff corridor · Passing bays, rockfalls &amp; dynamic monsoon hazards
-            </p>
-          </div>
-
-          <div className="dr-menu-status-strip">
-            <div className="dr-stat-chip">
-              <span className="dr-stat-chip-label">Credits</span>
-              <span className="dr-stat-chip-value amber dr-mono" data-testid="menu-credits">
-                {saveGame.credits.toLocaleString()} CR
-              </span>
-            </div>
-            {selectedVehicle && (
-              <div className="dr-stat-chip" data-testid="menu-selected-vehicle">
-                <span className="dr-stat-chip-label">Active Rig</span>
-                <span className="dr-stat-chip-value">
-                  {selectedVehicle.name}{' '}
-                  <span className="dr-badge dr-badge-amber">
-                    {selectedVehicle.category.toUpperCase()} · {selectedVehicle.drivetrain}
-                  </span>
-                </span>
-              </div>
-            )}
-          </div>
+    <div className="dr-menu-overlay" role="dialog" aria-modal="true" aria-label="Main Menu"
+      onKeyDown={event => {
+        if (panel && event.key === 'Escape') {
+          event.stopPropagation();
+          closePanel();
+        }
+      }}>
+      <div className="dr-launch">
+        <header className="dr-launch-top">
+          <span><svg width="38" height="23" viewBox="0 0 38 23" aria-hidden="true">
+            <path fill="currentColor" d="M0 22 14 2l5 7 5-8 14 21H25l-6-8-5 8H0Zm8-4h4l5-6-3-4Zm14-6 5 6h4l-7-10Z"/>
+          </svg> Zoji La <i/> Himalayas</span>
+          <strong data-testid="menu-credits">{saveGame.credits.toLocaleString()} CR</strong>
         </header>
-
-        <section className="dr-menu-actions-col" aria-label="Expedition Modes">
-          <div className="dr-menu-section-label">
-            {isPausedInGame ? 'Paused · Resume or Switch Mission' : 'Launch Expedition'}
-          </div>
-
-          <button
-            type="button"
-            className="dr-mission-card-btn primary"
-            data-testid="btn-continue"
-            onClick={onContinue}
-          >
-            <div>
-              <div className="dr-mission-card-title">
-                {isPausedInGame ? 'Resume Drive' : 'Continue Journey'}
-              </div>
-              <div className="dr-mission-card-sub">
-                Resume saved pose on <span className="dr-mono">{saveGame.playerPose.segmentId}</span>{' '}
-                · {selectedVehicle?.name ?? saveGame.selectedVehicleId}
-              </div>
-            </div>
-            <span className="dr-badge dr-badge-amber">
-              {isPausedInGame ? 'RESUME' : 'SAVED'}
-            </span>
+        <div className="dr-launch-title">
+          <h1>DEADLY<br/><em>ROADS</em></h1>
+          <span>World Truck &amp; Bus Simulator</span>
+        </div>
+        <section className="dr-launch-routes" aria-label="Expedition modes">
+          <button className="dr-launch-drive" data-testid="btn-continue" onClick={onContinue}>
+            {isPausedInGame ? 'Resume drive' : 'Continue journey'} <b aria-hidden="true">❯❯</b>
           </button>
-
-          <button
-            type="button"
-            className="dr-mission-card-btn"
-            data-testid="btn-mission-cargo"
-            onClick={() => onStartMission(cargoId)}
-          >
-            <div>
-              <div className="dr-mission-card-title">
-                Cargo Mission ({cargoMission?.title ?? 'Baltal Supply Run'})
-              </div>
-              <div className="dr-mission-card-sub">
-                {cargoMission?.subtitle ?? 'Heavy Cargo Convoy to Gompa Summit'} ·{' '}
-                <span className="dr-mono">+{cargoMission?.rewardCredits ?? 1800} CR</span>
-              </div>
-            </div>
-            <span
-              className={getRatingClass(cargoRating)}
-              title={cargoRating ? `Best Rating: ${cargoRating}` : 'Not completed yet'}
-              data-testid="rating-cargo"
-            >
-              {cargoRating ?? '—'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="dr-mission-card-btn"
-            data-testid="btn-mission-passenger"
-            onClick={() => onStartMission(passengerId)}
-          >
-            <div>
-              <div className="dr-mission-card-title">
-                Passenger Bus Mission ({passengerMission?.title ?? 'Zoji Ridge Express'})
-              </div>
-              <div className="dr-mission-card-sub">
-                {passengerMission?.subtitle ?? 'Scheduled High-Pass Passenger Coach'} ·{' '}
-                <span className="dr-mono">+{passengerMission?.rewardCredits ?? 2100} CR</span>
-              </div>
-            </div>
-            <span
-              className={getRatingClass(passengerRating)}
-              title={passengerRating ? `Best Rating: ${passengerRating}` : 'Not completed yet'}
-              data-testid="rating-passenger"
-            >
-              {passengerRating ?? '—'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="dr-mission-card-btn"
-            data-testid="btn-free-roam"
-            onClick={() => onStartMission(freeRoamId)}
-          >
-            <div>
-              <div className="dr-mission-card-title">Free Roam</div>
-              <div className="dr-mission-card-sub">
-                {freeRoamMission?.subtitle ?? 'Open Expedition & Hazard Practice'} · Dynamic weather
-                &amp; bypasses
-              </div>
-            </div>
-            <span className="dr-badge">
-              {freeRoamCompleted ? 'CLEARED' : 'OPEN'}
-            </span>
-          </button>
+          <div className="dr-launch-caption">New expedition <i/> 5.1 km</div>
+          {routes.map((route, i) => (
+            <button key={route.id} className="dr-launch-route" data-testid={route.test}
+              onClick={() => onStartMission(route.id)}>
+              <small>0{i+1}</small>
+              <span>{route.name}<small>{route.label}{route.reward ? ' · +' + route.reward.toLocaleString() + ' CR' : ' · Open route'}</small></span>
+              <b data-testid={'rating-' + route.type}>{route.rating ?? '›'}</b>
+            </button>
+          ))}
         </section>
-
-        <aside className="dr-menu-side-col" aria-label="Fleet and Controls">
-          <div className="dr-menu-utility-row">
-            <button
-              type="button"
-              className="dr-btn dr-btn-amber-outline"
-              data-testid="btn-open-garage"
-              onClick={onOpenGarage}
-            >
-              Garage &amp; Upgrades
-            </button>
-            <button
-              type="button"
-              className="dr-btn"
-              data-testid="btn-open-settings"
-              onClick={onOpenSettings}
-            >
-              Settings
-            </button>
-          </div>
-
-          <div className="dr-menu-info-card">
-            <div className="dr-row-between">
-              <span className="dr-menu-section-label">Active Fleet Condition</span>
-              <span className="dr-badge dr-badge-amber">
-                {saveGame.vehicleCustomizations[saveGame.selectedVehicleId]?.driveHand ?? 'RHD'}
-              </span>
-            </div>
-            {selectedVehicle ? (
-              <>
-                <div style={{ fontWeight: 700, fontSize: '0.95em' }}>{selectedVehicle.name}</div>
-                <div style={{ fontSize: '0.79em', color: 'var(--dr-text-muted)', lineHeight: 1.4 }}>
-                  {selectedVehicle.description}
-                </div>
-                <div className="dr-kv-grid dr-mono" style={{ fontSize: '0.8em' }}>
-                  <div className="dr-kv-cell">
-                    Power: <strong>{selectedVehicle.powerHp} HP</strong>
-                  </div>
-                  <div className="dr-kv-cell">
-                    Torque: <strong>{selectedVehicle.torqueNm} Nm</strong>
-                  </div>
-                  <div className="dr-kv-cell">
-                    Integrity: <strong>{selectedHealthPct}%</strong>
-                  </div>
-                  <div className="dr-kv-cell">
-                    Fuel: <strong>{selectedFuelPct}%</strong>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div style={{ fontSize: '0.82em', color: 'var(--dr-text-muted)' }}>
-                No vehicle selected.
-              </div>
-            )}
-          </div>
-
-          <div className="dr-menu-info-card">
-            <div className="dr-menu-section-label">Keybindings</div>
-            <div className="dr-menu-controls-hint">
-              <div>
-                <span className="dr-kbd">W/S</span> Throttle / Brake
-              </div>
-              <div>
-                <span className="dr-kbd">A/D</span> Steer
-              </div>
-              <div>
-                <span className="dr-kbd">Space</span> Park Brake
-              </div>
-              <div>
-                <span className="dr-kbd">L / X</span> 4L / Diff Lock
-              </div>
-              <div>
-                <span className="dr-kbd">B / , .</span> Retarder / Gear
-              </div>
-              <div>
-                <span className="dr-kbd">C / H</span> Camera / Hide HUD
-              </div>
-              <div>
-                <span className="dr-kbd">R / F9</span> Recovery / AI Debug
-              </div>
-              <div>
-                <span className="dr-kbd">F / G</span> Lights / Bus Doors
-              </div>
-            </div>
-          </div>
-        </aside>
+        {selectedVehicle && <button className="dr-launch-vehicle" data-testid="menu-selected-vehicle"
+          aria-expanded={panel === 'rig'} onClick={e => {
+            detailsTrigger.current = e.currentTarget;
+            setPanel(panel === 'rig' ? null : 'rig');
+          }}>
+          <small>{selectedVehicle.drivetrain} &nbsp; / &nbsp; {selectedVehicle.category}</small>
+          <strong>{selectedVehicle.name} <b>+</b></strong>
+          <span>Fuel {selectedFuelPct}% &nbsp; · &nbsp; Condition {selectedHealthPct}%</span>
+        </button>}
+        <nav aria-label="Tools">
+          <button data-testid="btn-open-garage" onClick={onOpenGarage}>Garage</button>
+          <button data-testid="btn-open-settings" onClick={onOpenSettings}>Settings</button>
+          <button aria-expanded={panel === 'controls'} onClick={e => {
+            detailsTrigger.current = e.currentTarget;
+            setPanel(panel === 'controls' ? null : 'controls');
+          }}>Controls</button>
+        </nav>
+        {panel && <section className="dr-launch-panel" aria-label="Details">
+          <button autoFocus onClick={closePanel} aria-label="Close details">×</button>
+          {panel === 'controls' ? <>
+            <h2>Driver controls</h2>
+            <div className="dr-launch-keys">{bindings.map(([key, label]) =>
+              <div key={key}><kbd>{key}</kbd> {label}</div>)}</div>
+          </> : selectedVehicle && <>
+            <h2>{selectedVehicle.name}</h2>
+            <p>{selectedVehicle.description}</p>
+            <strong>{selectedVehicle.powerHp} HP · {selectedVehicle.torqueNm} Nm · {saveGame.vehicleCustomizations[selectedVehicle.id]?.driveHand ?? selectedVehicle.defaultDriveHand}</strong>
+          </>}
+        </section>}
       </div>
     </div>
   );

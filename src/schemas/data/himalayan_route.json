@@ -148,7 +148,15 @@
           "sNorm": 0.72,
           "side": "wall",
           "bayWidthM": 7.1,
-          "lengthM": 32
+          "lengthM": 40
+        },
+        {
+          "id": "bay-m2-west",
+          "segmentId": "seg-main-02",
+          "sNorm": 0.98,
+          "side": "wall",
+          "bayWidthM": 7.2,
+          "lengthM": 30
         }
       ],
       "blindCornerZones": [

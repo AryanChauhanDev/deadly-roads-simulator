@@ -53,3 +53,13 @@ All dependencies use permissive `MIT` or `Apache-2.0` licenses compatible with c
 ## Gameplay captures
 
 The five JPEGs under docs/gameplay were captured from this project's Chromium WebGL2 build with scripts/drive-audit.mjs. They show the original procedural truck, coach, terrain, wheels and passengers. They are review evidence. No third-party artwork or source media was imported.
+
+FreightDetails.ts generates original cargo planks, webbing, steel bands, buckles and tailgate hardware from indexed box geometry. No external textures or models. docs/gameplay/freight-before.jpg and freight-after.jpg are browser captures of this project.
+
+TerrainChunkBuilder.ts generates rock outcrops from displaced Babylon.js icospheres, vertex tints and deterministic thin instances. freight-bank.jpg captures the production browser scene.
+
+The launch screen mountain mark is original inline SVG. launch-before.jpg, launch-desktop.jpg and launch-mobile.jpg show the project running in Chromium. The menu background is the live game scene.
+
+MountainWalker.ts builds original village pedestrians from tinted, shaped ellipsoids. All clothing, backpack and facial geometry is generated in code without third-party character assets.
+
+Original procedural coachwork in src/vehicles/Coachwork.ts uses indexed rounded panels with analytical normals. docs/gameplay/coachwork.jpg is an in-engine desktop capture.

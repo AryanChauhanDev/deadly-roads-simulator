@@ -17,6 +17,8 @@ export class PerformanceGovernor {
   private readonly maxSamples = 60;
   private lastPhysicsStepMs = 0;
   private lastActiveChunks = 0;
+  private renderedVertices = 0;
+  private renderedDrawCalls = 0;
 
   constructor(engine: AbstractEngine, scene: Scene, backend: RendererBackend) {
     this.engine = engine;
@@ -28,29 +30,26 @@ export class PerformanceGovernor {
   }
 
   public recordFrame(frameMs: number, physicsStepMs: number, activeChunks: number): void {
-    const safeMs = Number.isFinite(frameMs) && frameMs > 0 ? Math.min(frameMs, 250) : 16.67;
-    this.frameWindowMs.push(safeMs);
-    if (this.frameWindowMs.length > this.maxSamples) {
-      this.frameWindowMs.shift();
+    if (Number.isFinite(frameMs) && frameMs > 0) {
+      this.frameWindowMs.push(frameMs);
+      if (this.frameWindowMs.length > this.maxSamples) this.frameWindowMs.shift();
     }
     this.lastPhysicsStepMs = physicsStepMs;
     this.lastActiveChunks = activeChunks;
+    // Babylon clears the active mesh list when streamed meshes are disposed.
+    // Read both counters immediately after scene.render(), including zeroes.
+    this.renderedDrawCalls = Math.round(this.instrumentation.drawCallsCounter.current);
+    this.renderedVertices = 0;
+    const activeMeshes = this.scene.getActiveMeshes();
+    for (let i = 0; i < activeMeshes.length; i++) {
+      this.renderedVertices += activeMeshes.data[i].getTotalVertices();
+    }
   }
 
   public getTelemetry(): PerformanceTelemetry {
     const count = this.frameWindowMs.length;
-    const avgFrameMs =
-      count > 0 ? this.frameWindowMs.reduce((acc, v) => acc + v, 0) / count : 16.67;
-    const fps = Math.round((1000 / Math.max(1, avgFrameMs)) * 10) / 10;
-
-    let activeVertices = 0;
-    const activeMeshes = this.scene.getActiveMeshes();
-    for (let i = 0; i < activeMeshes.length; i++) {
-      const mesh = activeMeshes.data[i];
-      if (mesh && typeof mesh.getTotalVertices === 'function') {
-        activeVertices += mesh.getTotalVertices();
-      }
-    }
+    const avgFrameMs = count ? this.frameWindowMs.reduce((sum, ms) => sum + ms, 0) / count : 0;
+    const fps = avgFrameMs ? Math.round(10000 / avgFrameMs) / 10 : 0;
 
     const perfWithMem =
       typeof performance !== 'undefined'
@@ -65,8 +64,8 @@ export class PerformanceGovernor {
       fps,
       frameMs: Math.round(avgFrameMs * 100) / 100,
       physicsStepMs: Math.round(this.lastPhysicsStepMs * 100) / 100,
-      drawCalls: Math.round(this.instrumentation.drawCallsCounter.current),
-      activeVertices,
+      drawCalls: this.renderedDrawCalls,
+      activeVertices: this.renderedVertices,
       activeChunks: this.lastActiveChunks,
       dpr: typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
       hardwareScaling: this.engine.getHardwareScalingLevel(),

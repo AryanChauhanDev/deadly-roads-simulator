@@ -40,7 +40,7 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
   onTowRecover,
   onClose,
 }) => {
-  if (!isOpen && !recoveryStatus.immobilized) return null;
+  if (!isOpen) return null;
 
   const reasonInfo = recoveryStatus.reason
     ? REASON_LABELS[recoveryStatus.reason]
@@ -49,7 +49,7 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
         detail: 'Select Winch to pull onto the nearest road centerline or Tow to Baltal Base Garage.',
       };
 
-  const canDismiss = !recoveryStatus.immobilized && Boolean(onClose);
+
 
   return (
     <div
@@ -128,7 +128,7 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
           )}
         </div>
 
-        {canDismiss && onClose && (
+        {onClose && (
           <footer className="dr-modal-footer">
             <button
               type="button"
@@ -136,7 +136,7 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
               data-testid="recovery-cancel-btn"
               onClick={onClose}
             >
-              Cancel
+              {recoveryStatus.immobilized ? 'View vehicle · R to reopen' : 'Cancel'}
             </button>
           </footer>
         )}

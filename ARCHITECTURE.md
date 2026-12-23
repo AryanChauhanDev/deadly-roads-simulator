@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — System Architecture
 
-**DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is built as a modular, headless-capable TypeScript simulation core paired with a Babylon.js 9 + Havok WASM 3D runtime, designed for Web-First Milestone 1 delivery (Desktop & Mobile PWA) and clean portability to a native Unreal Engine 5 C++ architecture.
+**DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is built as a modular, headless-capable TypeScript simulation core paired with a Babylon.js 9 + Havok WASM 3D runtime for modern desktop and mobile browsers.
 
 ---
 
@@ -54,10 +54,10 @@
 
 ## 2. Rendering & Graphics Pipeline (`src/engine/`, `src/world/`)
 
-### 2.1 WebGPU-First with Automatic WebGL2 Fallback
-- `BabylonEngineManager.create()` (`src/engine/BabylonEngineManager.ts`) checks `?renderer=webgl2` and `options.forceWebGL2`.
-- When WebGPU is available (`navigator.gpu` and `WebGPUEngine.IsSupportedAsync`), it instantiates `WebGPUEngine` with `powerPreference: 'high-performance'` and `adaptToDeviceRatio: true`.
-- On failure or unsupported browsers (including headless SwiftShader), it falls back transparently to `Engine` (WebGL2) with `stencil: true`.
+### 2.1 Renderer Selection and Fallback
+- `BabylonEngineManager.create()` (`src/engine/BabylonEngineManager.ts`) uses WebGL2 by default, with `?renderer=webgpu` as a diagnostic opt-in and `forceWebGL2` available to callers.
+- Visible Chromium testing initialized WebGPU but the scene reported a fragment-stage input validation error (`17` inputs versus a limit of `16`) and produced a black 3D view. WebGPU stays out of the default path until that scene pipeline is fixed and visually verified.
+- WebGL2 is the currently verified runtime path. Backend selection happens before scene creation; a failed WebGPU shader created after initialization cannot be reliably recovered by switching the existing scene in place.
 - Coordinate convention: `scene.useRightHandedSystem = false` (left-handed: `+Y` up, `+Z` forward, `+X` right).
 
 ### 2.2 Graphics Presets & Mobile FPS Target (`GraphicsPresetManager`, `FixedTimestepLoop`)
@@ -70,7 +70,7 @@ Five presets defined in `src/engine/GraphicsPresetManager.ts` (`Low`, `Medium`, 
 - `FixedTimestepLoop` additionally supports `mobileFpsMode: 30 | 60` (`setMobileFpsMode()`), throttling render frames to ~30 FPS on battery-constrained mobile devices while keeping deterministic physics substeps.
 
 ### 2.3 Atmospheric Sky & Terrain Materials
-- `SkyAndDayNightSystem` (`src/world/SkyAndDayNightSystem.ts`) runs a custom GLSL `ShaderMaterial` sky dome featuring Rayleigh/Mie scattering, animated FBM clouds, twinkling high-altitude starfield at night, storm lightning flashes, and orbital sun/moon `DirectionalLight` + `HemisphericLight` updates.
+- `SkyAndDayNightSystem` (`src/world/SkyAndDayNightSystem.ts`) runs a GLSL `ShaderMaterial` sky dome for WebGL2 and a WGSL diagnostic path for WebGPU. The dome features Rayleigh/Mie scattering, animated FBM clouds, twinkling high-altitude starfield at night, storm lightning flashes, and orbital sun/moon lights. WebGPU scene output is currently blocked by a separate fragment-input pipeline validation error.
 - `ProceduralPBRMaterials` (`src/world/ProceduralPBRMaterials.ts`) synthesizes `512×512` `DynamicTexture` albedo, bump, and roughness maps for `schistRock`, `gravel`, `wetMud`, `alpineGrass`, animated `waterCrossing`, and `ThinInstance` foliage/boulders, with real-time `setWetness(0..1)` updates for rain/storm reflections.
 
 ---
@@ -117,17 +117,17 @@ Five presets defined in `src/engine/GraphicsPresetManager.ts` (`Low`, `Medium`, 
 
 ---
 
-## 7. UE5 / Native Migration Boundaries
+## 7. Browser Portability Boundaries
 
-The codebase enforces strict separation between **portable domain logic/data** and **Babylon.js/DOM runtime bindings** to enable a future Unreal Engine 5 C++ port:
+Portable schemas and deterministic math stay separate from Babylon.js, DOM and browser APIs so multiple browser clients can share route, mission and vehicle data. The shipped renderer remains Babylon.js, with WebGL2 as the verified default and WebGPU as an opt-in target until its scene pipeline passes browser validation. Hardware-specific rendering and physics capabilities must be selected at runtime and certified on real target browsers; the project does not depend on a native engine port or cloud GPU streaming.
 
-| Layer | Web Implementation | UE5 C++ Equivalent | Portability Boundary |
-| --- | --- | --- | --- |
-| Schemas & Data (`src/schemas/`) | TypeScript interfaces + JSON (`schemaVersion: 1`) | `USTRUCT` / `UDataAsset` / JSON DataTables | Zero Babylon/DOM imports; 100% portable spec. |
-| Road Graph & Negotiation (`RoadGraphSampler`, `PassingBayNegotiator`, `RockfallReactionPlanner`) | Pure TypeScript math & state machines | `USplineComponent` graph + C++ AI controller / StateTree | Pure deterministic functions operating on `RoadSample` & `RoadSegment`. |
-| Heightfield & World Partition | `MountainHeightField` + `ChunkStreamer` + `FloatingOriginManager` | `ALandscape` + World Partition + UE5 LWC (Large World Coordinates) | Same `RoadGraphSpec` control points drive road spline carving. |
-| Vehicle Dynamics | `HeavyVehiclePhysics` + `ComponentDamageSystem` | Chaos Vehicles (`UChaosWheeledVehicleMovementComponent`) + custom damage component | Driven by identical `VehicleSpec` axle, gear, torque, and inertia parameters. |
-| Rendering & Audio | Babylon.js `WebGPUEngine` / `ProceduralPBRMaterials` / `ProceduralAudioEngine` | Nanite + Lumen + MetaSounds | Replaced natively in UE5; `GraphicsPreset` tiers map directly to UE5 Scalability Groups. |
+| Layer | Browser implementation | Portability boundary |
+| --- | --- | --- |
+| Schemas & data (`src/schemas/`) | TypeScript interfaces + JSON (`schemaVersion: 1`) | No Babylon/DOM imports; stable across browser clients. |
+| Road graph & negotiation | `RoadGraphSampler`, `PassingBayNegotiator`, `RockfallReactionPlanner` | Deterministic logic operating on schema types. |
+| Heightfield & streaming | `MountainHeightField`, `ChunkStreamer`, `FloatingOriginManager` | Streamed chunks and collision are runtime-owned; route control points remain portable data. |
+| Vehicle dynamics | `HeavyVehiclePhysics`, `ComponentDamageSystem` | SI-unit vehicle specs and telemetry; browser physics backend must remain observable and testable. |
+| Rendering & audio | Babylon.js `WebGPUEngine` / WebGL2, PBR materials, Web Audio | Rendering presets map to browser/GPU budgets; unsupported features need fallback paths. |
 
 ## Repair branch runtime
 

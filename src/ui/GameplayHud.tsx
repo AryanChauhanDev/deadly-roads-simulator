@@ -131,6 +131,25 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
 
   const rootClass = accessibility.highContrastHud ? 'dr-high-contrast' : '';
 
+  React.useEffect(() => {
+    function dismiss(event: KeyboardEvent | PointerEvent) {
+      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
+      const panel = document.querySelector<HTMLDetailsElement>('.dr-hud-details[open]');
+      if (!panel || panel.contains(event.target as Node) && event instanceof PointerEvent) return;
+      panel.open = false;
+      if (event instanceof KeyboardEvent) {
+        event.stopPropagation();
+        panel.querySelector('summary')?.focus();
+      }
+    }
+    window.addEventListener('keydown', dismiss, true);
+    window.addEventListener('pointerdown', dismiss, true);
+    return () => {
+      window.removeEventListener('keydown', dismiss, true);
+      window.removeEventListener('pointerdown', dismiss, true);
+    };
+  }, []);
+
   if (hudHidden) {
     return (
       <div className={rootClass} style={uiScaleStyle}>
@@ -173,88 +192,89 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
         ? 'Passenger Service'
         : 'Himalayan Free Roam');
 
+  const runHudAction = (action: () => void) => (event: React.MouseEvent<HTMLButtonElement>) => {
+    const menu = event.currentTarget.closest('details');
+    if (menu) menu.open = false;
+    action();
+  };
+
+  const vehicleConditionLabel =
+    vehicle.fuelPct < 15 || vehicle.brakeHeatPct > 65 || vehicle.airPressurePsi < 65 || vehicle.damage.overallPct < 45
+      ? 'Vehicle check'
+      : 'Vehicle status';
+
   return (
     <div
       className={`dr-hud-layer ${rootClass}`}
       style={uiScaleStyle}
       data-testid="gameplay-hud"
     >
-      {/* Top Row: Telemetry Bar & Quick Action Buttons */}
+      {/* Compact driving HUD: route, immediate road risk and contextual controls. */}
       <div className="dr-hud-top-row">
-        <div className="dr-hud-telemetry-bar" aria-label="Route and Hazard Telemetry">
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Route</span>
-            <span className="dr-hud-metric-value" data-testid="hud-mission-title">
-              {missionTitle}
-            </span>
-          </div>
-
-          <div className="dr-hud-divider" />
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Next Stop</span>
-            <span className="dr-hud-metric-value dr-mono" data-testid="hud-next-stop">
-              {nextStopName ?? 'Corridor'} · {formatDistance(nextStopDistanceM)}
-            </span>
-          </div>
-
-          <div className="dr-hud-divider" />
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Altitude</span>
-            <span className="dr-hud-metric-value dr-mono" data-testid="hud-altitude">
-              {Math.round(resolvedAltitudeM).toLocaleString()} m
-            </span>
-          </div>
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Grade</span>
-            <span className="dr-hud-metric-value dr-mono" data-testid="hud-gradient">
-              {gradientPct >= 0 ? `+${gradientPct.toFixed(1)}` : gradientPct.toFixed(1)}%
-            </span>
-          </div>
-
-          <div className="dr-hud-divider" />
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Weather &amp; Time</span>
-            <span className="dr-hud-metric-value dr-mono" data-testid="hud-weather-time">
-              {WEATHER_LABELS[weather.id]} {weather.temperatureC?.toFixed(0)}°C · {formatClock24h(weather.timeOfDayHours)}
-            </span>
-          </div>
-
-          <div className="dr-hud-divider" />
-
-          <div
-            className={`dr-cliff-box ${cliffStateClass}`}
-            data-testid="hud-cliff-bar"
-            aria-label="Cliff Edge Distance"
-          >
-            <div className="dr-cliff-header">
-              <span>Cliff Edge</span>
-              <span className="dr-mono">
-                {cliffFall ? 'OVER EDGE' : `${cliffDist.toFixed(2)} m`}
-              </span>
-            </div>
-            <div className="dr-cliff-track">
-              <div className="dr-cliff-fill" style={{ width: `${cliffBarPct}%` }} />
-            </div>
-          </div>
-
-          <div className="dr-hud-divider" />
-
-          <div className="dr-hud-metric">
-            <span className="dr-hud-metric-label">Engine</span>
-            <span
-              className="dr-badge dr-badge-amber dr-mono"
-              data-testid="hud-fps-badge"
-            >
-              {Math.round(performance.fps)} FPS · {backendLabel}
-            </span>
+        <div className="dr-route-widget" aria-label="Expedition route">
+          <span className="dr-route-kicker">EXPEDITION</span>
+          <strong className="dr-route-title" data-testid="hud-mission-title">
+            {missionTitle}
+          </strong>
+          <div className="dr-route-destination">
+            <span>NEXT STOP</span>
+            <strong className="dr-mono" data-testid="hud-next-stop">
+              {nextStopName ?? 'Corridor'} <i aria-hidden="true">·</i> {formatDistance(nextStopDistanceM)}
+            </strong>
           </div>
         </div>
 
         <div className="dr-hud-quick-actions" aria-label="HUD Quick Actions">
+          <details name="drive" className="dr-hud-details dr-road-info-menu" data-testid="hud-road-info-menu">
+            <summary className="dr-hud-icon-btn dr-road-info-toggle" data-testid="hud-road-info-btn">
+              <span className={`dr-condition-dot ${cliffStateClass}`} aria-hidden="true" />
+              <span>{cliffFall ? 'OVER EDGE' : cliffDanger ? 'EDGE' : cliffWarn ? 'CAUTION' : 'ROAD'}</span>
+            </summary>
+            <div className="dr-hud-popover dr-road-info-popover" aria-label="Road and engine information">
+              <div className="dr-road-info-heading">ROAD CONDITIONS</div>
+              <div
+                className={`dr-cliff-box ${cliffStateClass}`}
+                data-testid="hud-cliff-bar"
+                aria-label="Cliff Edge Distance"
+              >
+                <div className="dr-cliff-header">
+                  <span>Cliff edge</span>
+                  <span className="dr-mono">{cliffFall ? 'OVER EDGE' : `${cliffDist.toFixed(2)} m`}</span>
+                </div>
+                <div className="dr-cliff-track">
+                  <div className="dr-cliff-fill" style={{ width: `${cliffBarPct}%` }} />
+                </div>
+              </div>
+              <div className="dr-road-info-grid">
+                <div className="dr-hud-metric">
+                  <span className="dr-hud-metric-label">Altitude</span>
+                  <span className="dr-hud-metric-value dr-mono" data-testid="hud-altitude">
+                    {Math.round(resolvedAltitudeM).toLocaleString()} m
+                  </span>
+                </div>
+                <div className="dr-hud-metric">
+                  <span className="dr-hud-metric-label">Grade</span>
+                  <span className="dr-hud-metric-value dr-mono" data-testid="hud-gradient">
+                    {gradientPct >= 0 ? `+${gradientPct.toFixed(1)}` : gradientPct.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="dr-hud-metric">
+                  <span className="dr-hud-metric-label">Weather · Time</span>
+                  <span className="dr-hud-metric-value dr-mono" data-testid="hud-weather-time">
+                    {WEATHER_LABELS[weather.id]} {weather.temperatureC?.toFixed(0)}°C · {formatClock24h(weather.timeOfDayHours)}
+                  </span>
+                </div>
+                <div className="dr-hud-metric">
+                  <span className="dr-hud-metric-label">Renderer · live sample</span>
+                  <span className="dr-badge dr-badge-amber dr-mono" data-testid="hud-fps-badge">
+                    {Math.round(performance.fps)} FPS · {backendLabel}
+                  </span>
+                </div>
+              </div>
+
+            </div>
+          </details>
+
           <button
             type="button"
             className="dr-hud-icon-btn"
@@ -262,70 +282,68 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             onClick={onCycleCamera}
             title="Cycle Camera (C)"
           >
-            Cam: {CAMERA_LABELS[snapshot.cameraMode]}
+            <span className="dr-control-glyph" aria-hidden="true">VIEW</span>
+            <span>{CAMERA_LABELS[snapshot.cameraMode]}</span>
           </button>
+          <details name="drive" className="dr-hud-details dr-more-menu" data-testid="hud-more-menu">
+            <summary className="dr-hud-icon-btn" data-testid="hud-more-btn" aria-label="More driving controls">
+              MORE <span className="dr-more-caret" aria-hidden="true">⌄</span>
+            </summary>
+            <div className="dr-hud-popover dr-more-popover">
+              <button
+                type="button"
+                className="dr-hud-menu-item"
+                data-testid="hud-hide-btn"
+                onClick={runHudAction(onToggleHudHidden)}
+                title="Hide HUD (H)"
+              >
+                <span>Hide driving overlay</span><kbd>H</kbd>
+              </button>
+              <button
+                type="button"
+                className={`dr-hud-menu-item ${devInspectorOpen ? 'active' : ''}`}
+                data-testid="hud-inspector-btn"
+                onClick={runHudAction(onToggleDevInspector)}
+                title="AI & Engine Inspector (F9)"
+              >
+                <span>AI &amp; engine inspector</span><kbd>F9</kbd>
+              </button>
+              {onOpenRecovery && (
+                <button
+                  type="button"
+                  className="dr-hud-menu-item"
+                  data-testid="hud-recovery-btn"
+                  onClick={runHudAction(onOpenRecovery)}
+                  title="Recovery Options (R)"
+                >
+                  <span>Recovery options</span><kbd>R</kbd>
+                </button>
+              )}
+              <button type="button" className="dr-hud-menu-item" data-testid="hud-garage-btn" onClick={runHudAction(onOpenGarage)}>
+                <span>Garage</span><span aria-hidden="true">↗</span>
+              </button>
+              <button type="button" className="dr-hud-menu-item" data-testid="hud-settings-btn" onClick={runHudAction(onOpenSettings)}>
+                <span>Settings</span><span aria-hidden="true">↗</span>
+              </button>
+              <button
+                type="button"
+                className={`dr-hud-menu-item ${audioMuted ? 'active' : ''}`}
+                data-testid="hud-mute-btn"
+                onClick={runHudAction(onToggleAudioMute)}
+                title="Toggle Audio Mute"
+              >
+                <span>{audioMuted ? 'Unmute audio' : 'Mute audio'}</span><span aria-hidden="true">♪</span>
+              </button>
+            </div>
+          </details>
           <button
             type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-hide-btn"
-            onClick={onToggleHudHidden}
-            title="Hide HUD (H)"
-          >
-            Hide (H)
-          </button>
-          <button
-            type="button"
-            className={`dr-hud-icon-btn ${devInspectorOpen ? 'active' : ''}`}
-            data-testid="hud-inspector-btn"
-            onClick={onToggleDevInspector}
-            title="AI & Engine Inspector (F9)"
-          >
-            AI (F9)
-          </button>
-          {onOpenRecovery && (
-            <button
-              type="button"
-              className="dr-hud-icon-btn"
-              data-testid="hud-recovery-btn"
-              onClick={onOpenRecovery}
-              title="Recovery Options (R)"
-            >
-              Recover (R)
-            </button>
-          )}
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-garage-btn"
-            onClick={onOpenGarage}
-          >
-            Garage
-          </button>
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-settings-btn"
-            onClick={onOpenSettings}
-          >
-            Settings
-          </button>
-          <button
-            type="button"
-            className={`dr-hud-icon-btn ${audioMuted ? 'active' : ''}`}
-            data-testid="hud-mute-btn"
-            onClick={onToggleAudioMute}
-            title="Toggle Audio Mute"
-          >
-            {audioMuted ? 'Muted' : 'Audio'}
-          </button>
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
+            className="dr-hud-icon-btn dr-pause-btn"
             data-testid="hud-menu-btn"
             onClick={onOpenMenu}
             title="Pause / Menu (Esc)"
           >
-            Menu (Esc)
+            PAUSE
           </button>
         </div>
       </div>
@@ -344,7 +362,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
           {missionState.type === 'cargo' && (
             <div className="dr-hud-card" data-testid="hud-cargo-card">
               <div className="dr-row-between" style={{ marginBottom: 6 }}>
-                <span className="dr-hud-metric-label">Cargo Integrity</span>
+                <span className="dr-hud-metric-label">{missionState.cargoIntegrityPct <= 0 ? 'Load lost · Continue to destination · 0 CR' : 'Cargo Integrity'}</span>
                 <span className="dr-mono" style={{ fontWeight: 700, fontSize: '0.88em' }}>
                   {Math.round(missionState.cargoIntegrityPct)}%
                 </span>
@@ -379,7 +397,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <div className="dr-hud-card" data-testid="hud-passenger-card">
               <div className="dr-row-between" style={{ marginBottom: 6 }}>
                 <span className="dr-hud-metric-label">
-                  Passengers ({missionState.aboardPassengers}) · G for doors
+                  {missionState.evacuated ? `${missionState.evacuated} evacuated · Finish empty · 0 CR` : `Passengers (${missionState.aboardPassengers}) · G for doors`}
                 </span>
                 <span
                   className={PANIC_BADGE_CLASSES[missionState.panicLevel]}
@@ -557,6 +575,17 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             </div>
           </div>
 
+          <details name="drive" className="dr-hud-details dr-systems">
+            <summary data-testid="hud-systems-btn">
+              <strong>Systems</strong>
+              {vehicle.handbrake && ' PARK '}
+              {vehicle.lowRange && ' 4L '}
+              {vehicle.diffLock && ' LOCK '}
+              {vehicle.retarderActive && ' RET '}
+              {vehicle.doorsOpen && ' DOORS '}
+              {vehicleConditionLabel === 'Vehicle check' && <b>{vehicleConditionLabel}</b>}
+            </summary>
+            <div className="dr-hud-popover">
           <div className="dr-cluster-gauges">
             <div className="dr-mini-gauge">
               <span className="dr-mini-gauge-label">Fuel</span>
@@ -610,6 +639,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <button
               type="button"
               className={`dr-pill ${vehicle.lowRange ? 'on' : ''}`}
+              aria-pressed={vehicle.lowRange}
               data-testid="pill-low-range"
               onClick={onToggleLowRange}
             >
@@ -618,6 +648,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <button
               type="button"
               className={`dr-pill ${vehicle.diffLock ? 'on' : ''}`}
+              aria-pressed={vehicle.diffLock}
               data-testid="pill-diff-lock"
               onClick={onToggleDiffLock}
             >
@@ -626,6 +657,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <button
               type="button"
               className={`dr-pill ${vehicle.awdEngaged ? 'on' : ''}`}
+              aria-pressed={vehicle.awdEngaged}
               data-testid="pill-awd"
               onClick={onToggleAwd}
             >
@@ -634,6 +666,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <button
               type="button"
               className={`dr-pill ${vehicle.retarderActive ? 'on' : ''}`}
+              aria-pressed={vehicle.retarderActive}
               data-testid="pill-retarder"
               onClick={onToggleRetarder}
             >
@@ -642,6 +675,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <button
               type="button"
               className={`dr-pill ${vehicle.handbrake ? 'danger-on' : ''}`}
+              aria-pressed={vehicle.handbrake}
               data-testid="pill-handbrake"
               onClick={onToggleHandbrake}
             >
@@ -650,6 +684,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <button
               type="button"
               className={`dr-pill ${vehicle.headlights ? 'on' : ''}`}
+              aria-pressed={vehicle.headlights}
               data-testid="pill-lights"
               onClick={onToggleHeadlights}
             >
@@ -658,6 +693,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <button
               type="button"
               className={`dr-pill ${vehicle.wipersActive ? 'on' : ''}`}
+              aria-pressed={vehicle.wipersActive}
               data-testid="pill-wipers"
               onClick={onToggleWipers}
             >
@@ -666,6 +702,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
             <button
               type="button"
               className={`dr-pill ${vehicle.doorsOpen ? 'on' : ''}`}
+              aria-pressed={vehicle.doorsOpen}
               data-testid="pill-doors"
               onClick={onToggleDoors}
             >
@@ -680,6 +717,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
               {vehicle.driveHand}
             </button>
           </div>
+            </div>
+          </details>
         </div>
       </div>
     </div>

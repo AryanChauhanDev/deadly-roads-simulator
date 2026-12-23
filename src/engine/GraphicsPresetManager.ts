@@ -1,3 +1,4 @@
+import { softwareRaster } from '../engine/SoftwareRaster.ts';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
@@ -146,7 +147,7 @@ export class GraphicsPresetManager {
       const clampedScaling =
         preset === 'Cinematic' ? Math.max(0.5, profile.hardwareScalingLevel / Math.min(dpr, 2)) : profile.hardwareScalingLevel;
 
-      engine.setHardwareScalingLevel(clampedScaling);
+      engine.setHardwareScalingLevel(softwareRaster(engine) ? clampedScaling * 3 : clampedScaling);
       scene.shadowsEnabled = profile.shadowsEnabled;
 
       if (shadowGenerator) {

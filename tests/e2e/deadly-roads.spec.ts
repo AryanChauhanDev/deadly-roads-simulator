@@ -174,6 +174,8 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     expect((await getDebugSnapshot(page)).cameraMode).toBe('orbit');
     await expect(cameraBtn).toContainText('Orbit');
 
+    await cameraBtn.click();
+    await expect(cameraBtn).toContainText('Wheel');
     // Return to Chase camera and advance slightly for clean driving screenshot
     await cameraBtn.click();
     await page.evaluate(() => {
@@ -325,6 +327,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     });
 
     // Open Dev Inspector (F9 / button) and trigger rockfall-bypass-zone on seg-main-02
+    await page.getByTestId('hud-more-btn').click();
     await page.locator('[data-testid="hud-inspector-btn"]').click();
     await expect(page.locator('[data-testid="dev-inspector-drawer"]')).toBeVisible();
 
@@ -395,6 +398,13 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     const recoveryModal = page.locator('[data-testid="recovery-modal"]');
     await expect(recoveryModal).toBeVisible({ timeout: 10_000 });
 
+    // Inspect the crash without repairing, resetting or losing the incident.
+    await page.getByTestId('recovery-cancel-btn').click();
+    await expect(recoveryModal).toBeHidden();
+    expect((await getDebugSnapshot(page)).vehicle.immobilized).toBe(true);
+    await page.keyboard.press('r');
+    await expect(recoveryModal).toBeVisible();
+
     // Click Winch recovery and verify safe placement back on road
     await page.locator('[data-testid="recovery-winch-btn"]').click();
     await expect(recoveryModal).toBeHidden();
@@ -406,6 +416,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     expect(recoveredSnap.vehicle.cliffEdgeDistM).toBeGreaterThan(0);
 
     // Change Graphics Preset to 'High' and save explicitly to IndexedDB
+    await page.getByTestId('hud-more-btn').click();
     await page.locator('[data-testid="hud-settings-btn"]').click();
     await expect(page.locator('[data-testid="settings-modal"]')).toBeVisible();
 

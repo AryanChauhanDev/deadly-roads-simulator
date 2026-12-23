@@ -7,14 +7,14 @@ See the repair notes below and KNOWN_ISSUES.md for current acceptance gaps. The 
 - **Completed:** Module and data contracts implemented on disk and passing `tsc --noEmit`.
 - **Partially Implemented:** Core logic/schemas exist, but UI wiring, runtime loop integration, or automated tests are still pending.
 - **Planned:** Scheduled for Milestone 1 completion or Phases 3–4.
-- **Deferred:** Explicitly deferred to Phases 5–7 (Multiplayer, UE5 native ports, photogrammetry).
+- **Deferred:** Explicitly deferred until core driving is certified or scheduled for later web phases (larger asset production, world expansion, multiplayer).
 
 ---
 
 | Feature | Category | Status | Verification Evidence |
 | --- | --- | --- | --- |
 | Portable Data Schemas & JSON Catalogs | Schemas & Data | Completed | `src/schemas/*.ts` & `src/schemas/data/{vehicles,himalayan_route,missions,ai_config,weather_presets,economy}.json`; `npm run typecheck` passed. |
-| WebGPU Engine w/ WebGL2 Fallback | Rendering & Engine | Completed | `src/engine/BabylonEngineManager.ts` (`WebGPUEngine.IsSupportedAsync` + `?renderer=webgl2` override); `tsc --noEmit` passed. |
+| WebGL2 Engine; WebGPU target under investigation | Rendering & Engine | Partially Implemented | Visible Chromium renders the WebGL2 scene. `?renderer=webgpu` initializes but reports `17` fragment inputs against a `16` limit and renders a black scene; documented in `KNOWN_ISSUES.md`. |
 | 120 Hz Deterministic Fixed Timestep Loop | Rendering & Engine | Completed | `src/engine/FixedTimestepLoop.ts` (`FIXED_DT = 1/120`, `stepDeterministic()`, `mobileFpsMode: 30 \| 60`). |
 | 5-Tier Graphics Preset Manager | Rendering & Engine | Completed | `src/engine/GraphicsPresetManager.ts` (`Low`, `Medium`, `High`, `Ultra`, `Cinematic` profiles & `DefaultRenderingPipeline`). |
 | Performance Telemetry Governor | Rendering & Engine | Completed | `src/engine/PerformanceGovernor.ts` (`fps`, `frameMs`, `physicsStepMs`, `drawCalls`, `activeVertices`, `jsHeapUsedMb`). |
@@ -25,7 +25,7 @@ See the repair notes below and KNOWN_ISSUES.md for current acceptance gaps. The 
 | 256 m Chunked Terrain Builder & LOD Streamer | World & Terrain | Completed | `src/world/TerrainChunkBuilder.ts`, `src/world/ChunkStreamer.ts` (LOD `0/1/2` at `480/820/1300 m`, `48×48` Havok `PhysicsShapeMesh`, `ThinInstance` flora/boulders). |
 | Floating Origin Manager (500 m Rebase) | World & Terrain | Completed | `src/world/FloatingOriginManager.ts` (`rebaseThresholdM = 500`, `disablePreStep` Havok collider sync via `onAfterPhysicsObservable`). |
 | Procedural 512×512 PBR & Dynamic Wetness | World & Terrain | Completed | `src/world/ProceduralPBRMaterials.ts` (schist, gravel, mud, alpine grass, animated water ford, `setWetness(0..1)`). |
-| 24h Rayleigh/Mie Sky, Clouds, Stars & Shadows | World & Terrain | Completed | `src/world/SkyAndDayNightSystem.ts` (custom GLSL sky shader, orbital sun/moon, `CascadedShadowGenerator`). |
+| 24h Rayleigh/Mie Sky, Clouds, Stars & Shadows | World & Terrain | Partially Implemented | GLSL sky renders in WebGL2; WGSL source exists for WebGPU, whose current full-scene pipeline still fails validation and renders black. |
 | Heavy Vehicle Raycast Physics & Analytical Fallback | Physics & Vehicles | Completed | `src/physics/HeavyVehiclePhysics.ts` (4/6-wheel raycast suspension, anti-roll, dynamic CG/inertia, 6/9-speed + low-range, air brakes, thermal fade, hydro drag). |
 | 18-Channel Component Damage & Fault Injection | Physics & Vehicles | Completed | `src/physics/ComponentDamageSystem.ts` (collision impulse mapping, steering pull, brake fade, wheel drag/wobble, engine misfire `< 60%`). |
 | Immobilization & Paid Winch/Tow Recovery | Physics & Vehicles | Completed | `src/physics/RecoverySystem.ts` (`overturned`, `off_road_cliff`, `engine_destroyed`, `out_of_fuel`; `winchToNearestRoad()`, `towToGarage()`). |
@@ -41,16 +41,16 @@ See the repair notes below and KNOWN_ISSUES.md for current acceptance gaps. The 
 | PWA Manifest, Icons & Havok WASM Copy Pipeline | Storage & PWA | Completed | `vite.config.ts` (`VitePWA`), `scripts/copy-havok-wasm.mjs`, `public/wasm/HavokPhysics.wasm`, `public/icons/icon-{192,512}.{svg,png}`. |
 | App Entrypoint, Runtime Orchestration & React HUD | UI & Integration | Completed | `src/main.tsx`, `src/App.tsx`, `src/game/GameController.ts`, `src/ui/*` (Main Menu, Gameplay HUD, Garage, Settings, Recovery, Dev Inspector, Mobile Touch Controls) + `window.__DEADLY_ROADS_DEBUG__`. |
 | Active Mission & Rockfall World Runtime Controllers | Gameplay Integration | Completed | `src/missions/MissionManager.ts` (Cargo, Passenger Bus, Free Roam) & `src/world/WeatherAndDisasterSystem.ts` (Dynamic rain particles, wetness, Havok boulder rockfalls). |
-| Unit, Integration & Playwright E2E Test Suites | Verification | Completed | `tests/unit/` + `tests/integration/` (4 files, 21/21 passing) & `tests/e2e/deadly-roads.spec.ts` (Desktop `1280×720` & Mobile `390×844`, 3/3 active tests passing, 0 console/page errors). |
+| Unit, Integration & Playwright E2E Test Suites | Verification | Partially Implemented | Current branch: `npm run test:unit` 31/31, `npm run build`, and headed desktop Playwright 2/2 passed. Latest SwiftShader CI run timed out; mobile full-route and physical GPU performance certification remain pending. |
 | GPU & Headless SwiftShader Benchmark Capture | Performance | Partially Implemented | Headless Chromium SwiftShader telemetry recorded in `PERFORMANCE_BENCHMARKS.md` (`tests/artifacts/telemetry-*.json`); physical GPU `60/120 FPS` runs pending interactive hardware testing. |
 | Articulated Trailers, Blowouts & Company Tycoon | Phase 3–4 Expansion | Planned | Targeted for Phases 3–4 (`ROADMAP.md`). |
 | 20,000+ km Global Mountain Corridors | Phase 4 Expansion | Planned | Targeted for Phase 4 (`ROADMAP.md`). |
 | Online Convoy Multiplayer & VoIP/CB Sync | Phase 5 Expansion | Deferred | Deferred to Phase 5 (`ROADMAP.md`). |
-| Native UE5 C++ Ports & Photogrammetry/GLB Assets | Phase 6–7 Production | Deferred | Deferred to Phases 6–7 (`ROADMAP.md`). |
+| Licensed/original hero GLB vehicles and environment assets | Visual Production | Blocked | Current vehicles are procedural blockouts. No approved hero GLB or completed attribution package is present. |
 
 ## Unreleased repair branch
 
-Wheel hubs now follow contact travel. Each wheel integrates a rolling speed estimate with yaw, steering, slip and brake lock. Turbo derating above 1,800 m is approximate. These are uncalibrated models.
+Ackermann inner/outer steering angles now drive front wheel pivots, and wheel telemetry exposes steering, contact, normal load, suspension compression, rotation speed and longitudinal slip. The 6x4 truck remains rear-wheel drive; axle traction share uses measured wheel normal loads when available. These are reduced-order, uncalibrated models, not independent tire solvers. Camera framing now places the truck eye point inside its cab instead of behind the cab rear wall.
 
 ## Coach service
 

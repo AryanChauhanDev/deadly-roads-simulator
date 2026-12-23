@@ -121,6 +121,41 @@ describe('HeavyVehiclePhysics, ComponentDamageSystem & RecoverySystem', () => {
     }
   });
 
+  it('keeps the 6x4 truck rear-wheel drive and reports wheel-specific drive slip', () => {
+    const { env } = createFlatRoadEnv('clear', 'gravel');
+    const physics = new HeavyVehiclePhysics(truckSpec);
+    physics.placeAtWorldPose(
+      { x: 0, y: 2840.25, z: 0 },
+      { x: 0, y: 0, z: 0, w: 1 },
+      { x: 0, y: 0, z: 0 },
+    );
+
+    let telemetry = physics.getTelemetry();
+    for (let i = 0; i < 180; i++) {
+      telemetry = physics.step(
+        1 / 60,
+        { throttle: 1, brake: 0, steer: 0, horn: false },
+        env,
+      );
+    }
+
+    expect(telemetry.awdEngaged).toBe(false);
+    expect(telemetry.wheelLongitudinalSlipRatio?.slice(0, 2)).toEqual([0, 0]);
+    expect(telemetry.wheelLongitudinalSlipRatio?.slice(2).some((slip) => slip > 0)).toBe(true);
+    expect(telemetry.wheelAngularSpeedsRadS).toHaveLength(6);
+    expect(telemetry.wheelNormalLoadsN).toHaveLength(6);
+
+    const steeredTelemetry = physics.step(
+      1 / 60,
+      { throttle: 0, brake: 0, steer: 0.25, horn: false },
+      env,
+    );
+    const frontSteering = steeredTelemetry.wheelSteeringAnglesRad ?? [];
+    expect(frontSteering[1]).toBeGreaterThan(frontSteering[0]);
+    expect(frontSteering.slice(2)).toEqual([0, 0, 0, 0]);
+    physics.dispose();
+  });
+
   it('updates total mass, CG height/longitudinal shift, and inertia when cargo or passengers change', () => {
     const truck = new HeavyVehiclePhysics(truckSpec);
     const emptyTruck = truck.getMassPropertiesSnapshot();
@@ -400,4 +435,16 @@ describe('HeavyVehiclePhysics, ComponentDamageSystem & RecoverySystem', () => {
 
     physics.dispose();
   });
+});
+
+it('retains separated parts independently of the deformation history until full repair', () => {
+  const damage = new ComponentDamageSystem(VEHICLES[0]);
+  damage.recordDetachedPart('front-bumper');
+  damage.recordDetachedPart('front-bumper');
+  const restored = new ComponentDamageSystem(VEHICLES[0]);
+  restored.loadState(JSON.parse(JSON.stringify(damage.getState())));
+  expect(restored.getState().detachedParts).toEqual(['front-bumper']);
+  restored.repairAll();
+  expect(restored.getState().detachedParts).toEqual([]);
+  expect(damage.getState().detachedParts).toEqual(['front-bumper']);
 });

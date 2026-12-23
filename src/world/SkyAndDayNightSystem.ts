@@ -1,3 +1,4 @@
+import { softwareRaster } from '../engine/SoftwareRaster.ts';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
@@ -8,12 +9,13 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage';
 import type { Scene } from '@babylonjs/core/scene';
 import {
   GRAPHICS_PRESET_PROFILES,
   type GraphicsPresetProfile,
 } from '../engine/index.ts';
-import type { GraphicsPreset, WeatherId } from '../schemas/index.ts';
+import type { GraphicsPreset, RendererBackend, WeatherId } from '../schemas/index.ts';
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -160,6 +162,127 @@ void main(void) {
 }
 `;
 
+const SKY_VERTEX_SHADER_WGSL = `
+attribute position : vec3<f32>;
+varying vLocalDir : vec3<f32>;
+uniform worldViewProjection : mat4x4<f32>;
+
+@vertex
+fn main(input : VertexInputs) -> FragmentInputs {
+  vertexOutputs.vLocalDir = normalize(vertexInputs.position);
+  vertexOutputs.position = uniforms.worldViewProjection * vec4<f32>(vertexInputs.position, 1.0);
+}
+`;
+
+const SKY_FRAGMENT_SHADER_WGSL = `
+uniform uSunDir : vec3<f32>;
+uniform uZenithColor : vec3<f32>;
+uniform uHorizonColor : vec3<f32>;
+uniform uGroundColor : vec3<f32>;
+uniform uSunColor : vec3<f32>;
+uniform uOvercast : f32;
+uniform uStarVisibility : f32;
+uniform uMieStrength : f32;
+uniform uGoldenGlow : f32;
+uniform uLightningFlash : f32;
+uniform uTime : f32;
+varying vLocalDir : vec3<f32>;
+
+fn hash31(seed : vec3<f32>) -> f32 {
+  var p = fract(seed * vec3<f32>(443.8975, 397.2973, 491.1871));
+  p = p + vec3<f32>(dot(p, p.yxz + vec3<f32>(19.19)));
+  return fract((p.x + p.y) * p.z);
+}
+
+fn noise3(p : vec3<f32>) -> f32 {
+  let i = floor(p);
+  var f = fract(p);
+  f = f * f * (vec3<f32>(3.0) - 2.0 * f);
+  let n000 = hash31(i);
+  let n100 = hash31(i + vec3<f32>(1.0, 0.0, 0.0));
+  let n010 = hash31(i + vec3<f32>(0.0, 1.0, 0.0));
+  let n110 = hash31(i + vec3<f32>(1.0, 1.0, 0.0));
+  let n001 = hash31(i + vec3<f32>(0.0, 0.0, 1.0));
+  let n101 = hash31(i + vec3<f32>(1.0, 0.0, 1.0));
+  let n011 = hash31(i + vec3<f32>(0.0, 1.0, 1.0));
+  let n111 = hash31(i + vec3<f32>(1.0, 1.0, 1.0));
+  let nx00 = mix(n000, n100, f.x);
+  let nx10 = mix(n010, n110, f.x);
+  let nx01 = mix(n001, n101, f.x);
+  let nx11 = mix(n011, n111, f.x);
+  let nxy0 = mix(nx00, nx10, f.y);
+  let nxy1 = mix(nx01, nx11, f.y);
+  return mix(nxy0, nxy1, f.z);
+}
+
+fn fbmClouds(dir : vec3<f32>, time : f32) -> f32 {
+  var p = dir * vec3<f32>(3.2, 6.5, 3.2) + vec3<f32>(time * 0.012, 0.0, time * 0.008);
+  var sum = 0.0;
+  var amp = 0.55;
+  for (var i = 0; i < 4; i = i + 1) {
+    sum = sum + amp * noise3(p);
+    p = p * 2.07;
+    amp = amp * 0.5;
+  }
+  return sum;
+}
+
+@fragment
+fn main(input : FragmentInputs) -> FragmentOutputs {
+  let dir = normalize(fragmentInputs.vLocalDir);
+  let elev = dir.y;
+  let upFactor = clamp(elev, 0.0, 1.0);
+  let rayleighT = pow(upFactor, 0.52);
+  var sky = mix(uniforms.uHorizonColor, uniforms.uZenithColor, rayleighT);
+
+  if (elev < 0.0) {
+    let downT = clamp(-elev * 3.2, 0.0, 1.0);
+    sky = mix(uniforms.uHorizonColor, uniforms.uGroundColor, downT);
+  }
+
+  let sunCos = max(dot(dir, normalize(uniforms.uSunDir)), 0.0);
+  let horizonBand = exp(-abs(elev) * 6.5);
+  let sunAzimuthGlow = pow(sunCos, 3.0) * horizonBand * uniforms.uGoldenGlow;
+  sky = sky + vec3<f32>(1.0, 0.48, 0.16) * sunAzimuthGlow * 0.55;
+
+  let mieHalo = pow(sunCos, 10.0) * 0.35 + pow(sunCos, 64.0) * 0.65;
+  let sunDisc = smoothstep(0.99935, 0.99985, sunCos);
+  let clearMask = 1.0 - smoothstep(0.2, 0.92, uniforms.uOvercast);
+  sky = sky + uniforms.uSunColor * (mieHalo * uniforms.uMieStrength * clearMask + sunDisc * 2.4 * clearMask);
+
+  if (uniforms.uStarVisibility > 0.01 && elev > 0.0) {
+    let starGrid = floor(dir * 260.0);
+    let starRand = hash31(starGrid);
+    if (starRand > 0.9945) {
+      let cellCenter = normalize(starGrid + vec3<f32>(0.5));
+      let angularDist = length(dir - cellCenter) * 260.0;
+      let starCore = 1.0 - smoothstep(0.05, 0.45, angularDist);
+      let twinkle = 0.72 + 0.28 * sin(uniforms.uTime * (2.0 + starRand * 5.0) + starRand * 62.8);
+      let horizonFade = smoothstep(0.02, 0.28, elev);
+      let starTint = mix(vec3<f32>(0.78, 0.86, 1.0), vec3<f32>(1.0, 0.92, 0.8), fract(starRand * 37.0));
+      sky = sky + starTint * starCore * twinkle * horizonFade * uniforms.uStarVisibility * (1.0 - uniforms.uOvercast * 0.9) * 1.4;
+    }
+  }
+
+  if (elev > -0.05) {
+    let cloudNoise = fbmClouds(dir / max(elev + 0.25, 0.25), uniforms.uTime);
+    let cloudCoverage = mix(0.62, 0.22, uniforms.uOvercast);
+    let cloudMask = smoothstep(cloudCoverage, cloudCoverage + 0.28, cloudNoise) * smoothstep(-0.04, 0.18, elev);
+    let cloudLit = mix(uniforms.uHorizonColor * 0.95 + uniforms.uSunColor * 0.22, uniforms.uZenithColor * 0.55, uniforms.uOvercast * 0.75);
+    let cloudDark = mix(uniforms.uZenithColor * 0.65, uniforms.uHorizonColor * 0.5, 0.5);
+    let cloudColor = mix(cloudDark, cloudLit, smoothstep(0.35, 0.8, cloudNoise));
+    sky = mix(sky, cloudColor, cloudMask * mix(0.42, 0.92, uniforms.uOvercast));
+  }
+
+  if (uniforms.uLightningFlash > 0.001) {
+    let flashGrad = 0.45 + 0.55 * smoothstep(-0.1, 0.7, elev);
+    sky = sky + vec3<f32>(0.75, 0.84, 1.0) * uniforms.uLightningFlash * flashGrad * 0.95;
+  }
+
+  fragmentOutputs.color = vec4<f32>(sky, 1.0);
+}
+`;
+
 export interface SkyUpdateInput {
   timeOfDayHours: number;
   weather: WeatherId;
@@ -217,16 +340,20 @@ export class SkyAndDayNightSystem {
   private readonly hemiGroundColor = new Color3();
   private readonly fogColor = new Color3();
 
-  constructor(scene: Scene, initialPreset: GraphicsPreset = 'High') {
+  constructor(
+    scene: Scene,
+    initialPreset: GraphicsPreset = 'High',
+    rendererBackend: RendererBackend = 'webgl2',
+  ) {
     this.scene = scene;
 
+    const usesWebGPU = rendererBackend === 'webgpu';
     this.skyMaterial = new ShaderMaterial(
       'mat-himalayan-sky',
       scene,
-      {
-        vertexSource: SKY_VERTEX_SHADER,
-        fragmentSource: SKY_FRAGMENT_SHADER,
-      },
+      usesWebGPU
+        ? { vertexSource: SKY_VERTEX_SHADER_WGSL, fragmentSource: SKY_FRAGMENT_SHADER_WGSL }
+        : { vertexSource: SKY_VERTEX_SHADER, fragmentSource: SKY_FRAGMENT_SHADER },
       {
         attributes: ['position'],
         uniforms: [
@@ -243,6 +370,7 @@ export class SkyAndDayNightSystem {
           'uLightningFlash',
           'uTime',
         ],
+        shaderLanguage: usesWebGPU ? ShaderLanguage.WGSL : ShaderLanguage.GLSL,
         needAlphaBlending: false,
         needAlphaTesting: false,
       },
@@ -332,8 +460,9 @@ export class SkyAndDayNightSystem {
 
     this.scene.shadowsEnabled = true;
 
+    const mapSize = softwareRaster(this.scene.getEngine()) ? Math.min(256, profile.shadowMapSize) : profile.shadowMapSize;
     if (profile.shadowCascadeCount >= 2) {
-      const csm = new CascadedShadowGenerator(profile.shadowMapSize, this.sunLight);
+      const csm = new CascadedShadowGenerator(mapSize, this.sunLight);
       csm.numCascades = Math.min(4, Math.max(2, profile.shadowCascadeCount));
       csm.shadowMaxZ = profile.shadowMaxDistanceM;
       csm.lambda = 0.65;
@@ -343,7 +472,7 @@ export class SkyAndDayNightSystem {
       csm.autoCalcDepthBounds = false;
       this.shadowGenerator = csm;
     } else {
-      const sg = new ShadowGenerator(profile.shadowMapSize, this.sunLight);
+      const sg = new ShadowGenerator(mapSize, this.sunLight);
       sg.usePercentageCloserFiltering = true;
       sg.bias = 0.002;
       sg.normalBias = 0.025;

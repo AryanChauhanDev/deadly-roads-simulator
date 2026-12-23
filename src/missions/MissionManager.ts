@@ -52,13 +52,13 @@ function computeEarnedCredits(baseReward: number, rating: MissionRating): number
   }
 }
 
-function computeImpactLossPct(collisionImpulse: number, sensitivityWeight: number): number {
+function computeImpactLossPct(collisionImpulse: number): number {
   if (collisionImpulse <= 0) return 0;
   const baseLoss =
     collisionImpulse >= 100
       ? clamp(collisionImpulse / 2200, 1.0, 26)
       : clamp(collisionImpulse * 0.25, 0.5, 18);
-  return baseLoss * sensitivityWeight;
+  return baseLoss;
 }
 
 /**
@@ -77,6 +77,7 @@ export class MissionManager {
   private prevSpeedKmh = 0;
   private hasPrevTelemetry = false;
   private collisionCooldownS = 0;
+  private contactPeakLoss = 0;
   private emitTimerS = 0;
 
   constructor(roadGraph: IRoadGraphQuery, eventBus?: EventBus) {
@@ -156,8 +157,10 @@ export class MissionManager {
     this.state.evacuated = this.state.aboardPassengers;
     this.state.riders = [];
     this.state.aboardPassengers = 0;
-    this.state.status = 'failed';
-    this.state.failureReason = this.state.evacuated + ' passengers transferred to the rescue coach.';
+    // Rescue completes the passenger transfer. The driver can recover
+    // the empty bus and finish the route without a second boarding cycle.
+    this.state.currentStopIdx = Math.max(0, this.activeSpec.stopNodeIds.length - 1);
+    this.state.boardingSeconds = 0;
     this.emitUpdate();
   }
 
@@ -210,11 +213,15 @@ export class MissionManager {
     const safeDt = Number.isFinite(dtS) ? clamp(dtS, 0, 0.25) : 0;
     this.state.elapsedS += safeDt;
 
-    if (collisionImpulse <= 0) {
+    // Quiet solver steps count toward the contact window. Charge only
+    // increases in peak severity so a light scrape cannot mask a hard hit.
+    this.collisionCooldownS = Math.max(0, this.collisionCooldownS - safeDt);
+    if (this.collisionCooldownS <= 1e-8) {
       this.collisionCooldownS = 0;
-    } else if (this.collisionCooldownS > 0) {
-      this.collisionCooldownS = Math.max(0, this.collisionCooldownS - safeDt);
+      this.contactPeakLoss = 0;
     }
+    const previousPeak = this.contactPeakLoss;
+    if (collisionImpulse >= 1) this.contactPeakLoss = Math.max(previousPeak, computeImpactLossPct(collisionImpulse));
 
     let stateChanged = false;
     const prevPanic = this.state.panicLevel;
@@ -240,7 +247,7 @@ export class MissionManager {
           safeDt,
           playerWorldPos,
           telemetry,
-          collisionImpulse,
+          this.contactPeakLoss - previousPeak,
           absJoltPerS,
         ) || stateChanged;
     } else if (this.state.type === 'passenger') {
@@ -249,7 +256,7 @@ export class MissionManager {
           safeDt,
           playerWorldPos,
           telemetry,
-          collisionImpulse,
+          this.contactPeakLoss - previousPeak,
           speedDeltaPerS,
         ) || stateChanged;
     }
@@ -271,14 +278,14 @@ export class MissionManager {
     dtS: number,
     playerWorldPos: Vec3,
     telemetry: VehicleTelemetry,
-    collisionImpulse: number,
+    impactLossPct: number,
     absJoltPerS: number,
   ): boolean {
     const fragility = clamp(this.activeSpec.cargoFragility, 0, 1);
     const weightFactor = 0.45 + fragility;
 
-    if (collisionImpulse > 0) {
-      const loss = computeImpactLossPct(collisionImpulse, weightFactor);
+    if (impactLossPct > 0) {
+      const loss = impactLossPct * weightFactor;
       this.state.cargoIntegrityPct = clamp(this.state.cargoIntegrityPct - loss, 0, 100);
     }
 
@@ -301,14 +308,6 @@ export class MissionManager {
       );
     }
 
-    if (this.state.cargoIntegrityPct <= 0) {
-      this.state.cargoIntegrityPct = 0;
-      this.state.status = 'failed';
-      this.state.earnedCredits = 0;
-      this.state.failureReason = 'Cargo destroyed due to severe impacts';
-      return true;
-    }
-
     const destNode = this.getNode(this.activeSpec.destinationNodeId);
     if (destNode) {
       const dist = vec3Distance(playerWorldPos, destNode.position);
@@ -328,13 +327,13 @@ export class MissionManager {
     dtS: number,
     playerWorldPos: Vec3,
     telemetry: VehicleTelemetry,
-    collisionImpulse: number,
+    impactLossPct: number,
     decelKmhPerS: number,
   ): boolean {
     let stressApplied = false;
 
-    if (collisionImpulse > 0) {
-      const impactLoss = computeImpactLossPct(collisionImpulse, 1.1);
+    if (impactLossPct > 0) {
+      const impactLoss = impactLossPct * 1.1;
       this.state.passengerComfortPct = clamp(
         this.state.passengerComfortPct - impactLoss,
         0,
@@ -465,7 +464,9 @@ export class MissionManager {
     );
     this.state.status = 'completed';
     this.state.rating = rating;
-    this.state.earnedCredits = computeEarnedCredits(
+    const lostLoad = (this.state.type === 'cargo' && this.state.cargoIntegrityPct <= 0)
+      || (this.state.evacuated ?? 0) > 0;
+    this.state.earnedCredits = lostLoad ? 0 : computeEarnedCredits(
       this.activeSpec.rewardCredits,
       rating,
     );

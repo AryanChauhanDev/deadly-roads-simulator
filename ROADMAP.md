@@ -1,6 +1,8 @@
 # ROADMAP.md — 7-Phase Studio Production Roadmap
 
-**DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** follows a disciplined 7-phase roadmap moving from a deterministic WebGPU/WebGL2 Himalayan vertical slice to a full cross-platform Unreal Engine 5 global release.
+Issue #1 route gate. Passing-bay reverse commitment and both directions of main junction sampling have regression coverage. Full loaded truck and passenger keyboard runs remain open.
+
+**DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** follows a browser-native 7-phase roadmap, moving from a deterministic Babylon.js WebGPU/WebGL2 Himalayan vertical slice to a scalable desktop and mobile web release.
 
 ---
 
@@ -20,9 +22,18 @@
   - `LivingWorldEngine` (`TrafficAISystem`, `PassingBayNegotiator`, `RockfallReactionPlanner`, `PedestrianAndWildlifeAI`, `ScriptedDispatcherSystem`).
   - `ProceduralAudioEngine`, `IndexedDbStore`, `SaveManager`, `vite-plugin-pwa` + `HavokPhysics.wasm` build pipeline.
 - **Remaining Milestone 1 Work:**
-  - Implement `src/main.tsx`, simulation coordinator, mission/rockfall/weather runtime controllers, and React HUD / Garage / Recovery / Pause / Dev Inspector UI.
-  - Implement `tests/unit`, `tests/integration`, and `tests/e2e` (Playwright desktop + mobile suites) and verify `npm test`.
-  - Capture real-device GPU performance baselines alongside SwiftShader CI verification.
+  - Continue full-route keyboard certification for truck and bus, with saved/load and recovery regressions.
+  - Capture physical-browser GPU performance baselines alongside separate SwiftShader smoke-test results.
+  - Replace procedural hero-vehicle blockouts only when original or licensed models, provenance and import budgets are available.
+
+## Phase 2B — Core Driving and Visual Certification *(Active)*
+- **Goal:** Improve one heavy truck's control feel and cockpit presentation while retaining the current browser runtime and working systems.
+- **Work sequence:**
+  - Correct driven-axle behavior, add per-wheel steering/traction diagnostics, and certify steering, braking, reverse, load, road grip, suspension and cliff falls with repeatable tests.
+  - Keep WebGPU as the target renderer, but currently default to verified WebGL2 because visible Chromium reports a WebGPU fragment-input pipeline limit and a black scene. Re-enable it by default only after cross-browser visual validation. Measure frame-time distributions on physical GPUs.
+  - Reframe cab/chase views and improve material/light quality incrementally; do not label procedural blockout vehicles photorealistic.
+  - Create a 500 m visual-polish section inside the existing route only after complete-route road and collision checks remain green.
+  - Defer new missions, regions, vehicles and advanced disasters until baseline truck driving is verified.
 
 ## Phase 3 — Simulation & Mechanical Expansion
 - **Goal:** Deepen heavy-vehicle mechanical realism and failure modes without breaking 60 FPS desktop / 30–60 FPS mobile budgets.
@@ -47,13 +58,13 @@
   - Live passing-bay negotiation between human drivers, CB radio / quick-ping callouts, and cooperative winch rescues.
   - Asynchronous ghost/leaderboard time & cargo-integrity challenges per corridor.
 
-## Phase 6 — Native Unreal Engine 5 Ports (PC / macOS / Console / Mobile)
-- **Goal:** Port the portable `src/schemas/` data contracts, road-graph splines, and AI negotiation algorithms to native Unreal Engine 5 C++ for AAA visual fidelity.
+## Phase 6 — Browser Platform Certification (Desktop / Mobile)
+- **Goal:** Ship the same browser-native game across supported desktop and mobile browsers without requiring a native executable or cloud GPU stream.
 - **Planned Scope:**
-  - Import `RoadGraphSpec` splines into UE5 Landscape & World Partition with Large World Coordinates (LWC).
-  - Replace procedural Babylon primitives with high-detail photogrammetry rocks/foliage and licensed or bespoke studio hero CAD/GLB vehicles.
-  - Integrate Chaos Vehicles, Nanite, Lumen, and MetaSounds while retaining identical gameplay rules and telemetry contracts.
-  - Target native builds: Windows/Linux (Steam), macOS (Apple Silicon Metal), PS5/Xbox Series X|S, and iOS/Android.
+  - Certify renderer selection and recovery across WebGPU-capable browsers and WebGL2 fallback browsers.
+  - Validate responsive resolution scaling, touch/gamepad/keyboard controls, memory use, IndexedDB persistence and offline PWA startup on target devices.
+  - Set per-device quality budgets from recorded frame-time and memory measurements; document unsupported device/browser combinations.
+  - Keep route, mission and vehicle schemas portable for future browser clients.
 
 ## Phase 7 — Production Launch, Live Ops & Post-Launch Expeditions
 - **Goal:** Full commercial release, telemetry-driven balance tuning, and ongoing regional expedition packs.
@@ -71,3 +82,7 @@ The [master design](GAME_DESIGN_DOCUMENT.md#mountain-expansion-acceptance-criter
 4. Exercise all ten closure causes with AI queues and physical detours. Validate each of the eight machinery classes and workers through clearance, reconstruction, inspection, withdrawal and restored traffic.
 5. Integrate emergency fleets, physical recovery, damage, insurance and supply demand with inhabited settlements. Test long-running independent simulation across save boundaries.
 6. Profile asynchronous streaming, instancing, animation and simulation LOD. Record hardware, frame-time distribution, memory, and mobile settings. Obtain independent verification and user review before merging or publishing a release.
+
+## Deferred mountain-world requirements
+
+After core driving certification, preserve the broader design scope for geographically believable Himalayan high passes, passenger seat/destination/ticket/luggage flows, persistent landslide/rockfall/avalanche/flood/erosion/bridge/accident closures, physical maintenance and reconstruction, emergency dispatch/recovery, inhabited villages and a world that continues between player trips. These systems must use persistent state and actual road connectivity; they do not justify teleporting traffic or instantly removing debris. Implement them in the order above, with tests and browser performance evidence at each stage.

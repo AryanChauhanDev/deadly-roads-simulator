@@ -19,6 +19,7 @@ interface TrackedNodeEntry {
 }
 
 export interface FloatingOriginOptions {
+  syncBody?: (body: PhysicsBody, node: TransformNode) => void;
   initialOriginOffset?: Vec3;
   rebaseThresholdM?: number;
   eventBus?: EventBus;
@@ -36,6 +37,7 @@ export class FloatingOriginManager {
   private state: WorldOriginState;
   private readonly eventBus?: EventBus;
   private readonly scene?: Scene;
+  private readonly syncBody: FloatingOriginOptions["syncBody"];
   private readonly staticChunks = new Map<TransformNode, TrackedNodeEntry>();
   private readonly dynamicNodes = new Map<TransformNode, TrackedNodeEntry>();
   private readonly shiftListeners = new Set<(shiftDelta: Vec3) => void>();
@@ -50,6 +52,7 @@ export class FloatingOriginManager {
     };
     this.eventBus = options.eventBus;
     this.scene = options.scene;
+    this.syncBody = options.syncBody;
 
     if (this.scene) {
       this.afterPhysicsObserver = this.scene.onAfterPhysicsObservable.add(() => {
@@ -123,23 +126,17 @@ export class FloatingOriginManager {
 
     const deltaVec = new Vector3(delta.x, delta.y, delta.z);
 
-    // 1. Shift static terrain chunk TransformNodes + re-sync static Havok bodies for 1 frame
-    for (const entry of this.staticChunks.values()) {
-      entry.node.position.subtractInPlace(deltaVec);
-      entry.node.computeWorldMatrix(true);
-      if (entry.body) {
-        entry.body.disablePreStep = false;
-        this.pendingPreStepReset.add(entry.body);
-      }
-    }
-
-    // 2. Shift dynamic/animated TransformNodes + re-sync Havok bodies for 1 frame
-    for (const entry of this.dynamicNodes.values()) {
-      entry.node.position.subtractInPlace(deltaVec);
-      entry.node.computeWorldMatrix(true);
-      if (entry.body) {
-        entry.body.disablePreStep = false;
-        this.pendingPreStepReset.add(entry.body);
+    // Suspension raycasts and point forces run before the next Havok prestep.
+    // Shift the colliders immediately so they use the same origin as the rays.
+    for (const entries of [this.staticChunks, this.dynamicNodes]) {
+      for (const { node, body } of entries.values()) {
+        node.position.subtractInPlace(deltaVec);
+        node.computeWorldMatrix(true);
+        if (body) {
+          body.disablePreStep = false;
+          this.syncBody?.(body, node);
+          this.pendingPreStepReset.add(body);
+        }
       }
     }
 

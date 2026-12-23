@@ -1,3 +1,4 @@
+import { mountainWalker } from './MountainWalker.ts';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -26,6 +27,7 @@ export interface AIVehicleMeshBundle {
 export interface ArticulatedCreatureBundle {
   root: TransformNode;
   limbs: TransformNode[];
+  knees?: TransformNode[];
   headPivot: TransformNode;
   meshes: Mesh[];
   materials: PBRMaterial[];
@@ -1344,136 +1346,7 @@ export class AIMeshFactory {
   }
 
   public createPedestrianMesh(id: string, jacketHex: string): ArticulatedCreatureBundle {
-    const root = new TransformNode(`ai-ped-${id}`, this.scene);
-    const meshes: Mesh[] = [];
-    const materials: PBRMaterial[] = [];
-
-    const jacketMat = makePBR(
-      `${id}-jacket`,
-      this.scene,
-      hexToColor3(jacketHex),
-      0.04,
-      0.85,
-      materials,
-    );
-    const pantsMat = makePBR(
-      `${id}-pants`,
-      this.scene,
-      new Color3(0.14, 0.16, 0.2),
-      0.02,
-      0.9,
-      materials,
-    );
-    const skinMat = makePBR(
-      `${id}-skin`,
-      this.scene,
-      new Color3(0.72, 0.55, 0.43),
-      0.02,
-      0.75,
-      materials,
-    );
-    const hatMat = makePBR(
-      `${id}-hat`,
-      this.scene,
-      new Color3(0.55, 0.18, 0.12),
-      0.02,
-      0.92,
-      materials,
-    );
-
-    // Torso
-    createBoxPart(
-      `${id}-torso`,
-      this.scene,
-      root,
-      { x: 0.38, y: 0.54, z: 0.22 },
-      { x: 0, y: 1.08, z: 0 },
-      jacketMat,
-      meshes,
-    );
-    // Backpack / shawl detail
-    createBoxPart(
-      `${id}-pack`,
-      this.scene,
-      root,
-      { x: 0.28, y: 0.36, z: 0.14 },
-      { x: 0, y: 1.12, z: -0.15 },
-      hatMat,
-      meshes,
-    );
-
-    // Head + cap
-    const headPivot = new TransformNode(`${id}-head-pivot`, this.scene);
-    headPivot.parent = root;
-    headPivot.position.set(0, 1.38, 0);
-    createCylinderPart(
-      `${id}-head`,
-      this.scene,
-      headPivot,
-      0.22,
-      0.24,
-      { x: 0, y: 0.14, z: 0 },
-      skinMat,
-      meshes,
-      10,
-    );
-    createCylinderPart(
-      `${id}-cap`,
-      this.scene,
-      headPivot,
-      0.24,
-      0.1,
-      { x: 0, y: 0.26, z: 0 },
-      hatMat,
-      meshes,
-      10,
-    );
-
-    // Articulated legs + arms
-    const limbs: TransformNode[] = [];
-    for (const side of [-1, 1]) {
-      const legPivot = new TransformNode(`${id}-leg-${side}`, this.scene);
-      legPivot.parent = root;
-      legPivot.position.set(side * 0.1, 0.82, 0);
-      createBoxPart(
-        `${id}-leg-mesh-${side}`,
-        this.scene,
-        legPivot,
-        { x: 0.13, y: 0.8, z: 0.14 },
-        { x: 0, y: -0.4, z: 0 },
-        pantsMat,
-        meshes,
-      );
-      limbs.push(legPivot);
-    }
-    for (const side of [-1, 1]) {
-      const armPivot = new TransformNode(`${id}-arm-${side}`, this.scene);
-      armPivot.parent = root;
-      armPivot.position.set(side * 0.25, 1.3, 0);
-      createBoxPart(
-        `${id}-arm-mesh-${side}`,
-        this.scene,
-        armPivot,
-        { x: 0.1, y: 0.56, z: 0.1 },
-        { x: 0, y: -0.26, z: 0 },
-        jacketMat,
-        meshes,
-      );
-      limbs.push(armPivot);
-    }
-
-    return {
-      root,
-      limbs,
-      headPivot,
-      meshes,
-      materials,
-      dispose: () => {
-        for (const m of meshes) m.dispose(false, true);
-        for (const mat of materials) mat.dispose(true, true);
-        root.dispose();
-      },
-    };
+    return mountainWalker(this.scene, id, jacketHex);
   }
 
   public createWildlifeMesh(id: string, species: WildlifeSpecies): ArticulatedCreatureBundle {

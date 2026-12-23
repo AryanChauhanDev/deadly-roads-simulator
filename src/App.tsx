@@ -25,11 +25,19 @@ interface BeforeInstallPromptEvent extends Event {
 export const App: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const controllerRef = useRef<GameController | null>(null);
+  // The touch layer releases held controls when its input sink changes.
+  const updateTouch = useCallback((input: Parameters<GameController['setTouchInput']>[0]) => {
+    controllerRef.current?.setTouchInput(input);
+  }, []);
   const [uiState, setUiState] = useState<UIStateSnapshot | null>(null);
 
   const [garageOpen, setGarageOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const immobilized = uiState?.recoveryStatus.immobilized ?? false;
+  useEffect(() => {
+    if (immobilized) setRecoveryOpen(true);
+  }, [immobilized]);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [forceTouchControls, setForceTouchControls] = useState(false);
@@ -78,7 +86,7 @@ export const App: React.FC = () => {
           setGarageOpen(false);
         } else if (settingsOpen) {
           setSettingsOpen(false);
-        } else if (recoveryOpen && !uiState?.recoveryStatus.immobilized) {
+        } else if (recoveryOpen) {
           setRecoveryOpen(false);
         } else if (uiState && !uiState.inMenu) {
           controllerRef.current?.openMenu();
@@ -113,6 +121,7 @@ export const App: React.FC = () => {
           height: '100vh',
           display: 'block',
           outline: 'none',
+          touchAction: uiState?.debugSnapshot.cameraMode === 'orbit' ? 'none' : 'auto',
         }}
       />
 
@@ -193,7 +202,7 @@ export const App: React.FC = () => {
                   handbrakeActive={uiState.debugSnapshot.vehicle.handbrake}
                   headlightsActive={uiState.debugSnapshot.vehicle.headlights}
                   cameraMode={uiState.debugSnapshot.cameraMode}
-                  onTouchInput={(t) => ctrl?.setTouchInput(t)}
+                  onTouchInput={updateTouch}
                   onToggleHandbrake={() => ctrl?.triggerDiscreteAction('toggle_handbrake')}
                   onToggleHeadlights={() => ctrl?.triggerDiscreteAction('toggle_headlights')}
                   onCycleCamera={() => ctrl?.cycleCameraMode()}

@@ -137,7 +137,7 @@ The game is stylized and procedural, not AAA or SnowRunner-equivalent. Real-devi
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-This repository currently ships **Milestone 1 (Initial Web Playable Build)**: a complete, browser-native 3D simulation of a **5.1 km Himalayan single-lane corridor** designed with modular, engine-agnostic JSON schemas so vehicle specs, road graphs, missions, weather, and economy data port cleanly toward future global expansions and native Unreal Engine 5 builds.
+This repository currently ships **Milestone 1 (Initial Web Playable Build)**: a browser-native 3D simulation of a **5.1 km Himalayan single-lane corridor** designed with modular JSON schemas for continued browser development and future route expansion.
 
 - **Strict Authenticity Policy:** Zero guardrails, concrete safety barriers, or invisible cliff-edge walls on extreme routes; zero fabricated FPS claims; zero stolen/unlicensed brand assets.
 
@@ -160,19 +160,19 @@ This repository currently ships **Milestone 1 (Initial Web Playable Build)**: a 
 
 | Layer | Technology | Purpose |
 | --- | --- | --- |
-| **3D Rendering** | `@babylonjs/core` `^9.40.0` | WebGL2 default renderer (with `?renderer=webgpu` opt-in), PBR materials, custom sky shader, Cascaded Shadow Maps, RTT mirrors |
+| **3D Rendering** | `@babylonjs/core` `^9.40.0` | Babylon.js WebGL2 runtime currently used by default; WebGPU/WGSL remains opt-in while a browser pipeline validation error is unresolved |
 | **Physics Engine** | `@babylonjs/havok` `^1.3.14` | WebAssembly rigid-body & raycast collision world (`HavokPhysics.wasm`), stepped in 1:1 lockstep at `120 Hz` |
-| **UI Framework** | `react` `^19.3.1`, `react-dom` `^19.3.1` | Dark-charcoal/amber AAA HUD, Main Menu, Garage, Settings, Recovery, Dev Inspector, and Multi-Touch Controls |
+| **UI Framework** | `react` `^19.3.1`, `react-dom` `^19.3.1` | Dark-charcoal/amber HUD, Main Menu, Garage, Settings, Recovery, Dev Inspector, and Multi-Touch Controls |
 | **Language & Build** | `typescript` `^5.8.3`, `vite` `^8.4.4`, `vite-plugin-pwa` `^2.0.0` | Strict TS checking, production bundling, Workbox offline service worker + PWA manifest |
 | **Audio & Storage** | Web Audio API, `IndexedDB` (`localStorage` fallback) | Procedural diesel/turbo/retarder/horn/weather synthesis and versioned `SaveGameV1` persistence |
-| **Testing** | `vitest` `^5.1.2`, `fake-indexeddb`, `@playwright/test` `^1.59.1` | 21 unit/integration tests + Desktop (`1280×720`) and Mobile (`390×844`) Chromium E2E suite |
+| **Testing** | `vitest` `^5.1.2`, `fake-indexeddb`, `@playwright/test` `^1.59.1` | 31 unit/integration checks on this branch plus Desktop (`1280×720`) and Mobile (`390×844`) Chromium E2E suite; full software-rendered E2E currently has a documented timeout |
 
 ---
 
 ## 4. Architecture & Core Subsystems
 
 ### 4.1 Rendering, Fixed-Timestep & Floating Origin
-- **`BabylonEngineManager`** (`src/engine/BabylonEngineManager.ts`): Initializes `Engine` (WebGL2) cleanly by default—avoiding unbundled `glslang`/`twgsl` shader failures in offline WebGPU webviews—while allowing `?renderer=webgpu` for WebGPU evaluation.
+- **`BabylonEngineManager`** (`src/engine/BabylonEngineManager.ts`): Uses the browser-verified WebGL2 path by default. `?renderer=webgpu` enables WebGPU for diagnosis; the current tested scene reports a fragment-input limit validation error and renders black, so WebGPU is not yet a supported default. The backends are selected before scene creation.
 - **`FixedTimestepLoop`** (`src/engine/FixedTimestepLoop.ts`): Runs simulation ticks at `FIXED_DT = 1/120 s` (`MAX_SUBSTEPS_PER_FRAME = 4`) in 1:1 lockstep with Havok's `physicsEngine._step(dt)`, and supports selectable `30` / `60 FPS` mobile frame pacing.
 - **`FloatingOriginManager`** (`src/world/FloatingOriginManager.ts`): Rebases world coordinates whenever player local offset exceeds `500 m`, shifting static chunks, dynamic bodies, AI agents, and rockfall boulders while toggling `disablePreStep = false` so Havok colliders stay synchronized without FP32 jitter.
 - **`GraphicsPresetManager`** (`src/engine/GraphicsPresetManager.ts`) & **`PerformanceGovernor`** (`src/engine/PerformanceGovernor.ts`): Manages `Low`, `Medium`, `High`, `Ultra`, and `Cinematic` profiles (hardware scaling, shadow cascades, RTT mirror resolution, FXAA/bloom/ACES tone mapping) and tracks rolling 60-frame FPS, `frameMs`, `physicsStepMs`, draw calls, vertices, chunks, and JS heap.
@@ -223,7 +223,8 @@ Orchestrated by **`LivingWorldEngine`** (`src/ai/LivingWorldEngine.ts`):
 | Manual Gear Down / Up | `,` / `.` | Works alongside or independent of Auto-Shift |
 | Headlights / Hazards / Signals | `F` / `Z` / `Q` & `E` | Required in night/fog blind corners |
 | Horn / Wipers / Bus Doors / LHD-RHD | `H` / `V` / `G` / `T` | Horn scatters wildlife and signals AI at blind turns |
-| Cycle Camera | `C` | Cycles `Chase` → `Cab (Cockpit)` → `Hood` → `Orbit` |
+| Cycle Camera | `C` | Cycles `Chase` → `Cab (Cockpit)` → `Hood` → `Orbit` → `Wheel` → `Passenger` (bus only) |
+| Orbit camera | Drag on scene / scroll | Rotate and tilt with mouse or touch. Scroll to zoom. |
 | Toggle No-HUD Mode | `Shift + H` | Clean immersive view with unobtrusive restore button |
 | Dev AI & Rockfall Inspector | `F9` | Inspect live AI states, FPS/memory, trigger rockfalls/weather |
 | Recovery Dispatch / Pause Menu | `R` / `Esc` | Winch/Tow dispatch & Main Menu |
@@ -268,15 +269,17 @@ deadly_roads/
 | Document | Contents |
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | Engineering invariants, build/test commands, strict anti-fabrication rules |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Subsystem architecture, event bus, and native UE5 migration boundaries |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Subsystem architecture, event bus, and browser portability boundaries |
+| [`docs/AAA_TECHNICAL_RESEARCH.md`](docs/AAA_TECHNICAL_RESEARCH.md) | Source-linked research, current graphics/physics audit, browser constraints, and implementation priorities |
+| [`docs/gameplay/MILESTONE_2B_CAPTURES.md`](docs/gameplay/MILESTONE_2B_CAPTURES.md) | Before/after gameplay captures and the exact scope they verify |
 | [`GAME_DESIGN_DOCUMENT.md`](GAME_DESIGN_DOCUMENT.md) | Full AAA game vision & Milestone 1 gameplay loop |
 | [`TECHNICAL_DESIGN_DOCUMENT.md`](TECHNICAL_DESIGN_DOCUMENT.md) | Physics equations, AI state machines, PBR shaders, audio, IndexedDB schema |
-| [`ROADMAP.md`](ROADMAP.md) | 7-Phase roadmap from Web-First Vertical Slice to 20,000+ km & native platforms |
+| [`ROADMAP.md`](ROADMAP.md) | 7-Phase browser-native roadmap from vertical slice to world expansion and web release |
 | [`FEATURE_STATUS.md`](FEATURE_STATUS.md) | Granular matrix of Completed / Partially Implemented / Planned / Deferred features |
 | [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) | Honest log of current limitations & headless vs hardware distinctions |
 | [`ASSET_LICENSES.md`](ASSET_LICENSES.md) | Provenance & licensing register (100% original procedural assets + MIT/Apache-2.0 deps) |
 | [`PERFORMANCE_BENCHMARKS.md`](PERFORMANCE_BENCHMARKS.md) | Measured telemetry logs (SwiftShader CI vs physical GPU runs) |
-| [`CODEX_HANDOFF.md`](CODEX_HANDOFF.md) | Developer guide for adding trucks, buses, routes, missions, and UE5 C++ ports |
+| [`CODEX_HANDOFF.md`](CODEX_HANDOFF.md) | Developer guide for browser rendering, vehicles, routes and missions |
 
 ---
 
@@ -294,7 +297,7 @@ npm run dev
 # 3. TypeScript strict check
 npm run typecheck
 
-# 4. Run Vitest unit & integration suites (21 tests)
+# 4. Run Vitest unit & integration suites
 npm run test:unit
 
 # 5. Build production + PWA bundle into dist/
@@ -312,13 +315,14 @@ npm run test:e2e
 
 ## 9. Verification & Benchmark Summary
 
-- **TypeScript (`npm run typecheck`):** Passed with `0` errors.
-- **Vitest (`npm run test:unit`):** **4 test files / 21 tests passed** covering single-lane corridor dimensions, zero guardrails/cliff dropoffs, physics mass/friction/damage, recovery, missions, IndexedDB persistence, and Living World passing-bay & rockfall AI.
-- **Playwright E2E (`npm run test:e2e`):** **3/3 active specs passed** across `desktop-chromium` (`1280×720`) and `mobile-chromium` (`390×844` touch) with `0` uncaught console or page errors.
-- **Telemetry:**
-  - *Headless Chromium SwiftShader (CPU WebGL2):* `4.6–4.7 FPS` desktop / `6.9–7.3 FPS` mobile, `physicsStepMs 1.9–4.0 ms`, `918–1,919` draw calls across `Low`/`High`/`Ultra`, `112` active chunks, `54.2 MB` JS heap.
-  - *Physical macOS Internal Browser (Apple GPU, WebGL2):* Observed **`60 FPS · WEBGL2`** during live Cargo Mission driving (`15 km/h`, `2,483 RPM`, Gear `2`).
-  - See [`PERFORMANCE_BENCHMARKS.md`](PERFORMANCE_BENCHMARKS.md) for full methodology and caveats.
+- **TypeScript (`npm run typecheck`):** Passed after current edits.
+- **Vitest (`npm run test:unit`):** **8 files / 31 tests passed** after current edits.
+- **Production build (`npm run build`):** Passed after current edits.
+- **Headed desktop E2E:** `npx playwright test --config playwright.visible.config.ts --project desktop-chromium --reporter=line` passed **2/2** desktop cases in `3.4m`, covering camera/weather, passenger service, rockfall rerouting, cliff-fall recovery, and IndexedDB save/reload. It does not certify full-route journeys or physical GPU performance.
+- **GitHub Actions:** PR #7 run [50003992075](https://github.com/AryanChauhan4547/deadly-roads-simulator/actions/runs/50003992075) passed `3` E2E cases with `1` mobile recovery case skipped in `6.1m`; an earlier run on the same gameplay code timed out in desktop render-frame waits. Treat SwiftShader CI as variable and diagnostic, not as GPU performance evidence.
+- **Keyboard driving audit:** `node scripts/drive-audit.mjs` passed short truck/bus movement, steering, reverse, passenger boarding, and camera checks. It did not complete the 5.1 km route.
+- **WebGPU:** The scene renders black in the tested Chromium browser due to a fragment-input pipeline validation error. WebGL2 is the current default.
+- **Performance:** The latest main SwiftShader workflow timed out at about `4.2 FPS` / `240.56 ms` in a render-frame wait. A pre-change M3 WebGL2 sample averaged `56.2–59.0 FPS` across Low/High/Ultra without p95 data; it is not a current-branch 60 FPS certification. See [`PERFORMANCE_BENCHMARKS.md`](PERFORMANCE_BENCHMARKS.md).
 
 ---
 
@@ -327,4 +331,4 @@ npm run test:e2e
 Milestone 1 establishes the browser-native simulation core and portable JSON schemas. Subsequent phases in [`ROADMAP.md`](ROADMAP.md) expand into:
 - **Phases 3–4:** Trailer articulation & jackknifing, tire blowouts, deep mud/snow deformation, company management, and **20,000+ km** across Indian Himalayas (Zoji La, Sach Pass, Kinnaur, Spiti, Ladakh, Sikkim, Arunachal) and global mountain corridors (Karakoram, Yungas, Alps, Rockies, Alaska, Andes).
 - **Phase 5:** Server-authoritative WebSocket convoy multiplayer, cooperative rescue, and cloud saves.
-- **Phases 6–7:** Native Unreal Engine 5 (C++ / Chaos Vehicles / Nanite / Lumen) ports for Windows, macOS (Apple Silicon Metal), PlayStation 5, Xbox Series X|S, iOS, and Android once native hardware builds are compiled and certified.
+- **Phases 6–7:** Browser platform certification, device-specific graphics budgets, and production launch. This project does not require native executable installation or cloud GPU streaming.

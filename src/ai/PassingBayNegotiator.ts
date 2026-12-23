@@ -98,13 +98,13 @@ export function signedSegmentDistanceM(
  * Computes lateral offset sign away from cliff edge (toward mountain wall) or matching bay side.
  */
 export function computeBayLateralOffset(
-  sample: Pick<RoadSample, 'cliffSide'>,
+  sample: Pick<RoadSample, 'cliffSide' | 'shelfOffsetM'>,
   baySide: 'wall' | 'valley',
   bayWidthM: number,
   vehicleWidthM: number,
 ): number {
   const halfAvailable = Math.max(1.4, (bayWidthM - vehicleWidthM) * 0.44);
-  const magnitude = Math.min(3.1, halfAvailable);
+
   // In RoadSample, `right` points to the right of increasing sNorm.
   // If cliffSide === 'right', mountain wall is to the left (-1).
   let wallSign: 1 | -1 = -1;
@@ -116,7 +116,10 @@ export function computeBayLateralOffset(
     wallSign = -1;
   }
   const sideMultiplier = baySide === 'wall' ? wallSign : (-wallSign as 1 | -1);
-  return sideMultiplier * magnitude;
+  // The turnout widens toward one side. Account for that extra shelf
+  // when parking so the opposing 2.5 m truck can pass on the centreline.
+  const shelf = Math.max(0, sideMultiplier * (sample.shelfOffsetM ?? 0));
+  return sideMultiplier * Math.min(3.1, halfAvailable + shelf);
 }
 
 /**
@@ -192,10 +195,13 @@ export function evaluateSingleLaneConflict(params: {
     isBlindCorner = false,
   } = params;
 
+  // The widening is the destination of the manoeuvre. Keep negotiating
+  // until the reversing vehicle has actually pulled off the driving line.
+  const backingIntoBay = agent.state === 'reversing_to_bay' && agent.targetBaySNorm !== null;
   const conflictActive =
     approachDistM >= -4 &&
     approachDistM <= conflictDistanceM &&
-    agentSample.widthM < SINGLE_LANE_WIDTH_THRESHOLD_M;
+    (backingIntoBay || agentSample.widthM < SINGLE_LANE_WIDTH_THRESHOLD_M);
 
   // Check if oncoming vehicle has already yielded into a passing bay or well off centerline
   const oncomingYielded =
@@ -643,4 +649,27 @@ export function getPassingBayById(
 ): PassingBaySpec | null {
   if (!bayId) return null;
   return segment.passingBays.find((b) => b.id === bayId) ?? null;
+}
+
+// Pack a reversing queue in its existing road order. Reserve both tapered ends
+// and leave a bumper gap. Positions are metres along the road, never pose writes.
+export function sharedBaySlot(
+  bay: PassingBaySpec,
+  agent: NegotiableAgentState,
+  peers: readonly NegotiableAgentState[],
+): number | null {
+  const queue = peers.filter(p => p !== agent && p.segmentId === agent.segmentId &&
+    p.targetBayId === bay.id && (p.state === 'reversing_to_bay' || p.state === 'waiting_in_bay'));
+  if (!queue.length || queue.some(p => p.direction !== agent.direction)) return null;
+  queue.push(agent);
+  queue.sort((a, b) => a.sNorm - b.sNorm || a.id.localeCompare(b.id));
+  const gap = 2;
+  const span = queue.reduce((m, p) => m + p.lengthM, 0) + gap * (queue.length - 1);
+  if (span > bay.lengthM * 0.6) return null;
+  let edge = -span / 2;
+  for (const p of queue) {
+    if (p === agent) return edge + p.lengthM / 2;
+    edge += p.lengthM + gap;
+  }
+  return null;
 }

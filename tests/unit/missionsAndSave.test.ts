@@ -85,6 +85,19 @@ describe('MissionManager & SaveManager', () => {
     expect(afterHit.collisions).toBe(1);
     expect(afterHit.cargoIntegrityPct).toBeLessThan(100);
 
+    // A sustained contact can produce impulses separated by quiet solver steps.
+    const rolling = makeTelemetry({ speedKmh: 18 });
+    mgr.update(0.01, startNode.position, rolling, 0);
+    const repeated = mgr.update(0.08, startNode.position, rolling, 8800);
+    expect(repeated.collisions).toBe(1);
+    expect(repeated.cargoIntegrityPct).toBe(afterHit.cargoIntegrityPct);
+    const stronger = mgr.update(0.01, startNode.position, rolling, 17600);
+    expect(stronger.collisions).toBe(1);
+    expect(100 - stronger.cargoIntegrityPct).toBeCloseTo(2 * (100 - afterHit.cargoIntegrityPct));
+    const separate = mgr.update(0.16, startNode.position, rolling, 8800);
+    expect(separate.collisions).toBe(2);
+    expect(separate.cargoIntegrityPct).toBeLessThan(repeated.cargoIntegrityPct);
+
     // Arrive cleanly in a fresh run -> S rating
     const cleanMgr = new MissionManager(roadGraph);
     cleanMgr.startMission('mission-baltal-supply-run', truckSpec);
@@ -101,7 +114,7 @@ describe('MissionManager & SaveManager', () => {
     expect(completed.earnedCredits).toBe(Math.round(1800 * 1.25));
     expect(updates.length).toBeGreaterThanOrEqual(2);
 
-    // Catastrophic repeated impacts fail cargo mission
+    // Total cargo loss forfeits payment while the trip stays active
     const failMgr = new MissionManager(roadGraph);
     failMgr.startMission('mission-baltal-supply-run', truckSpec);
     let failState = failMgr.getState();
@@ -109,9 +122,15 @@ describe('MissionManager & SaveManager', () => {
       failState = failMgr.update(0.25, startNode.position, makeTelemetry({ speedKmh: 25 }), 35000);
       failMgr.update(0.25, startNode.position, makeTelemetry({ speedKmh: 25 }), 0);
     }
-    expect(failState.status).toBe('failed');
+    expect(failState.status).toBe('active');
     expect(failState.cargoIntegrityPct).toBe(0);
     expect(failState.earnedCredits).toBe(0);
+    const restored = new MissionManager(roadGraph);
+    restored.restoreMission(failState);
+    restored.recordRecovery();
+    const arrival = restored.update(0.25, summitNode.position, makeTelemetry({speedKmh: 0}), 0);
+    expect(arrival).toMatchObject({ status: 'completed', earnedCredits: 0, recoveriesUsed: 1 });
+    expect(restored.takeReward()).toBe(0);
   });
 
   it('handles passenger multi-stop boarding/alighting, comfort & panic levels, and S/A/B/C ratings', () => {
@@ -141,7 +160,10 @@ describe('MissionManager & SaveManager', () => {
     const evacuation = new MissionManager(roadGraph);
     evacuation.restoreMission(afterBoard);
     evacuation.evacuate();
-    expect(evacuation.getState()).toMatchObject({evacuated:26, aboardPassengers:0, riders:[], status:'failed'});
+    expect(evacuation.getState()).toMatchObject({evacuated:26, aboardPassengers:0, riders:[], status:'active'});
+    for (let i = 0; i < 4; i++) evacuation.update(0.25, stop2.position,
+      makeTelemetry({category: 'bus', speedKmh: 0, doorsOpen: true}), 0);
+    expect(evacuation.getState()).toMatchObject({status: 'completed', earnedCredits: 0, riders: []});
 
     // Harsh braking and cliff-edge driving lowers comfort & escalates panic
     let scared = afterBoard;

@@ -34,3 +34,37 @@ it('keeps the active collider source mesh under both tire paths at the first ben
   scene.dispose();
   engine.dispose();
 });
+
+it('supports parked tyres and through traffic on the west turnout mesh', () => {
+  const graph = createHimalayanRoadGraphSampler();
+  const segment = graph.getGraph().segments.find(s => s.id === 'seg-main-02')!;
+  const bay = segment.passingBays.find(b => b.id === 'bay-m2-west')!;
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const field = new MountainHeightField(graph);
+  const origin = new FloatingOriginManager();
+  const material = new StandardMaterial('road', scene);
+  const builder = new TerrainChunkBuilder(scene, field,
+    { terrainMaterial: material } as unknown as ProceduralPBRMaterials, origin);
+  const chunk = builder.buildChunk(0, 8, 0, 0);
+  try {
+    for (let metre = -7; metre <= 7; metre++) {
+      const s = graph.sampleSegment(segment.id, bay.sNorm + metre / graph.getSegmentActualLengthM(segment.id));
+      for (const lateral of [-4.1, -2.1, -1, 1]) {
+        const x = s.worldPos.x + s.right.x * lateral;
+        const z = s.worldPos.z + s.right.z * lateral;
+        const info = field.sampleSurfaceInfo(x, z);
+        expect(info.distToRoadEdgeM).toBeLessThan(0);
+        const top = origin.worldToLocal({ x, y: info.roadY + 10, z });
+        const hit = new Ray(new Vector3(top.x, top.y, top.z), Vector3.Down())
+          .intersectsMesh(chunk.mesh).pickedPoint;
+        expect(hit).toBeTruthy();
+        expect(Math.abs(origin.localToWorld(hit!).y - info.roadY)).toBeLessThan(0.05);
+      }
+    }
+  } finally {
+    chunk.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});

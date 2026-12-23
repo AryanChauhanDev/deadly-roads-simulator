@@ -294,6 +294,8 @@ export class ProceduralAudioEngine {
     const speedAbs = Math.abs(telemetry.speedKmh);
     const engineHealth = telemetry.damage.components.engine ?? 1;
 
+    const firing = engineHealth > 0.02 && telemetry.fuelPct > 0.01;
+
     // Engine misfire/sputter when engine health < 0.6
     let sputterGate = 1.0;
     let pitchJitter = 1.0;
@@ -313,18 +315,18 @@ export class ProceduralAudioEngine {
 
     const engineCutoff = 115 + rpmNorm * 290 + throttle * 240;
     this.engineFilter?.frequency.setTargetAtTime(engineCutoff, now, 0.05);
-    const engineVol = (0.16 + rpmNorm * 0.14 + throttle * 0.12) * sputterGate;
+    const engineVol = firing ? (0.16 + rpmNorm * 0.14 + throttle * 0.12) * sputterGate : 0;
     this.engineGain?.gain.setTargetAtTime(engineVol, now, 0.04);
 
     // Turbo spool whistle
-    const boost = Math.max(0, rpmNorm * 0.75 + throttle * 0.55 - 0.25) * engineHealth;
+    const boost = firing ? Math.max(0, rpmNorm * 0.75 + throttle * 0.55 - 0.25) * engineHealth : 0;
     const turboHz = 1350 + rpmNorm * 2350 + throttle * 650;
     this.turboOsc?.frequency.setTargetAtTime(turboHz, now, 0.09);
     this.turboFilter?.frequency.setTargetAtTime(turboHz, now, 0.09);
     this.turboGain?.gain.setTargetAtTime(Math.min(0.065, boost * 0.06), now, 0.08);
 
     // Exhaust retarder
-    const retarderOn = telemetry.retarderActive && speedAbs > 6 && throttle < 0.15;
+    const retarderOn = firing && telemetry.retarderActive && speedAbs > 6 && throttle < 0.15;
     this.retarderOsc?.frequency.setTargetAtTime(fundamentalHz * 1.45, now, 0.04);
     this.retarderGain?.gain.setTargetAtTime(retarderOn ? 0.11 : 0, now, 0.05);
 
@@ -425,13 +427,14 @@ export class ProceduralAudioEngine {
     src.stop(now + 0.36);
   }
 
-  public triggerImpact(impulseNorm = 0.6): void {
+  public triggerImpact(impulseNs: number): void {
     if (!this.ctx || !this.initialized || !this.noiseBuffer || !this.masterGain) return;
     const perfNow = performance.now();
     if (perfNow - this.lastImpactAtMs < 110) return;
     this.lastImpactAtMs = perfNow;
 
-    const intensity = Math.max(0.15, Math.min(1.0, impulseNorm));
+    // Separate parking scrapes from hard crashes across the damage range.
+    const intensity = Math.min(1, Math.sqrt(Math.max(0, impulseNs) / 32000));
     const now = this.ctx.currentTime;
 
     // Metallic/chassis thud oscillator
@@ -448,6 +451,20 @@ export class ProceduralAudioEngine {
     thudGain.connect(this.masterGain);
     thud.start(now);
     thud.stop(now + 0.26);
+
+    // Short, inharmonic resonances for a hard metal strike.
+    if (impulseNs >= 9000) {
+      for (const hz of [346, 719, 1133]) {
+        const ring = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        ring.frequency.setValueAtTime(hz, now);
+        gain.gain.setValueAtTime(intensity * 0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+        ring.connect(gain).connect(this.masterGain);
+        ring.start(now);
+        ring.stop(now + 0.46);
+      }
+    }
 
     // Scrape / crunch burst
     const src = this.ctx.createBufferSource();

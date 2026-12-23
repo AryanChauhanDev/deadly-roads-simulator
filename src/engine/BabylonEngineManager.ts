@@ -41,8 +41,10 @@ export class BabylonEngineManager {
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('renderer')
         : null;
-    // WebGPUEngine requires external glslang/twgsl compilers for GLSL ShaderMaterials
-    // unless WGSL shaders are provided; default to reliable WebGL2 unless ?renderer=webgpu.
+    // Select the renderer before creating the scene so every material/shader uses one backend.
+    // WebGPU stays available for explicit validation, but currently fails a fragment-input
+    // pipeline limit in this game scene on tested Chromium, so use the verified WebGL2 path by
+    // default until that pipeline is fixed. A query override must never silently hide the issue.
     const tryWebGPU = !options.forceWebGL2 && rendererParam === 'webgpu';
 
     let engine: AbstractEngine | null = null;

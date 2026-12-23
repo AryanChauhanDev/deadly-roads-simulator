@@ -73,7 +73,7 @@ export class InputManager {
 
   constructor() {
     this.onKeyDownBound = (ev) => {
-      if (ev.repeat) return;
+      if (ev.repeat || document.querySelector('.dr-menu-overlay')) return;
       this.pressedCodes.add(ev.code);
       const action = KEY_TO_ACTION[ev.code];
       if (action) {

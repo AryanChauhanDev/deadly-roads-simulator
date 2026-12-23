@@ -44,6 +44,13 @@ export interface VehicleTelemetry {
   cliffEdgeDistM: number;
   currentSurface: SurfaceType;
   slipRatio: number;
+  /** Per-wheel diagnostic state in axle order, left then right. */
+  wheelAngularSpeedsRadS?: number[];
+  wheelSteeringAnglesRad?: number[];
+  wheelSuspensionCompressionM?: number[];
+  wheelNormalLoadsN?: number[];
+  wheelGrounded?: boolean[];
+  wheelLongitudinalSlipRatio?: number[];
   immobilized: boolean;
   damage: VehicleDamageState;
 }

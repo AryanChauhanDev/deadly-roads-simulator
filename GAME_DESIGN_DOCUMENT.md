@@ -1,7 +1,7 @@
 # GAME_DESIGN_DOCUMENT.md — DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR
 
 **Genre:** Extreme Off-Road Heavy Truck & Mountain Bus Simulation  
-**Target Platforms:** Web-First PWA (Desktop & Mobile WebGPU/WebGL2) → Native PC / macOS / Console / Mobile (Unreal Engine 5)  
+**Target Platforms:** Modern desktop and mobile web browsers (installable PWA where supported; WebGPU with WebGL2 fallback)
 **Core Fantasy:** Command multi-tonne commercial trucks and alpine passenger coaches across the world's most treacherous, unguarded mountain corridors—balancing mechanical survival, passenger/cargo nerves, and split-second passing-bay etiquette against sheer 400 m cliff drops.
 
 ---

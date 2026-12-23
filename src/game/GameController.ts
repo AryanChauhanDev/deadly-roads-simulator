@@ -1,3 +1,4 @@
+import { BreakawayParts } from '../vehicles/BreakawayParts.ts';
 import { RescueDispatch } from '../ai/RescueDispatch.ts';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -130,19 +131,20 @@ export class GameController {
   private vehicleBundle: VehicleMeshBundle | null = null;
   private vehiclePhysics: HeavyVehiclePhysics | null = null;
   private vehicleAnim: VehicleAnimationController | null = null;
+  private breakaway?: BreakawayParts;
   private vehicleDeform: VehicleDeformationSystem | null = null;
   private unregisterOriginVehicle: (() => void) | null = null;
 
   private saveGame!: SaveGameV1;
   private paused = true;
   private inMenu = true;
+  private showcaseTime = 0;
+  private readonly reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private cameraMode: CameraMode = 'chase';
   private initialized = false;
   private initError: string | null = null;
 
   private inputOverride: Partial<{ throttle: number; brake: number; steer: number }> | null = null;
-  private prevHandbrake = false;
-  private prevBrakeActive = false;
   private lastCollisionImpulse = 0;
   private autoSaveTimerS = 0;
   private uiEmitTimerS = 0;
@@ -155,6 +157,40 @@ export class GameController {
   private audioVolume = 0.72;
   private lastRiders?: ReturnType<MissionManager['getState']>['riders'];
   private orbitYaw = 0.55;
+  private orbitPitch = 0.28;
+  private orbitRadius = 13.5;
+
+  private bindOrbitControls(): void {
+    const canvas = this.canvas;
+    const events = new AbortController();
+    const { signal } = events;
+    let drag: { id: number; x: number; y: number } | undefined;
+    const active = () => this.cameraMode === 'orbit' && !this.inMenu && !this.paused;
+    canvas.addEventListener('pointerdown', e => {
+      if (!active() || drag || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    }, { signal });
+    canvas.addEventListener('pointermove', e => {
+      if (!active() || drag?.id !== e.pointerId) return;
+      this.orbitYaw -= (e.clientX - drag.x) * 0.007;
+      this.orbitPitch = Math.max(0.04, Math.min(1.25,
+        this.orbitPitch + (e.clientY - drag.y) * 0.006));
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+    }, { signal });
+    canvas.addEventListener('lostpointercapture', e => {
+      if (drag?.id === e.pointerId) drag = undefined;
+    }, { signal });
+    canvas.addEventListener('wheel', e => {
+      if (!active() || e.ctrlKey) return;
+      e.preventDefault();
+      const pixels = e.deltaY * (e.deltaMode === 0 ? 1 : e.deltaMode === 1 ? 16 : canvas.clientHeight);
+      this.orbitRadius = Math.max(8, Math.min(25, this.orbitRadius * Math.exp(pixels * 0.001)));
+    }, { passive: false, signal });
+    this.unsubs.push(() => events.abort());
+  }
+
   private readonly camPosSmoothed = new Vector3();
   private readonly camLookSmoothed = new Vector3();
   private camSmoothedReady = false;
@@ -163,6 +199,7 @@ export class GameController {
   constructor(canvas: HTMLCanvasElement, onUiState: (state: UIStateSnapshot) => void) {
     this.canvas = canvas;
     this.onUiState = onUiState;
+    this.bindOrbitControls();
   }
 
   public async init(): Promise<void> {
@@ -200,6 +237,7 @@ export class GameController {
           z: Math.round(spawnSample.worldPos.z),
         },
         rebaseThresholdM: 500,
+        syncBody: (body, node) => havokPlugin.setPhysicsBodyTransformation(body, node),
         eventBus: this.eventBus,
         scene,
       });
@@ -218,7 +256,7 @@ export class GameController {
         vegetationDensity: profile.vegetationDensity,
       });
 
-      this.skySystem = new SkyAndDayNightSystem(scene, this.saveGame.selectedPreset);
+      this.skySystem = new SkyAndDayNightSystem(scene, this.saveGame.selectedPreset, backend);
       this.weatherSystem = new WeatherAndDisasterSystem({
         scene,
         roadGraph: this.roadGraph,
@@ -248,6 +286,7 @@ export class GameController {
       });
 
       this.livingWorld = new LivingWorldEngine({
+        groundHeight: (x, z) => this.heightField.sampleGroundHeight(x, z),
         scene,
         roadGraph: this.roadGraph,
         eventBus: this.eventBus,
@@ -272,10 +311,7 @@ export class GameController {
       this.unsubs.push(
         this.eventBus.on('vehicle:collision', (ev) => {
           this.lastCollisionImpulse = Math.max(this.lastCollisionImpulse, ev.impulse);
-          const norm = Math.min(1, ev.impulse / 2200);
-          if (norm > 0.08) {
-            this.audio.triggerImpact(norm);
-          }
+          this.audio.triggerImpact(ev.impulse);
         }),
         this.eventBus.on('rockfall:triggered', () => {
           this.audio.triggerRockfallRumble(2.4);
@@ -310,6 +346,7 @@ export class GameController {
     this.unregisterOriginVehicle = null;
     this.vehicleAnim?.dispose();
     this.vehicleAnim = null;
+    this.breakaway?.dispose();
     this.vehiclePhysics?.dispose();
     this.vehiclePhysics = null;
     if (this.vehicleBundle) {
@@ -339,6 +376,8 @@ export class GameController {
       this.skySystem.addShadowCaster(m, false);
     }
 
+    this.breakaway = new BreakawayParts(this.vehicleBundle.deformableParts,
+      this.originManager, savedHealth.detachedParts ?? []);
     this.vehicleDeform = new VehicleDeformationSystem(this.vehicleBundle);
     this.vehicleDeform.replayHits(savedHealth.deformHits, savedHealth.components.windshield ?? 1);
 
@@ -367,6 +406,8 @@ export class GameController {
     });
     this.vehiclePhysics.damageSystem.loadState(savedHealth);
     this.vehiclePhysics.damageSystem.setDeformCallback((localPos, localNormal, impulse, wsHealth) => {
+      const detached = this.breakaway?.impact(localPos, impulse);
+      if (detached) this.vehiclePhysics?.damageSystem.recordDetachedPart(detached);
       this.vehicleDeform?.applyImpact(localPos, localNormal, impulse, wsHealth);
     });
 
@@ -473,6 +514,7 @@ export class GameController {
       this.engineManager.scene.onAfterPhysicsObservable.notifyObservers(this.engineManager.scene);
     }
 
+    if (this.lastCollisionImpulse > 0) this.breakaway?.flush(this.vehiclePhysics.getLinearVelocity());
     const newWorldPos = this.vehiclePhysics.getWorldPosition(this.originManager.getOriginOffset());
     const newLocalPos = this.vehiclePhysics.getLocalPosition();
     const roadSample =
@@ -486,13 +528,20 @@ export class GameController {
     const updatedWeather = this.weatherSystem.getWeatherState();
 
     // 5. Autonomous Living World AI (traffic, passing bays, rockfall reroutes, wildlife, dispatcher)
+    // Project the chassis forward axis (+Z) onto the local road tangent.
+    // Heading stays defined while parked and when backing into a turnout.
+    const q = this.vehiclePhysics.getRotationQuat();
+    const tangent = roadSample.tangent;
+    const alongRoad = 2 * (q.x * q.z + q.w * q.y) * tangent.x
+      + 2 * (q.y * q.z - q.w * q.x) * tangent.y
+      + (1 - 2 * (q.x * q.x + q.y * q.y)) * tangent.z;
     this.latestLivingSnapshots = this.livingWorld.update({
       dt,
       playerPose: {
         worldPos: newWorldPos,
         segmentId: roadSample.segmentId,
         sNorm: roadSample.sNorm,
-        inPassingBay: roadSample.isPassingBay,
+        direction: alongRoad >= 0 ? 1 : -1,
         lengthM: this.vehiclePhysics.spec.lengthM,
       },
       vehicleTelemetry: telemetry,
@@ -520,15 +569,6 @@ export class GameController {
       this.saveGame.selectedPreset,
     );
 
-    if (this.prevBrakeActive && effectiveInput.brake <= 0.05 && telemetry.speedKmh < 12) {
-      this.audio.triggerAirBrakeHiss(0.75);
-    }
-    if (telemetry.handbrake !== this.prevHandbrake) {
-      this.audio.triggerAirBrakeHiss(0.9);
-    }
-    this.prevBrakeActive = effectiveInput.brake > 0.05;
-    this.prevHandbrake = telemetry.handbrake;
-    this.audio.setHorn(telemetry.hornActive);
     this.audio.update(telemetry, updatedWeather.weather, dt);
 
     // 7. Recovery & Mission progression
@@ -603,16 +643,45 @@ export class GameController {
   private updateCamera(dt: number, snap: boolean): void {
     if (!this.vehicleBundle || !this.camera) return;
 
+    if (this.inMenu) {
+      // Frame the current rig directly in the existing scene. Preserve the
+      // driver's camera choice, including orbit yaw and zoom, across menus.
+      const root = this.vehicleBundle.chassisRoot;
+      const world = root.computeWorldMatrix(true);
+      const aspect = this.camera.getEngine().getAspectRatio(this.camera);
+      const portrait = aspect < 1;
+      const length = this.vehiclePhysics?.spec.lengthM ?? 8;
+      this.showcaseTime += dt;
+      const drift = this.reduceMotion.matches ? 0 : Math.sin(this.showcaseTime * 0.16);
+      const distance = (length * 0.65 + 6.2) * (portrait ? 0.91 / aspect : 1);
+      const yaw = 0.54 + drift * 0.095;
+      const eye = Vector3.TransformCoordinates(new Vector3(Math.sin(yaw) * distance,
+        3.3 + drift * 0.14, Math.cos(yaw) * distance), world);
+      const origin = this.originManager.getOriginOffset();
+      eye.y = Math.max(eye.y, this.heightField.sampleGroundHeight(eye.x + origin.x, eye.z + origin.z) - origin.y + 1);
+      const target = root.position.clone();
+      target.y += portrait ? 1.6 - distance * 0.16 : 1.55;
+      if (!portrait) {
+        const offset = distance * Math.min(aspect * 0.142, 0.32);
+        const right = new Vector3(eye.z - target.z, 0, target.x - eye.x).normalize();
+        target.addInPlace(right.scale(offset));
+      }
+      this.camera.position.copyFrom(eye);
+      this.camera.setTarget(target);
+      this.camSmoothedReady = false;
+      return;
+    }
+
     if (this.cameraMode === 'orbit') {
-      this.orbitYaw += dt * 0.3;
       const rootPos = this.vehicleBundle.chassisRoot.position;
-      const r = 13.5;
-      const targetPos = new Vector3(
-        rootPos.x + Math.sin(this.orbitYaw) * r,
-        rootPos.y + 4.4,
-        rootPos.z + Math.cos(this.orbitYaw) * r,
-      );
+      const radius = this.orbitRadius * Math.cos(this.orbitPitch);
+      const x = rootPos.x + Math.sin(this.orbitYaw) * radius;
+      const z = rootPos.z + Math.cos(this.orbitYaw) * radius;
+      const origin = this.originManager.getOriginOffset();
+      const ground = this.heightField.sampleGroundHeight(x + origin.x, z + origin.z) - origin.y;
       const lookAt = new Vector3(rootPos.x, rootPos.y + 1.4, rootPos.z);
+      const targetPos = new Vector3(x,
+        Math.max(ground + 0.65, lookAt.y + this.orbitRadius * Math.sin(this.orbitPitch)), z);
       if (snap || !this.camSmoothedReady) {
         this.camPosSmoothed.copyFrom(targetPos);
         this.camLookSmoothed.copyFrom(lookAt);
@@ -858,6 +927,7 @@ export class GameController {
 
     this.inMenu = false;
     this.paused = false;
+    this.updateCamera(0, true);
     this.emitUiState();
   }
 
@@ -865,6 +935,7 @@ export class GameController {
     void this.unlockAudio();
     this.inMenu = false;
     this.paused = false;
+    this.updateCamera(0, true);
     this.emitUiState();
   }
 
@@ -963,6 +1034,7 @@ export class GameController {
     if (vehicleId === this.saveGame.selectedVehicleId && this.vehiclePhysics) {
       this.vehiclePhysics.damageSystem.repairAll();
       this.vehicleDeform?.resetDeformation();
+      this.breakaway?.repair();
       this.vehiclePhysics.setImmobilized(false);
       this.saveGame.vehicleHealth[vehicleId] = this.vehiclePhysics.damageSystem.getState();
     } else {
@@ -1165,6 +1237,7 @@ export class GameController {
     for (const unsub of this.unsubs) unsub();
     this.unregisterOriginVehicle?.();
     this.vehicleAnim?.dispose();
+    this.breakaway?.dispose();
     this.vehiclePhysics?.dispose();
     this.vehicleBundle?.dispose();
     this.response?.dispose();

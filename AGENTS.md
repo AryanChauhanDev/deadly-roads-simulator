@@ -1,7 +1,7 @@
 # AGENTS.md — Studio Agent Rules & Engineering Charter
 
 **Project:** DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR  
-**Scope:** Engineering rules, architectural invariants, build/test commands, and module ownership boundaries for human engineers and coding agents operating in `/Users/aryanchauhan/teamwork_projects/deadly_roads`.
+**Scope:** Engineering rules, architectural invariants, build/test commands, and module ownership boundaries for human engineers and coding agents operating in the existing `AryanChauhan4547/deadly-roads-simulator` repository or its isolated worktrees.
 
 ---
 
@@ -29,7 +29,7 @@
 
 5. **Data-Driven Portable Schemas**
    - All vehicles, road graphs, missions, AI fleets, weather presets, economy tuning, and save states live in `src/schemas/` and `src/schemas/data/*.json` with `schemaVersion: 1`.
-   - Gameplay/simulation logic must never hardcode route coordinates or vehicle specs outside these schemas (so the schema layer remains portable to a future native UE5 C++ data pipeline).
+   - Gameplay/simulation logic must never hardcode route coordinates or vehicle specs outside these schemas; keep the data contracts portable across the browser runtime and future web clients.
 
 6. **Original Assets & Zero Trademark Infringement**
    - Every vehicle, brand (`Himalaya Heavy Motors`, `Kailash Coachworks`), texture, mesh, audio synthesizer, and icon must be 100% original or procedurally generated. Do not import unlicensed third-party meshes, audio, or copyrighted/trademarked OEM vehicle names/logos.

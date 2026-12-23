@@ -23,6 +23,7 @@ import {
   type WeatherState,
 } from '../schemas/index.ts';
 import { ComponentDamageSystem } from './ComponentDamageSystem.ts';
+import { calculateAckermannSteeringAngles } from './SteeringGeometry.ts';
 
 const GRAVITY = 9.81;
 const AIR_DENSITY = 1.225;
@@ -104,6 +105,8 @@ export class HeavyVehiclePhysics {
 
   public readonly wheelAngles: number[];
   private readonly angularSpeeds: number[];
+  private readonly wheelLongitudinalSlipRatio: number[];
+  private readonly wheelSteeringAnglesRad: number[];
   public suspensionOffsets: number[];
   public wheelNormalLoadsN: number[];
   public wheelGrounded: boolean[];
@@ -188,6 +191,8 @@ export class HeavyVehiclePhysics {
     const wheelCount = spec.axles.length * 2;
     this.wheelAngles = Array(wheelCount).fill(0);
     this.angularSpeeds = Array(wheelCount).fill(0);
+    this.wheelLongitudinalSlipRatio = Array(wheelCount).fill(0);
+    this.wheelSteeringAnglesRad = Array(wheelCount).fill(0);
     this.suspensionOffsets = new Array<number>(wheelCount).fill(0);
     this.wheelNormalLoadsN = new Array<number>(wheelCount).fill(0);
     this.wheelGrounded = new Array<boolean>(wheelCount).fill(false);
@@ -197,7 +202,7 @@ export class HeavyVehiclePhysics {
     this.passengerCount = Math.max(0, options.initialPassengers ?? 0);
     this.fuelPct = clamp(options.initialFuelPct ?? 100, 0, 100);
     this.driveHand = options.initialDriveHand ?? spec.defaultDriveHand;
-    this.awdEngaged = spec.drivetrain !== '4x2';
+    this.awdEngaged = spec.drivetrain === '4x4' || spec.drivetrain === '6x6';
     this.rpm = spec.idleRpm;
     this.airPressurePsi = this.damageSystem.getState().airPressurePsi;
     this.brakeHeatPct = this.damageSystem.getState().brakeHeatPct;
@@ -343,7 +348,10 @@ export class HeavyVehiclePhysics {
       this.physicsBody.setMassProperties({
         mass: totalMass,
         centerOfMass: new Vector3(centerOfMass.x, centerOfMass.y, centerOfMass.z),
-        inertia: new Vector3(inertia.x, inertia.y, inertia.z),
+        // Havok scales unit-mass moments by body mass. Keep kg·m² for the
+        // torque calculations and analytical integrator above this boundary.
+        inertia: new Vector3(inertia.x / totalMass, inertia.y / totalMass, inertia.z / totalMass),
+        inertiaOrientation: Quaternion.Identity(),
       });
     }
 
@@ -655,6 +663,14 @@ export class HeavyVehiclePhysics {
       baseMaxSteerRad,
     );
     this.steerAngleRad += (targetSteer - this.steerAngleRad) * (1 - Math.exp(-9.5 * safeDt));
+    for (let axleIndex = 0; axleIndex < this.spec.axles.length; axleIndex++) {
+      const axle = this.spec.axles[axleIndex];
+      const angles = axle.steerable
+        ? calculateAckermannSteeringAngles(this.steerAngleRad, this.spec.wheelbaseM, axle.trackWidthM)
+        : { leftRad: 0, rightRad: 0 };
+      this.wheelSteeringAnglesRad[axleIndex * 2] = angles.leftRad;
+      this.wheelSteeringAnglesRad[axleIndex * 2 + 1] = angles.rightRad;
+    }
 
     // 3. Gearbox & Reverse State Machine
     if (this.shiftCooldownS > 0) {
@@ -756,12 +772,16 @@ export class HeavyVehiclePhysics {
     const normalLoadForTraction =
       groundedCount > 0 ? (this.physicsBody ? totalNormalLoadN : this.totalMassKg * GRAVITY) : 0;
 
-    let drivenAxleShare = 0.65;
-    if (this.spec.drivetrain === '6x4') {
-      drivenAxleShare = this.awdEngaged ? 0.84 : 0.62;
-    } else if (this.spec.drivetrain !== '4x2') {
-      drivenAxleShare = this.awdEngaged ? 1.0 : 0.62;
+    let drivenNormalLoadN = 0;
+    let drivenWheelCount = 0;
+    for (let wheelIdx = 0; wheelIdx < this.wheelNormalLoadsN.length; wheelIdx++) {
+      if (!this.isWheelDriven(wheelIdx >> 1)) continue;
+      drivenWheelCount++;
+      drivenNormalLoadN += this.wheelNormalLoadsN[wheelIdx];
     }
+    const drivenAxleShare = totalNormalLoadN > 1
+      ? clamp(drivenNormalLoadN / totalNormalLoadN, 0.05, 1)
+      : drivenWheelCount / Math.max(1, this.wheelNormalLoadsN.length);
     const isLoose = roadSample.surface !== 'tarmac';
     const diffBoost = this.diffLock && isLoose ? 1.24 : !this.diffLock && isLoose ? 0.86 : 1.0;
 
@@ -963,10 +983,11 @@ export class HeavyVehiclePhysics {
     for (let i = 0; i < this.wheelAngles.length; i++) {
       const axle = this.spec.axles[i >> 1];
       const x = (i % 2 ? 1 : -1) * axle.trackWidthM / 2;
-      const angle = axle.steerable ? this.steerAngleRad : 0;
+      const angle = this.wheelSteeringAnglesRad[i] ?? 0;
       const rolling = (vForward - yaw * x) * Math.cos(angle)
         + (vRight + yaw * axle.zOffsetM) * Math.sin(angle);
-      const slip = axle.driven || this.awdEngaged ? longSlip * driveInput : 0;
+      const slip = this.isWheelDriven(i >> 1) ? longSlip * driveInput : 0;
+      this.wheelLongitudinalSlipRatio[i] = slip;
       const locked = (this.handbrake && !axle.steerable)
         || (activeServiceBrake * this.lastEffectiveBrakeFactor * 0.86 > effectiveMu && speedAbs > 1);
       if (locked) this.angularSpeeds[i] = 0;
@@ -1093,7 +1114,7 @@ export class HeavyVehiclePhysics {
           this.diffLock = !this.diffLock;
           break;
         case 'toggle_awd':
-          if (this.spec.drivetrain !== '4x2') {
+          if (this.spec.drivetrain === '4x4' || this.spec.drivetrain === '6x6') {
             this.awdEngaged = !this.awdEngaged;
           }
           break;
@@ -1214,6 +1235,16 @@ export class HeavyVehiclePhysics {
       cliffEdgeDistM: Math.round(cliffEdgeDistM * 100) / 100,
       currentSurface: surface,
       slipRatio: Math.round(this.slipRatio * 1000) / 1000,
+      wheelAngularSpeedsRadS: [...this.angularSpeeds],
+      wheelSteeringAnglesRad: [...this.wheelSteeringAnglesRad],
+      wheelSuspensionCompressionM: this.prevSuspCompression.map((compression) =>
+        Math.round(compression * 1000) / 1000,
+      ),
+      wheelNormalLoadsN: this.wheelNormalLoadsN.map((load) => Math.round(load)),
+      wheelGrounded: [...this.wheelGrounded],
+      wheelLongitudinalSlipRatio: this.wheelLongitudinalSlipRatio.map((slip) =>
+        Math.round(slip * 1000) / 1000,
+      ),
       immobilized: this.immobilized,
       damage: this.damageSystem.getState(),
     };
@@ -1221,6 +1252,15 @@ export class HeavyVehiclePhysics {
 
   public getTelemetry(): VehicleTelemetry {
     return this.telemetry;
+  }
+
+  private isWheelDriven(axleIndex: number): boolean {
+    const axle = this.spec.axles[axleIndex];
+    if (!axle?.driven) return false;
+    if (axle.steerable && (this.spec.drivetrain === '4x4' || this.spec.drivetrain === '6x6')) {
+      return this.awdEngaged;
+    }
+    return true;
   }
 
   public dispose(): void {
