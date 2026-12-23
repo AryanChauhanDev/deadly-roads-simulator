@@ -84,6 +84,10 @@ export class ScriptedDispatcherSystem {
         message,
         timestampMs: Date.now(),
       };
+      const dupIdx = this.recentAlerts.findIndex((a) => a.message === message);
+      if (dupIdx !== -1) {
+        this.recentAlerts.splice(dupIdx, 1);
+      }
       this.recentAlerts.unshift(alert);
       if (this.recentAlerts.length > this.maxRecentAlerts) {
         this.recentAlerts.length = this.maxRecentAlerts;

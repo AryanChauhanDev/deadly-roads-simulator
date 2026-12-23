@@ -176,13 +176,11 @@ export async function buildGlbVehicleBundle(
         continue;
       }
       if (mirror.id === 'interior') {
-        if (isTractor) {
-          // GLB tractor body shell is hidden in cab view, so an overhead rear-view mirror floats in sky.
-          mirror.mesh.isVisible = false;
-          for (const c of pivot.getChildMeshes()) c.isVisible = false;
-          continue;
-        }
-        pivot.position.set(0, driver.baseY + 1.48, Math.min(spec.lengthM / 2 - 0.18, driver.baseZ + 0.72));
+        // GLB body shell is hidden in cab view on ALL GLB vehicles (trucks, buses,
+        // tractors), so an overhead rear-view mirror floats detached in midair.
+        mirror.mesh.isVisible = false;
+        for (const c of pivot.getChildMeshes()) c.isVisible = false;
+        continue;
       } else {
         const side = mirror.id === 'left' ? -1 : 1;
         pivot.position.set(
@@ -399,11 +397,12 @@ export async function buildGlbVehicleBundle(
     const donorRigOnlyMeshes = keptDonorMeshes.filter((m) =>
       donorRigOnlyNodes.some((ancestor) => isDescendantOf(m, ancestor)),
     );
-    // Floating donor cab-shell details (roof console, sun visors, CB cord, A-pillar grab handles, wide side switch pods)
-    // have no matching GLB roof/pillars on tractors when glbBodyMeshes are hidden in cab mode.
-    const cabShellDetailMeshes = isTractor
-      ? donorRigOnlyMeshes.filter((m) => m.name.includes('cab-shell-detail'))
-      : [];
+    // Floating donor cab-shell details (roof console, sun visors, CB cord, A-pillar grab handles,
+    // wide side switch pods) have no matching GLB roof/pillars on ANY GLB vehicle when
+    // glbBodyMeshes are hidden in cab mode — hide them on trucks, buses, and tractors alike.
+    const cabShellDetailMeshes = donorRigOnlyMeshes.filter((m) =>
+      m.name.includes('cab-shell-detail'),
+    );
 
     let disposed = false;
     const bundle: GlbVehicleBundle = {
@@ -462,9 +461,9 @@ export async function buildGlbVehicleBundle(
         for (const mesh of cabShellDetailMeshes) {
           mesh.isVisible = false;
         }
-        // Keep open-station tractor oversized donor mirrors & tractor floating interior mirror hidden.
+        // Keep open-station tractor oversized donor mirrors & detached GLB overhead interior mirror hidden.
         for (const mirror of donor.mirrors) {
-          if (openTractor || (isTractor && mirror.id === 'interior')) {
+          if (openTractor || mirror.id === 'interior') {
             mirror.mesh.isVisible = false;
             const piv = mirror.mesh.parent as TransformNode | null;
             if (piv) {

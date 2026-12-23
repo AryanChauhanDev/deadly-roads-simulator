@@ -53,6 +53,17 @@ export class VehicleAnimationController {
 
   private readonly tmpCamPos = new Vector3();
   private readonly tmpLookTarget = new Vector3();
+  private readonly colWarnOn = new Color3(0.95, 0.25, 0.04);
+  private readonly colWarnOff = new Color3(0.06, 0.01, 0.01);
+  private readonly colHeadTmp = new Color3();
+  private readonly colHeadOff = new Color3(0.12, 0.12, 0.1);
+  private readonly colBrakeOn = new Color3(1.0, 0.09, 0.06);
+  private readonly colBrakeDim = new Color3(0.42, 0.03, 0.03);
+  private readonly colBrakeOff = new Color3(0.12, 0.01, 0.01);
+  private readonly colRevOn = new Color3(0.95, 0.97, 1.0);
+  private readonly colRevOff = new Color3(0.05, 0.05, 0.05);
+  private readonly colSigOn = new Color3(1.0, 0.58, 0.04);
+  private readonly colSigOff = new Color3(0.06, 0.03, 0.0);
 
   constructor(scene: Scene, bundle: VehicleMeshBundle, spec: VehicleSpec) {
     this.scene = scene;
@@ -243,8 +254,8 @@ export class VehicleAnimationController {
       telemetry.damage.components.engine < 0.55 ||
       telemetry.fuelPct < 12;
     this.bundle.gauges.warningLampMat.emissiveColor = faultWarning
-      ? new Color3(0.95, 0.25, 0.04)
-      : new Color3(0.06, 0.01, 0.01);
+      ? this.colWarnOn
+      : this.colWarnOff;
 
     // 6. Exterior Lights (headlights + damage flicker, brake, reverse, blinkers/hazards)
     const headlightHealth = telemetry.damage.components.headlights ?? 1;
@@ -256,10 +267,12 @@ export class VehicleAnimationController {
           : 1.0;
       headlightIntensity = Math.max(0.1, headlightHealth) * flicker;
     }
-    this.bundle.lights.headlightMat.emissiveColor =
-      headlightIntensity > 0
-        ? new Color3(1.6 * headlightIntensity, 1.52 * headlightIntensity, 1.32 * headlightIntensity)
-        : new Color3(0.12, 0.12, 0.1);
+    if (headlightIntensity > 0) {
+      this.colHeadTmp.copyFromFloats(1.6 * headlightIntensity, 1.52 * headlightIntensity, 1.32 * headlightIntensity);
+      this.bundle.lights.headlightMat.emissiveColor = this.colHeadTmp;
+    } else {
+      this.bundle.lights.headlightMat.emissiveColor = this.colHeadOff;
+    }
     for (const spot of this.bundle.lights.headlightSpots) {
       spot.intensity = headlightIntensity * 14.0;
       setHeadlightBeamVisibility(spot, headlightIntensity);
@@ -267,15 +280,15 @@ export class VehicleAnimationController {
 
     const braking = telemetry.brake > 0.08 || telemetry.handbrake;
     this.bundle.lights.brakeMat.emissiveColor = braking
-      ? new Color3(1.0, 0.09, 0.06)
+      ? this.colBrakeOn
       : telemetry.headlights
-        ? new Color3(0.42, 0.03, 0.03)
-        : new Color3(0.12, 0.01, 0.01);
+        ? this.colBrakeDim
+        : this.colBrakeOff;
 
     const reversing = telemetry.gear === -1;
     this.bundle.lights.reverseMat.emissiveColor = reversing
-      ? new Color3(0.95, 0.97, 1.0)
-      : new Color3(0.05, 0.05, 0.05);
+      ? this.colRevOn
+      : this.colRevOff;
 
     const blinkOn = Math.floor(this.simTimeS * 2.2) % 2 === 0;
     const leftSignalActive =
@@ -284,11 +297,11 @@ export class VehicleAnimationController {
       (telemetry.hazardLights || telemetry.turnSignal === 'right') && blinkOn;
 
     this.bundle.lights.leftSignalMat.emissiveColor = leftSignalActive
-      ? new Color3(1.0, 0.58, 0.04)
-      : new Color3(0.06, 0.03, 0.0);
+      ? this.colSigOn
+      : this.colSigOff;
     this.bundle.lights.rightSignalMat.emissiveColor = rightSignalActive
-      ? new Color3(1.0, 0.58, 0.04)
-      : new Color3(0.06, 0.03, 0.0);
+      ? this.colSigOn
+      : this.colSigOff;
 
     if (extDash) {
       extDash.updateTelltales({
@@ -328,10 +341,17 @@ export class VehicleAnimationController {
 
     const targetW = profile.mirrorWidth;
     const targetH = profile.mirrorHeight;
+    const refreshInterval = Math.max(1, profile.mirrorRefreshRate || 1);
+    const mirrorTick = this.lastMirrorFrame % refreshInterval === 0;
+    const activeStaggerIdx =
+      profile.mirrorStaggered && this.mirrorRuntimes.length > 0
+        ? Math.floor(this.lastMirrorFrame / refreshInterval) % this.mirrorRuntimes.length
+        : -1;
 
-    // Ensure RTTs are allocated at matching resolution and update mirror camera poses
-    for (const mr of this.mirrorRuntimes) {
-      const { unit, camera } = mr;
+    // Ensure RTTs are allocated at matching resolution and refresh only on the
+    // preset's configured mirrorRefreshRate cadence (fixes cab-view FPS cliff).
+    for (let i = 0; i < this.mirrorRuntimes.length; i++) {
+      const { unit, camera } = this.mirrorRuntimes[i];
       if (
         !unit.renderTarget ||
         unit.currentWidth !== targetW ||
@@ -351,8 +371,11 @@ export class VehicleAnimationController {
         rtt.renderParticles = false;
         rtt.renderSprites = false;
         rtt.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
-        camera.maxZ = 220;
-        rtt.renderListPredicate = (mesh) => !this.ownMeshSet.has(mesh);
+        camera.maxZ = 180;
+        rtt.renderListPredicate = (mesh) =>
+          !this.ownMeshSet.has(mesh) &&
+          !mesh.name.endsWith('_skirt') &&
+          !mesh.name.includes('_lod2');
         unit.renderTarget = rtt;
         unit.currentWidth = targetW;
         unit.currentHeight = targetH;
@@ -364,30 +387,16 @@ export class VehicleAnimationController {
         unit.mesh.material = unit.rttMaterial;
       }
 
-      this.tmpCamPos.copyFrom(unit.cameraAnchor.getAbsolutePosition());
-      this.tmpLookTarget.copyFrom(unit.lookTarget.getAbsolutePosition());
-      camera.position.copyFrom(this.tmpCamPos);
-      camera.setTarget(this.tmpLookTarget);
-    }
-
-    // Staggered 1-mirror-per-frame on Medium, all mirrors per frame on High+
-    if (profile.mirrorStaggered && this.mirrorRuntimes.length > 0) {
-      const activeIdx = this.lastMirrorFrame % this.mirrorRuntimes.length;
-
-      for (let i = 0; i < this.mirrorRuntimes.length; i++) {
-        const rtt = this.mirrorRuntimes[i].unit.renderTarget;
-        if (!rtt) continue;
-        if (i === activeIdx) {
-          this.ensureCustomRenderTarget(rtt);
-        } else {
-          this.removeCustomRenderTarget(rtt);
-        }
-      }
-    } else {
-      for (const mr of this.mirrorRuntimes) {
-        if (mr.unit.renderTarget) {
-          this.ensureCustomRenderTarget(mr.unit.renderTarget);
-        }
+      const rtt = unit.renderTarget;
+      const shouldRenderThisMirror = mirrorTick && (!profile.mirrorStaggered || i === activeStaggerIdx);
+      if (shouldRenderThisMirror && rtt) {
+        this.tmpCamPos.copyFrom(unit.cameraAnchor.getAbsolutePosition());
+        this.tmpLookTarget.copyFrom(unit.lookTarget.getAbsolutePosition());
+        camera.position.copyFrom(this.tmpCamPos);
+        camera.setTarget(this.tmpLookTarget);
+        this.ensureCustomRenderTarget(rtt);
+      } else if (rtt) {
+        this.removeCustomRenderTarget(rtt);
       }
     }
   }

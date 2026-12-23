@@ -364,6 +364,100 @@ export class AIMeshFactory {
       template.role === 'car' ? 0.39 : template.role === 'bus' ? 0.5 : template.role === 'tractor' ? 0.62 : 0.53;
     const wheelWidth = template.role === 'car' ? 0.25 : 0.32;
 
+    let trailerMeshes: Mesh[] = [];
+    let trailerWheelPivots: TransformNode[] = [];
+    const buildAttachedTractorTrailer = (
+      tractorLen: number,
+      tractorWidth: number,
+      rearWheelR: number,
+    ): { tMeshes: Mesh[]; tWheelPivots: TransformNode[] } => {
+      const tMeshes: Mesh[] = [];
+      const tWheelPivots: TransformNode[] = [];
+      const tRoot = new TransformNode(`${id}-ai-trailer-root`, this.scene);
+      tRoot.parent = root;
+
+      const trWheelR = Math.max(0.30, Math.min(0.42, rearWheelR * 0.58));
+      const trWheelW = 0.24;
+      const hitchZ = -tractorLen * 0.5 + 0.08;
+      const hitchY = Math.max(0.36, Math.min(0.56, rearWheelR - 0.14));
+      const tongueLen = 0.95;
+      const bedL = Math.max(2.35, Math.min(3.45, tractorLen * 0.70));
+      const bedW = Math.max(1.35, Math.min(2.15, tractorWidth * 0.92));
+      const bedCenterZ = hitchZ - tongueLen - bedL * 0.5;
+      const bedFloorY = Math.max(trWheelR * 2 + 0.08, 0.76);
+      const axleZ = bedCenterZ - bedL * 0.08;
+      const trackHalf = bedW * 0.5 + trWheelW * 0.36;
+
+      // Deterministic cargo variant by agent id: logs / sacks / gravel
+      let hash = 0;
+      for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
+      const cargoKind: 'logs' | 'sacks' | 'gravel' =
+        Math.abs(hash) % 3 === 0 ? 'logs' : Math.abs(hash) % 3 === 1 ? 'sacks' : 'gravel';
+      const sideH = cargoKind === 'logs' ? 0.28 : cargoKind === 'gravel' ? 0.64 : 0.58;
+
+      // Steel drawbar A-frame + hitch coupling
+      createBoxPart(`${id}-tr-hitch`, this.scene, tRoot, { x: 0.14, y: 0.10, z: 0.22 }, { x: 0, y: hitchY, z: hitchZ }, chassisMat, tMeshes);
+      createBoxPart(`${id}-tr-tongue`, this.scene, tRoot, { x: 0.12, y: 0.10, z: tongueLen + 0.35 }, { x: 0, y: hitchY + 0.08, z: hitchZ - tongueLen * 0.5 }, chassisMat, tMeshes);
+      for (const side of [-1, 1] as const) {
+        const strut = createBoxPart(`${id}-tr-astrut-${side}`, this.scene, tRoot, { x: 0.08, y: 0.08, z: tongueLen * 1.05 }, { x: side * bedW * 0.18, y: (hitchY + bedFloorY - 0.1) * 0.5, z: hitchZ - tongueLen * 0.56 }, chassisMat, tMeshes);
+        strut.rotation.y = side * -0.34;
+      }
+
+      // Bed frame, floor, sideboards & headboard
+      createBoxPart(`${id}-tr-bed-frame`, this.scene, tRoot, { x: bedW * 0.92, y: 0.14, z: bedL * 0.96 }, { x: 0, y: bedFloorY - 0.08, z: bedCenterZ }, chassisMat, tMeshes);
+      createBoxPart(`${id}-tr-bed-floor`, this.scene, tRoot, { x: bedW, y: 0.07, z: bedL }, { x: 0, y: bedFloorY + 0.02, z: bedCenterZ }, trimMat, tMeshes);
+      createBoxPart(`${id}-tr-headboard`, this.scene, tRoot, { x: bedW, y: sideH + 0.12, z: 0.06 }, { x: 0, y: bedFloorY + (sideH + 0.12) * 0.5, z: bedCenterZ + bedL * 0.5 - 0.03 }, accentStripeMat, tMeshes);
+      createBoxPart(`${id}-tr-tailgate`, this.scene, tRoot, { x: bedW, y: sideH * 0.95, z: 0.06 }, { x: 0, y: bedFloorY + sideH * 0.48, z: bedCenterZ - bedL * 0.5 + 0.03 }, accentStripeMat, tMeshes);
+      for (const side of [-1, 1] as const) {
+        createBoxPart(`${id}-tr-side-${side}`, this.scene, tRoot, { x: 0.06, y: sideH, z: bedL }, { x: side * (bedW * 0.5 - 0.03), y: bedFloorY + sideH * 0.5, z: bedCenterZ }, accentStripeMat, tMeshes);
+        createBoxPart(`${id}-tr-mudguard-${side}`, this.scene, tRoot, { x: trWheelW + 0.10, y: 0.04, z: trWheelR * 2.1 }, { x: side * trackHalf, y: trWheelR * 2 + 0.04, z: axleZ }, chassisMat, tMeshes);
+        // Rear brake/tail lamp
+        createBoxPart(`${id}-tr-lamp-${side}`, this.scene, tRoot, { x: 0.16, y: 0.10, z: 0.05 }, { x: side * (bedW * 0.36), y: bedFloorY - 0.06, z: bedCenterZ - bedL * 0.5 - 0.03 }, brakeMat, tMeshes);
+      }
+
+      // Axle bar & spinning wheels
+      createCylinderPart(`${id}-tr-axle`, this.scene, tRoot, 0.10, trackHalf * 2, { x: 0, y: trWheelR, z: axleZ }, chassisMat, tMeshes, 10, Math.PI * 0.5);
+      for (const side of [-1, 1] as const) {
+        const w = buildWheelAssembly(`${id}-tr-w-${side}`, this.scene, tRoot, side * trackHalf, trWheelR, axleZ, trWheelR, trWheelW, false, tireMat, rimMat, chassisMat, tMeshes);
+        tWheelPivots.push(w.spinPivot);
+      }
+
+      // Visible cargo load sitting on bed floor
+      const woodMat = makePBR(`${id}-tr-cargo-wood`, this.scene, new Color3(0.42, 0.29, 0.19), 0.0, 0.94, materials);
+      const sackMat = makePBR(`${id}-tr-cargo-sack`, this.scene, new Color3(0.70, 0.60, 0.43), 0.0, 0.95, materials);
+      const gravelMat = makePBR(`${id}-tr-cargo-gravel`, this.scene, new Color3(0.46, 0.43, 0.39), 0.0, 0.98, materials);
+      if (cargoKind === 'logs') {
+        const logLen = bedL + 0.28;
+        const rows: Array<[number, number]> = [[3, 0.19], [2, 0.46]];
+        for (const [count, yOff] of rows) {
+          for (let i = 0; i < count; i++) {
+            const x = (i - (count - 1) * 0.5) * 0.40;
+            createCylinderPart(`${id}-tr-log-${count}-${i}`, this.scene, tRoot, 0.34, logLen, { x, y: bedFloorY + yOff, z: bedCenterZ - 0.06 }, woodMat, tMeshes, 10, 0, Math.PI * 0.5);
+          }
+        }
+        // Straps
+        for (const sz of [-0.55, 0.55]) {
+          createBoxPart(`${id}-tr-strap-${sz}`, this.scene, tRoot, { x: bedW * 0.94, y: 0.04, z: 0.08 }, { x: 0, y: bedFloorY + 0.66, z: bedCenterZ + sz }, trimMat, tMeshes);
+        }
+      } else if (cargoKind === 'sacks') {
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 3; c++) {
+            for (let layer = 0; layer < 2; layer++) {
+              const x = (r - 0.5) * (bedW * 0.40);
+              const z = bedCenterZ + (c - 1) * (bedL * 0.28);
+              const y = bedFloorY + 0.20 + layer * 0.30;
+              createBoxPart(`${id}-tr-sack-${r}-${c}-${layer}`, this.scene, tRoot, { x: bedW * 0.36, y: 0.28, z: bedL * 0.24 }, { x, y, z }, layer === 0 ? sackMat : cargoMat, tMeshes);
+            }
+          }
+        }
+      } else {
+        createBoxPart(`${id}-tr-gravel-base`, this.scene, tRoot, { x: bedW * 0.92, y: 0.46, z: bedL * 0.92 }, { x: 0, y: bedFloorY + 0.28, z: bedCenterZ }, gravelMat, tMeshes);
+        createBoxPart(`${id}-tr-gravel-heap`, this.scene, tRoot, { x: bedW * 0.66, y: 0.26, z: bedL * 0.68 }, { x: 0, y: bedFloorY + 0.60, z: bedCenterZ }, gravelMat, tMeshes);
+      }
+
+      return { tMeshes, tWheelPivots };
+    };
+
     if (template.role === 'truck' || template.role === 'tractor') {
       this.buildTruck(
         id,
@@ -391,6 +485,12 @@ export class AIMeshFactory {
         frontSteerPivots,
         meshes,
       );
+      if (template.role === 'tractor') {
+        const built = buildAttachedTractorTrailer(L, W, wheelRadius);
+        trailerMeshes = built.tMeshes;
+        trailerWheelPivots = built.tWheelPivots;
+        wheelPivots.push(...trailerWheelPivots);
+      }
     } else if (template.role === 'bus') {
       this.buildBus(
         id,
@@ -573,6 +673,19 @@ export class AIMeshFactory {
             }
           }
         }
+        // Ensure GLB tractor keeps an attached loaded rear cargo trolley visible & spinning.
+        if (trailerMeshes.length === 0 && (fleet.category === 'tractor' || template.role === 'tractor')) {
+          const built = buildAttachedTractorTrailer(
+            fleet.lengthM * scale,
+            fleet.widthM * scale,
+            (fleet.axles[fleet.axles.length - 1]?.wheelRadiusM ?? wheelRadius) * scale,
+          );
+          trailerMeshes = built.tMeshes;
+          trailerWheelPivots = built.tWheelPivots;
+        }
+        if (trailerWheelPivots.length > 0) {
+          glbWheelPivots.push(...trailerWheelPivots);
+        }
         if (glbWheelPivots.length > 0) {
           wheelPivots.length = 0;
           wheelPivots.push(...glbWheelPivots);
@@ -617,6 +730,9 @@ export class AIMeshFactory {
           activeGlbHost = null;
         }
         for (const m of meshes) {
+          m.dispose(false, true);
+        }
+        for (const m of trailerMeshes) {
           m.dispose(false, true);
         }
         for (const mat of materials) {
