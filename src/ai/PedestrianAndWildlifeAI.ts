@@ -50,7 +50,7 @@ interface WildlifeAgent {
 }
 
 const VILLAGE_NODE_IDS = ['node-baltal-depot', 'node-mid-shelter', 'node-summit-village'];
-const JACKET_COLORS = ['#dc2626', '#d97706', '#2563eb', '#059669', '#9333ea', '#ca8a04'];
+const JACKET_COLORS = ['#4a5240', '#5c4b3c', '#3d4854', '#6b5b49', '#4c4138', '#5e4439'];
 const DEFAULT_CONFIG = aiConfigJson as AIConfigSpec;
 
 export interface PedestrianWildlifeContext {

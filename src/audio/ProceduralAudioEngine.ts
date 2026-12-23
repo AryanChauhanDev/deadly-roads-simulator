@@ -471,7 +471,7 @@ export class ProceduralAudioEngine {
     this.exhaustResB.Q.setValueAtTime(2.2, now);
 
     this.exhaustResMix = ctx.createGain();
-    this.exhaustResMix.gain.setValueAtTime(0.55, now);
+    this.exhaustResMix.gain.setValueAtTime(0.68, now);
 
     this.exhaustMuffler = ctx.createBiquadFilter();
     this.exhaustMuffler.type = 'lowpass';

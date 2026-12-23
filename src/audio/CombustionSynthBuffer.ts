@@ -146,49 +146,67 @@ export function synthesizeCombustionBuffers(
     brownTable[i] = Math.max(-1, Math.min(1, br * 2.8));
   }
 
-  // Exhaust organ-pipe blowdown durations (normalized per firing event)
-  const pulseWidthIdle = isVintage ? 0.42 : isV12 ? 0.62 : profile.cylinders <= 3 ? 0.46 : 0.55;
-  const pulseWidthLoad = isVintage ? 0.52 : isV12 ? 0.72 : profile.cylinders <= 3 ? 0.58 : 0.68;
+  // Exhaust organ-pipe blowdown durations (category-authentic pulse shapes)
+  const isTractor = profile.category === 'tractor';
+  const isBus = profile.category === 'bus';
+  const pulseWidthIdle = isVintage ? 0.42 : isTractor ? 0.44 : isV12 ? 0.64 : isBus ? 0.60 : profile.cylinders <= 3 ? 0.46 : 0.55;
+  const pulseWidthLoad = isVintage ? 0.52 : isTractor ? 0.56 : isV12 ? 0.74 : isBus ? 0.68 : profile.cylinders <= 3 ? 0.58 : 0.68;
 
   for (let ev = 0; ev < totalEvents; ev++) {
     const cIdx = ev % cylCount;
     const amp = cylAmp[cIdx];
     const startOffset = ev * eventSpacing + cylJitter[cIdx] * eventSpacing;
-    const spanSamples = Math.max(16, Math.round(eventSpacing * 1.38));
+    const spanSamples = Math.max(16, Math.round(eventSpacing * 1.48));
 
-    // Per-event broadband exhaust roughness jitter (zero fixed musical tone!)
-    const pressureJitter = 0.85 + rand() * 0.3;
-    const subDecay = isVintage ? 0.24 : 0.31;
+    // Per-event broadband exhaust roughness & manifold pressure jitter (zero fixed musical tone!)
+    const pressureJitter = 0.84 + rand() * 0.34;
+    const subDecay = isVintage ? 0.26 : isTractor ? 0.29 : isBus ? 0.38 : 0.34;
+    // Secondary exhaust-manifold reflection adds unmistakable physical pipe body
+    const pipeEchoU = isTractor ? 0.26 : isBus ? 0.34 : 0.30;
 
     for (let k = 0; k < spanSamples; k++) {
       const idx = ((Math.round(startOffset) + k) % length + length) % length;
       const u = k / eventSpacing;
 
-      // 1) Low-load / idle: deep broadband exhaust puff + organic cylinder air-thump
-      const idleEnv = Math.min(1, u / 0.048) * Math.exp(-u / (pulseWidthIdle * 0.36));
-      const idleSub = Math.sin(u * Math.PI * 1.9 * pressureJitter) * Math.exp(-u / subDecay);
-      const idleGas = noiseTable[idx] * 0.68 + brownTable[idx] * 0.85;
-      idleSamples[idx] += (idleSub * 0.48 + idleGas * (0.55 + profile.exhaustBark * 0.32)) * idleEnv * amp;
+      // 1) Low-load / idle: deep chesty flywheel compression thump + organic exhaust puff
+      const idleEnv = Math.min(1, u / (isTractor ? 0.036 : 0.048)) * Math.exp(-u / (pulseWidthIdle * 0.39));
+      const idleSub =
+        (Math.sin(u * Math.PI * 1.85 * pressureJitter) * 0.72 +
+          Math.sin(u * Math.PI * 0.94 * pressureJitter) * (isBus ? 0.36 : 0.48)) *
+        Math.exp(-u / subDecay);
+      const echoEnv = u > pipeEchoU ? Math.exp(-(u - pipeEchoU) / 0.16) * (isBus ? 0.16 : 0.24) : 0;
+      const idleGas = noiseTable[idx] * (isBus ? 0.48 : 0.68) + brownTable[idx] * (isTractor ? 1.02 : 0.92);
+      idleSamples[idx] +=
+        (idleSub * (isTractor ? 0.64 : isBus ? 0.44 : 0.56) +
+          idleGas * (0.52 + profile.exhaustBark * 0.34) +
+          brownTable[idx] * echoEnv) *
+        idleEnv *
+        amp;
 
-      // 2) Full-throttle load bark: aggressive stochastic blowdown shockwave + thick low-end roar
-      const loadEnv = Math.min(1, u / 0.018) * Math.exp(-u / (pulseWidthLoad * 0.44));
+      // 2) Full-throttle load bark: valve-open blowdown shockwave + thick chesty low-end roar
+      const loadEnv = Math.min(1, u / (isTractor ? 0.014 : 0.018)) * Math.exp(-u / (pulseWidthLoad * 0.46));
+      const loadSub = Math.sin(u * Math.PI * 1.95 * pressureJitter) * Math.exp(-u / (subDecay * 0.92));
       const loadShock =
-        noiseTable[idx] * (0.85 + profile.exhaustBark * 0.45) +
-        brownTable[idx] * 1.05 +
-        Math.sin(u * Math.PI * 2.0 * pressureJitter) * Math.exp(-u / 0.26) * 0.42;
-      loadSamples[idx] += Math.tanh(loadShock * (1.4 + profile.exhaustBark * 1.25)) * loadEnv * (0.85 + amp * 0.22);
+        noiseTable[idx] * (isBus ? 0.64 : 0.88 + profile.exhaustBark * 0.46) +
+        brownTable[idx] * (isTractor ? 1.18 : 1.12) +
+        loadSub * (isTractor ? 0.58 : 0.48);
+      loadSamples[idx] +=
+        Math.tanh(loadShock * (1.42 + profile.exhaustBark * (isTractor ? 1.38 : 1.25))) *
+        loadEnv *
+        (0.86 + amp * 0.22);
 
-      // 3) Direct-injection diesel knock: crisp broadband metallic impulse (NOT sine ping!)
-      if (profile.dieselKnock > 0.05 && u < 0.36) {
-        const knockEnv = Math.min(1, u / 0.005) * Math.exp(-u / (isVintage ? 0.085 : 0.048));
-        const tap = noiseTable[idx] * 0.9 + (noiseTable[(idx + 3) % length] - noiseTable[(idx + 1) % length]) * 0.75;
-        knockSamples[idx] += tap * knockEnv * amp * profile.dieselKnock;
+      // 3) Direct-injection diesel knock: crisp mechanical injector clatter (stronger on tractors)
+      const knockBoost = isTractor ? 1.22 : isBus ? 0.72 : 1.0;
+      if (profile.dieselKnock > 0.05 && u < 0.38) {
+        const knockEnv = Math.min(1, u / 0.0045) * Math.exp(-u / (isVintage ? 0.088 : isTractor ? 0.062 : 0.048));
+        const tap = noiseTable[idx] * 0.92 + (noiseTable[(idx + 3) % length] - noiseTable[(idx + 1) % length]) * 0.8;
+        knockSamples[idx] += tap * knockEnv * amp * profile.dieselKnock * knockBoost;
       }
 
       // 4) Jake / exhaust compression brake: choppy explosive negative-pressure puff
-      const jakeSharp = Math.min(1, u / 0.008) * Math.exp(-u / 0.22);
-      const jakeGas = noiseTable[idx] * 1.15 + brownTable[idx] * 0.95;
-      jakeSamples[idx] += Math.tanh(jakeGas * 2.0) * jakeSharp * (0.88 + 0.32 * amp);
+      const jakeSharp = Math.min(1, u / 0.007) * Math.exp(-u / (isV8 ? 0.20 : 0.23));
+      const jakeGas = noiseTable[idx] * 1.22 + brownTable[idx] * 1.05;
+      jakeSamples[idx] += Math.tanh(jakeGas * 2.15) * jakeSharp * (0.88 + 0.34 * amp);
     }
   }
 

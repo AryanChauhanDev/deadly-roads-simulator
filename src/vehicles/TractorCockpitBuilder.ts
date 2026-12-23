@@ -1284,14 +1284,14 @@ export function buildTractorCockpit(
     if (clusterCanvas && clusterKey !== lastClusterKey) {
       lastClusterKey = clusterKey;
       drawInstrumentCluster(clusterCanvas.ctx, 512, 256, tel);
-      clusterCanvas.tex.update(false);
+      clusterCanvas.tex.update(true);
     }
 
     const monitorKey = `${speedRounded}|${fuelRounded}|${coolRounded}|${loadRounded}|${flags}`;
     if (monitorCanvas && monitorKey !== lastMonitorKey) {
       lastMonitorKey = monitorKey;
       drawFieldMonitor(monitorCanvas.ctx, 384, 256, tel);
-      monitorCanvas.tex.update(false);
+      monitorCanvas.tex.update(true);
     }
   };
 

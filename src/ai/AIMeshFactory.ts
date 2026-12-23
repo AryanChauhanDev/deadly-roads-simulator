@@ -1658,96 +1658,155 @@ export class AIMeshFactory {
       `${id}-jacket`,
       this.scene,
       hexToColor3(jacketHex),
-      0.04,
-      0.85,
+      0.01,
+      0.94,
       materials,
     );
     const pantsMat = makePBR(
       `${id}-pants`,
       this.scene,
-      new Color3(0.14, 0.16, 0.2),
+      new Color3(0.14, 0.14, 0.15),
+      0.01,
+      0.95,
+      materials,
+    );
+    const bootMat = makePBR(
+      `${id}-boot`,
+      this.scene,
+      new Color3(0.11, 0.09, 0.07),
       0.02,
-      0.9,
+      0.86,
       materials,
     );
     const skinMat = makePBR(
       `${id}-skin`,
       this.scene,
-      new Color3(0.72, 0.55, 0.43),
-      0.02,
-      0.75,
+      new Color3(0.62, 0.46, 0.35),
+      0.0,
+      0.82,
       materials,
     );
     const hatMat = makePBR(
       `${id}-hat`,
       this.scene,
-      new Color3(0.55, 0.18, 0.12),
-      0.02,
-      0.92,
+      new Color3(0.28, 0.22, 0.17),
+      0.01,
+      0.96,
       materials,
     );
 
-    // Torso
-    createBoxPart(
+    // Sculpted rounded torso (tapered wool coat/jacket — no boxy Roblox cube)
+    createCylinderPart(
       `${id}-torso`,
       this.scene,
       root,
-      { x: 0.38, y: 0.54, z: 0.22 },
-      { x: 0, y: 1.08, z: 0 },
+      0.34,
+      0.56,
+      { x: 0, y: 1.07, z: 0 },
       jacketMat,
       meshes,
+      10,
     );
-    // Backpack / shawl detail
-    createBoxPart(
+    // Rounded shoulder yoke
+    createCylinderPart(
+      `${id}-shoulders`,
+      this.scene,
+      root,
+      0.19,
+      0.40,
+      { x: 0, y: 1.31, z: 0 },
+      jacketMat,
+      meshes,
+      10,
+    );
+    meshes[meshes.length - 1].rotation.z = Math.PI * 0.5;
+    // Lower coat hem bridging waist cleanly to trousers
+    createCylinderPart(
+      `${id}-hem`,
+      this.scene,
+      root,
+      0.36,
+      0.18,
+      { x: 0, y: 0.84, z: 0 },
+      jacketMat,
+      meshes,
+      10,
+    );
+    // Compact woven mountain shawl / pack sitting flush on back
+    createCylinderPart(
       `${id}-pack`,
       this.scene,
       root,
-      { x: 0.28, y: 0.36, z: 0.14 },
-      { x: 0, y: 1.12, z: -0.15 },
+      0.22,
+      0.30,
+      { x: 0, y: 1.13, z: -0.15 },
       hatMat,
       meshes,
+      8,
     );
 
-    // Head + cap
+    // Rounded head + knit woolen cap
     const headPivot = new TransformNode(`${id}-head-pivot`, this.scene);
     headPivot.parent = root;
-    headPivot.position.set(0, 1.38, 0);
+    headPivot.position.set(0, 1.39, 0);
+    createCylinderPart(
+      `${id}-neck`,
+      this.scene,
+      headPivot,
+      0.11,
+      0.09,
+      { x: 0, y: 0.03, z: 0 },
+      skinMat,
+      meshes,
+      8,
+    );
     createCylinderPart(
       `${id}-head`,
       this.scene,
       headPivot,
-      0.22,
-      0.24,
+      0.19,
+      0.21,
       { x: 0, y: 0.14, z: 0 },
       skinMat,
       meshes,
-      10,
+      12,
     );
     createCylinderPart(
       `${id}-cap`,
       this.scene,
       headPivot,
-      0.24,
-      0.1,
-      { x: 0, y: 0.26, z: 0 },
+      0.205,
+      0.09,
+      { x: 0, y: 0.24, z: 0 },
       hatMat,
       meshes,
-      10,
+      12,
     );
 
-    // Articulated legs + arms
+    // Articulated rounded legs + boots + sleeves
     const limbs: TransformNode[] = [];
     for (const side of [-1, 1]) {
       const legPivot = new TransformNode(`${id}-leg-${side}`, this.scene);
       legPivot.parent = root;
-      legPivot.position.set(side * 0.1, 0.82, 0);
-      createBoxPart(
+      legPivot.position.set(side * 0.095, 0.82, 0);
+      createCylinderPart(
         `${id}-leg-mesh-${side}`,
         this.scene,
         legPivot,
-        { x: 0.13, y: 0.8, z: 0.14 },
-        { x: 0, y: -0.4, z: 0 },
+        0.115,
+        0.74,
+        { x: 0, y: -0.37, z: 0 },
         pantsMat,
+        meshes,
+        10,
+      );
+      createBoxPart(
+        `${id}-boot-${side}`,
+        this.scene,
+        legPivot,
+        { x: 0.11, y: 0.09, z: 0.20 },
+        { x: 0, y: -0.77, z: 0.04 },
+        bootMat,
         meshes,
       );
       limbs.push(legPivot);
@@ -1755,15 +1814,28 @@ export class AIMeshFactory {
     for (const side of [-1, 1]) {
       const armPivot = new TransformNode(`${id}-arm-${side}`, this.scene);
       armPivot.parent = root;
-      armPivot.position.set(side * 0.25, 1.3, 0);
-      createBoxPart(
+      armPivot.position.set(side * 0.22, 1.30, 0);
+      createCylinderPart(
         `${id}-arm-mesh-${side}`,
         this.scene,
         armPivot,
-        { x: 0.1, y: 0.56, z: 0.1 },
-        { x: 0, y: -0.26, z: 0 },
+        0.09,
+        0.52,
+        { x: 0, y: -0.25, z: 0 },
         jacketMat,
         meshes,
+        10,
+      );
+      createCylinderPart(
+        `${id}-hand-${side}`,
+        this.scene,
+        armPivot,
+        0.068,
+        0.07,
+        { x: 0, y: -0.52, z: 0 },
+        skinMat,
+        meshes,
+        8,
       );
       limbs.push(armPivot);
     }
