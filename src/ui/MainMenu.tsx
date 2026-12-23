@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type {
   LevelId,
   LevelSpec,
@@ -8,7 +8,13 @@ import type {
   VehicleSpec,
   WeatherId,
 } from '../schemas/index.ts';
-import { LEVELS, resolveSelectedLevel, selectLevelAndReload } from '../world/LevelCatalog.ts';
+import {
+  EXTREME_MAPS_100,
+  LEVELS,
+  getExtremeMapNumber,
+  resolveSelectedLevel,
+  selectLevelAndReload,
+} from '../world/LevelCatalog.ts';
 import { LEVEL_TACTICAL_HAZARDS } from '../world/TacticalHazards.ts';
 import { generateLevelRoadGraph } from '../world/LevelRouteGenerator.ts';
 import {
@@ -99,6 +105,18 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 }) => {
   const [lang] = useAppLanguage(language);
   const [tab, setTab] = useState<MenuTab>('drive');
+  const [expeditionQuery, setExpeditionQuery] = useState('');
+  const extraExtremeMaps = useMemo(() => {
+    const q = expeditionQuery.trim().toLowerCase();
+    const list = EXTREME_MAPS_100.slice(12);
+    if (!q) return list;
+    return list.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.regionLabel.toLowerCase().includes(q) ||
+        m.environment.toLowerCase().includes(q),
+    );
+  }, [expeditionQuery]);
   const [keyBindings, setKeyBindings] = useState<KeyBindingMap>(loadKeyBindings);
 
   useEffect(() => {
@@ -452,6 +470,66 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+                  <div style={{ marginTop: 14 }}>
+                    <div
+                      className="dr-row-between"
+                      style={{ alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}
+                    >
+                      <span className="dr-menu-section-label">
+                        Extreme Expedition Series · Maps 013–100 ({extraExtremeMaps.length} shown · {EXTREME_MAPS_100.length} total)
+                      </span>
+                      <input
+                        type="search"
+                        value={expeditionQuery}
+                        onChange={(e) => setExpeditionQuery(e.target.value)}
+                        placeholder="Search region or pass (Ladakh, Yungas, Alps…)"
+                        aria-label="Search 88 extreme expedition maps"
+                        className="dr-input"
+                        style={{ maxWidth: 260, fontSize: 12, padding: '5px 8px' }}
+                      />
+                    </div>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))',
+                        gap: 6,
+                        maxHeight: 220,
+                        overflowY: 'auto',
+                        paddingRight: 4,
+                      }}
+                      data-testid="extreme-maps-88-grid"
+                    >
+                      {extraExtremeMaps.map((m) => {
+                        const active = m.id === activeLevel.id;
+                        const estKm = (m.route.lengthScale * 5.2).toFixed(1);
+                        const num = String(getExtremeMapNumber(m.id)).padStart(3, '0');
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className={`dr-btn dr-btn-sm ${active ? 'dr-btn-primary' : ''}`}
+                            style={{
+                              justifyContent: 'flex-start',
+                              textAlign: 'left',
+                              flexDirection: 'column',
+                              alignItems: 'flex-start',
+                              padding: '7px 9px',
+                              gap: 2,
+                              borderLeft: `3px solid ${m.accentHex}`,
+                            }}
+                            onClick={() => handleSelectLevel(m.id)}
+                          >
+                            <span style={{ fontSize: 12, fontWeight: 700, width: '100%' }}>
+                              {m.name} {active ? '· ACTIVE' : ''}
+                            </span>
+                            <span style={{ fontSize: 10, opacity: 0.78 }}>
+                              #{num} · {m.regionLabel} · {estKm} km · {m.weather}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <p className="dr-menu-note">
                     Selecting another route loads that region and weather profile; your vehicle, credits and progress carry over.

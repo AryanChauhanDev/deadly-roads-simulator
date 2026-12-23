@@ -1,0 +1,265 @@
+import levelsJson from '../schemas/data/levels.json' with { type: 'json' };
+import type { LevelCatalogSpec, LevelId, LevelSpec, SeasonId } from '../schemas/index.ts';
+import type { WeatherId } from '../schemas/weather.ts';
+
+interface ExtremeMapBlueprint {
+  slug: string;
+  name: string;
+  regionLabel: string;
+  baseTemplateId: LevelId;
+  weather: WeatherId;
+  season: SeasonId;
+  timeOfDayHours: number;
+  baseElevationM: number;
+  totalClimbM: number;
+  lengthScale: number;
+  widthMinM: number;
+  widthMaxM: number;
+  tier: 'Hard' | 'Very Hard' | 'Extreme' | 'Nightmare' | 'Impossible';
+}
+
+const CORE_LEVELS: readonly LevelSpec[] = (levelsJson as unknown as LevelCatalogSpec).levels;
+
+function makeTemplateMap(): Map<string, LevelSpec> {
+  return new Map(CORE_LEVELS.map((lvl) => [lvl.id, lvl]));
+}
+
+function hashSeed(input: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h % 89999) + 101;
+}
+
+function clampRgb(v: number): number {
+  return Math.round(Math.max(0.02, Math.min(1.35, v)) * 1000) / 1000;
+}
+
+/**
+ * 88 additional unique, real-world inspired Extreme Hard mountain routes
+ * combined with the 12 core hand-crafted levels = 100 total extreme maps.
+ */
+const EXTRA_BLUEPRINTS: readonly ExtremeMapBlueprint[] = [
+  // --- India: Himachal & Jammu-Kashmir & Ladakh (22) ---
+  { slug: 'killar-kishtwar', name: 'Killar–Kishtwar Cliffway', regionLabel: 'Pangi Valley · India', baseTemplateId: 'himalayan-pass', weather: 'fog', season: 'summer', timeOfDayHours: 7.5, baseElevationM: 2520, totalClimbM: 940, lengthScale: 1.32, widthMinM: 3.1, widthMaxM: 4.1, tier: 'Impossible' },
+  { slug: 'rohtang-north-wall', name: 'Rohtang North Wall', regionLabel: 'Lahaul · India', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 14.5, baseElevationM: 3180, totalClimbM: 860, lengthScale: 1.18, widthMinM: 3.5, widthMaxM: 4.4, tier: 'Extreme' },
+  { slug: 'keylong-baralacha', name: 'Baralacha La Blizzards', regionLabel: 'Himachal · India', baseTemplateId: 'snow-summit', weather: 'fog', season: 'winter', timeOfDayHours: 10.2, baseElevationM: 3890, totalClimbM: 980, lengthScale: 1.42, widthMinM: 3.4, widthMaxM: 4.3, tier: 'Nightmare' },
+  { slug: 'khardung-north-pullu', name: 'Khardung North Pullu', regionLabel: 'Ladakh · India', baseTemplateId: 'karakoram-glacier', weather: 'clear', season: 'winter', timeOfDayHours: 8.8, baseElevationM: 4620, totalClimbM: 820, lengthScale: 1.24, widthMinM: 3.2, widthMaxM: 4.0, tier: 'Impossible' },
+  { slug: 'tanglang-high-ridge', name: 'Tanglang La Ridge', regionLabel: 'Leh–Manali · India', baseTemplateId: 'spiti-gorge', weather: 'fog', season: 'autumn', timeOfDayHours: 15.8, baseElevationM: 4410, totalClimbM: 910, lengthScale: 1.36, widthMinM: 3.4, widthMaxM: 4.2, tier: 'Nightmare' },
+  { slug: 'gata-loops-night', name: 'Gata Loops 21 Hairpins', regionLabel: 'Ladakh · India', baseTemplateId: 'night-ridge', weather: 'clear', season: 'autumn', timeOfDayHours: 22.2, baseElevationM: 4180, totalClimbM: 760, lengthScale: 1.22, widthMinM: 3.3, widthMaxM: 4.1, tier: 'Extreme' },
+  { slug: 'chang-la-ice-shelf', name: 'Chang La Ice Shelf', regionLabel: 'Pangong Approach · India', baseTemplateId: 'karakoram-glacier', weather: 'storm', season: 'winter', timeOfDayHours: 11.4, baseElevationM: 4520, totalClimbM: 840, lengthScale: 1.28, widthMinM: 3.2, widthMaxM: 4.0, tier: 'Nightmare' },
+  { slug: 'kunzum-mud-pass', name: 'Kunzum La Scree Climb', regionLabel: 'Spiti · India', baseTemplateId: 'spiti-gorge', weather: 'rain', season: 'monsoon', timeOfDayHours: 13.5, baseElevationM: 3780, totalClimbM: 880, lengthScale: 1.35, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Impossible' },
+  { slug: 'kalpa-rogui-cliff', name: 'Roghi Suicide Cliff', regionLabel: 'Kinnaur · India', baseTemplateId: 'himalayan-pass', weather: 'fog', season: 'monsoon', timeOfDayHours: 16.5, baseElevationM: 2890, totalClimbM: 790, lengthScale: 1.15, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'chango-khab-gorge', name: 'Khab–Nako Loops', regionLabel: 'Kinnaur · India', baseTemplateId: 'spiti-gorge', weather: 'clear', season: 'summer', timeOfDayHours: 10.0, baseElevationM: 2650, totalClimbM: 1040, lengthScale: 1.38, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Extreme' },
+  { slug: 'pin-valley-mud', name: 'Pin Valley Mud Track', regionLabel: 'Spiti · India', baseTemplateId: 'monsoon-valley', weather: 'storm', season: 'monsoon', timeOfDayHours: 17.2, baseElevationM: 3420, totalClimbM: 740, lengthScale: 1.25, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Very Hard' },
+  { slug: 'zanskar-pensi-la', name: 'Pensi La Glacier Drop', regionLabel: 'Zanskar · India', baseTemplateId: 'karakoram-glacier', weather: 'fog', season: 'winter', timeOfDayHours: 9.2, baseElevationM: 3960, totalClimbM: 880, lengthScale: 1.44, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Nightmare' },
+  { slug: 'shinku-la-cut', name: 'Shinku La Cut Wall', regionLabel: 'Zanskar–Lahaul · India', baseTemplateId: 'sach-pass', weather: 'storm', season: 'winter', timeOfDayHours: 12.6, baseElevationM: 4280, totalClimbM: 920, lengthScale: 1.30, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Impossible' },
+  { slug: 'umling-thin-air', name: 'Umling La 5798 m', regionLabel: 'Eastern Ladakh · India', baseTemplateId: 'karakoram-glacier', weather: 'clear', season: 'winter', timeOfDayHours: 8.1, baseElevationM: 4920, totalClimbM: 880, lengthScale: 1.48, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Impossible' },
+  { slug: 'chitkul-last-road', name: 'Chitkul Final Ridge', regionLabel: 'Baspa Valley · India', baseTemplateId: 'autumn-forest', weather: 'rain', season: 'autumn', timeOfDayHours: 16.0, baseElevationM: 2980, totalClimbM: 720, lengthScale: 1.18, widthMinM: 3.3, widthMaxM: 4.3, tier: 'Hard' },
+  { slug: 'jalori-steep-grade', name: 'Jalori Pass 22% Grade', regionLabel: 'Kullu · India', baseTemplateId: 'autumn-forest', weather: 'fog', season: 'autumn', timeOfDayHours: 7.0, baseElevationM: 2350, totalClimbM: 840, lengthScale: 1.16, widthMinM: 3.2, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'sinthan-top-fog', name: 'Sinthan Top Whiteout', regionLabel: 'Kashmir · India', baseTemplateId: 'snow-summit', weather: 'fog', season: 'winter', timeOfDayHours: 15.0, baseElevationM: 3020, totalClimbM: 910, lengthScale: 1.24, widthMinM: 3.4, widthMaxM: 4.3, tier: 'Very Hard' },
+  { slug: 'mughal-peer-ki-gali', name: 'Peer Ki Gali Storm', regionLabel: 'Pir Panjal · India', baseTemplateId: 'border-checkpoint', weather: 'storm', season: 'winter', timeOfDayHours: 18.0, baseElevationM: 2740, totalClimbM: 860, lengthScale: 1.29, widthMinM: 3.4, widthMaxM: 4.3, tier: 'Extreme' },
+  { slug: 'turtuk-shyok-cliff', name: 'Shyok River Shelf', regionLabel: 'Nubra · India', baseTemplateId: 'desert-canyon', weather: 'clear', season: 'summer', timeOfDayHours: 11.0, baseElevationM: 2920, totalClimbM: 680, lengthScale: 1.27, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Very Hard' },
+  { slug: 'darcha-padum-rock', name: 'Darcha–Padum Rockcut', regionLabel: 'Zanskar · India', baseTemplateId: 'sach-pass', weather: 'rain', season: 'summer', timeOfDayHours: 14.2, baseElevationM: 3480, totalClimbM: 960, lengthScale: 1.46, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'chamba-tissa-night', name: 'Tissa–Bairagarh Night', regionLabel: 'Chamba · India', baseTemplateId: 'night-ridge', weather: 'fog', season: 'monsoon', timeOfDayHours: 21.5, baseElevationM: 1960, totalClimbM: 890, lengthScale: 1.20, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Nightmare' },
+  { slug: 'kalatop-deodar-drop', name: 'Kalatop Ridge Fog', regionLabel: 'Dalhousie · India', baseTemplateId: 'autumn-forest', weather: 'fog', season: 'autumn', timeOfDayHours: 6.6, baseElevationM: 2180, totalClimbM: 690, lengthScale: 1.14, widthMinM: 3.3, widthMaxM: 4.1, tier: 'Hard' },
+
+  // --- India: Uttarakhand, Sikkim & Northeast (14) ---
+  { slug: 'munsiyari-kalamuni', name: 'Kalamuni Blind Turns', regionLabel: 'Uttarakhand · India', baseTemplateId: 'himalayan-pass', weather: 'rain', season: 'monsoon', timeOfDayHours: 13.0, baseElevationM: 2210, totalClimbM: 820, lengthScale: 1.26, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Extreme' },
+  { slug: 'niti-border-track', name: 'Niti Valley Border Cut', regionLabel: 'Garhwal · India', baseTemplateId: 'border-checkpoint', weather: 'fog', season: 'autumn', timeOfDayHours: 9.8, baseElevationM: 3320, totalClimbM: 920, lengthScale: 1.38, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Nightmare' },
+  { slug: 'mana-badrinath-ice', name: 'Mana Pass Ice Switchback', regionLabel: 'Uttarakhand · India', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 10.6, baseElevationM: 4480, totalClimbM: 960, lengthScale: 1.44, widthMinM: 3.1, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'nathu-la-silk-loops', name: 'Zuluk 32 Hairpins', regionLabel: 'East Sikkim · India', baseTemplateId: 'monsoon-valley', weather: 'fog', season: 'monsoon', timeOfDayHours: 7.4, baseElevationM: 2880, totalClimbM: 980, lengthScale: 1.34, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Nightmare' },
+  { slug: 'gurudongmar-frost', name: 'Gurudongmar Frost Road', regionLabel: 'North Sikkim · India', baseTemplateId: 'karakoram-glacier', weather: 'clear', season: 'winter', timeOfDayHours: 8.2, baseElevationM: 4680, totalClimbM: 760, lengthScale: 1.32, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Extreme' },
+  { slug: 'lachen-lachung-slide', name: 'Lachung Landslide Belt', regionLabel: 'Sikkim · India', baseTemplateId: 'monsoon-valley', weather: 'storm', season: 'monsoon', timeOfDayHours: 15.6, baseElevationM: 2740, totalClimbM: 840, lengthScale: 1.28, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Nightmare' },
+  { slug: 'sela-pass-blizzard', name: 'Sela Pass Blizzard', regionLabel: 'Arunachal · India', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 11.2, baseElevationM: 3680, totalClimbM: 820, lengthScale: 1.30, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Extreme' },
+  { slug: 'bum-la-frozen-ridge', name: 'Bum La Border Freeze', regionLabel: 'Tawang · India', baseTemplateId: 'border-checkpoint', weather: 'storm', season: 'winter', timeOfDayHours: 14.0, baseElevationM: 4120, totalClimbM: 780, lengthScale: 1.34, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Impossible' },
+  { slug: 'anini-dibang-mud', name: 'Dibang Jungle Hairpins', regionLabel: 'Arunachal · India', baseTemplateId: 'monsoon-valley', weather: 'rain', season: 'monsoon', timeOfDayHours: 16.8, baseElevationM: 1680, totalClimbM: 940, lengthScale: 1.40, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'cherrapunji-deluge', name: 'Sohra Monsoon Gorge', regionLabel: 'Meghalaya · India', baseTemplateId: 'monsoon-valley', weather: 'storm', season: 'monsoon', timeOfDayHours: 12.2, baseElevationM: 1320, totalClimbM: 720, lengthScale: 1.22, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Very Hard' },
+  { slug: 'kedarnath-old-shelf', name: 'Rudraprayag Cliff Shelf', regionLabel: 'Uttarakhand · India', baseTemplateId: 'himalayan-pass', weather: 'rain', season: 'monsoon', timeOfDayHours: 17.5, baseElevationM: 1840, totalClimbM: 860, lengthScale: 1.25, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'gangotri-gorge-night', name: 'Bhaironghati Night Drop', regionLabel: 'Uttarkashi · India', baseTemplateId: 'night-ridge', weather: 'fog', season: 'autumn', timeOfDayHours: 23.0, baseElevationM: 2680, totalClimbM: 810, lengthScale: 1.24, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Nightmare' },
+  { slug: 'dharchula-lipulekh', name: 'Lipulekh Border Ledge', regionLabel: 'Pithoragarh · India', baseTemplateId: 'border-checkpoint', weather: 'fog', season: 'summer', timeOfDayHours: 7.8, baseElevationM: 3250, totalClimbM: 980, lengthScale: 1.42, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'bomdila-cloud-bend', name: 'Bomdila Cloud Hairpins', regionLabel: 'Arunachal · India', baseTemplateId: 'yungas-death-road', weather: 'fog', season: 'monsoon', timeOfDayHours: 8.6, baseElevationM: 2420, totalClimbM: 780, lengthScale: 1.22, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Very Hard' },
+
+  // --- Nepal, Bhutan, Pakistan & Tibet (14) ---
+  { slug: 'mustang-kali-gandaki', name: 'Upper Mustang Gorge', regionLabel: 'Nepal Himalayas', baseTemplateId: 'spiti-gorge', weather: 'clear', season: 'autumn', timeOfDayHours: 10.4, baseElevationM: 3220, totalClimbM: 940, lengthScale: 1.38, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'manang-annapurna', name: 'Chame–Manang Cliffway', regionLabel: 'Annapurna · Nepal', baseTemplateId: 'himalayan-pass', weather: 'rain', season: 'monsoon', timeOfDayHours: 13.8, baseElevationM: 2680, totalClimbM: 1020, lengthScale: 1.42, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'dolpo-high-track', name: 'Dolpo Rock Shelf', regionLabel: 'Western Nepal', baseTemplateId: 'spiti-gorge', weather: 'fog', season: 'autumn', timeOfDayHours: 15.2, baseElevationM: 3840, totalClimbM: 920, lengthScale: 1.46, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Nightmare' },
+  { slug: 'thrumshing-la-fog', name: 'Thrumshing La Vertical', regionLabel: 'Central Bhutan', baseTemplateId: 'yungas-death-road', weather: 'fog', season: 'monsoon', timeOfDayHours: 7.2, baseElevationM: 2950, totalClimbM: 980, lengthScale: 1.36, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Impossible' },
+  { slug: 'dochula-ice-bends', name: 'Dochula Snow Hairpins', regionLabel: 'Bhutan Highlands', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 10.8, baseElevationM: 2880, totalClimbM: 760, lengthScale: 1.24, widthMinM: 3.4, widthMaxM: 4.3, tier: 'Very Hard' },
+  { slug: 'fairy-meadows-ledge', name: 'Fairy Meadows Jeep Cut', regionLabel: 'Nanga Parbat · Pakistan', baseTemplateId: 'sach-pass', weather: 'clear', season: 'summer', timeOfDayHours: 9.4, baseElevationM: 2580, totalClimbM: 1060, lengthScale: 1.28, widthMinM: 2.9, widthMaxM: 3.7, tier: 'Impossible' },
+  { slug: 'khunjerab-snow-cut', name: 'Khunjerab Pass 4693 m', regionLabel: 'Karakoram · Pakistan', baseTemplateId: 'karakoram-glacier', weather: 'storm', season: 'winter', timeOfDayHours: 11.8, baseElevationM: 4120, totalClimbM: 880, lengthScale: 1.40, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Nightmare' },
+  { slug: 'babusar-top-night', name: 'Babusar Top Night Run', regionLabel: 'Kaghan · Pakistan', baseTemplateId: 'night-ridge', weather: 'fog', season: 'autumn', timeOfDayHours: 22.8, baseElevationM: 3420, totalClimbM: 840, lengthScale: 1.28, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Extreme' },
+  { slug: 'deusai-mud-plateau', name: 'Deosai Plains Mud Bog', regionLabel: 'Skardu · Pakistan', baseTemplateId: 'siberia-mud-bog', weather: 'rain', season: 'summer', timeOfDayHours: 14.8, baseElevationM: 3960, totalClimbM: 640, lengthScale: 1.42, widthMinM: 3.3, widthMaxM: 4.3, tier: 'Extreme' },
+  { slug: 'skardu-gorge-rockfall', name: 'Skardu River Rockwall', regionLabel: 'Baltistan · Pakistan', baseTemplateId: 'border-checkpoint', weather: 'clear', season: 'summer', timeOfDayHours: 12.0, baseElevationM: 2450, totalClimbM: 860, lengthScale: 1.38, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Nightmare' },
+  { slug: 'nujiang-72-turns', name: 'Nujiang 72 Turns', regionLabel: 'Tibetan Plateau', baseTemplateId: 'spiti-gorge', weather: 'fog', season: 'autumn', timeOfDayHours: 16.4, baseElevationM: 3820, totalClimbM: 1080, lengthScale: 1.48, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Impossible' },
+  { slug: 'tanggula-blizzard', name: 'Tanggula High Blizzard', regionLabel: 'Qinghai–Tibet', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 13.2, baseElevationM: 4540, totalClimbM: 760, lengthScale: 1.50, widthMinM: 3.4, widthMaxM: 4.3, tier: 'Nightmare' },
+  { slug: 'guoliang-rock-tunnel', name: 'Cliffside Window Tunnel', regionLabel: 'Taihang Wall', baseTemplateId: 'desert-canyon', weather: 'clear', season: 'autumn', timeOfDayHours: 10.0, baseElevationM: 1680, totalClimbM: 790, lengthScale: 1.24, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'everest-north-bends', name: 'Rongbuk North Hairpins', regionLabel: 'Tibet', baseTemplateId: 'karakoram-glacier', weather: 'fog', season: 'winter', timeOfDayHours: 7.9, baseElevationM: 4720, totalClimbM: 820, lengthScale: 1.45, widthMinM: 3.2, widthMaxM: 4.0, tier: 'Impossible' },
+
+  // --- South America: Bolivia & Peru Andes (10) ---
+  { slug: 'yungas-night-cloud', name: 'Yungas Night Cloud', regionLabel: 'Coroico · Bolivia', baseTemplateId: 'night-ridge', weather: 'storm', season: 'monsoon', timeOfDayHours: 23.4, baseElevationM: 2150, totalClimbM: 940, lengthScale: 1.32, widthMinM: 2.9, widthMaxM: 3.8, tier: 'Impossible' },
+  { slug: 'yungas-waterfall-cut', name: 'San Juan Waterfall Ledge', regionLabel: 'La Paz · Bolivia', baseTemplateId: 'yungas-death-road', weather: 'storm', season: 'monsoon', timeOfDayHours: 11.6, baseElevationM: 1940, totalClimbM: 980, lengthScale: 1.30, widthMinM: 3.0, widthMaxM: 3.8, tier: 'Nightmare' },
+  { slug: 'salar-andes-climb', name: 'Uyuni High Rim Track', regionLabel: 'Altiplano · Bolivia', baseTemplateId: 'desert-canyon', weather: 'clear', season: 'winter', timeOfDayHours: 8.5, baseElevationM: 3820, totalClimbM: 740, lengthScale: 1.36, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Very Hard' },
+  { slug: 'canon-del-pato', name: 'Cañón del Pato Tunnels', regionLabel: 'Ancash · Peru', baseTemplateId: 'desert-canyon', weather: 'clear', season: 'summer', timeOfDayHours: 13.4, baseElevationM: 1860, totalClimbM: 920, lengthScale: 1.40, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'abra-malaga-mist', name: 'Abra Málaga Cloud Drop', regionLabel: 'Cusco · Peru', baseTemplateId: 'yungas-death-road', weather: 'fog', season: 'monsoon', timeOfDayHours: 7.2, baseElevationM: 3420, totalClimbM: 960, lengthScale: 1.34, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'ticlio-pass-4818', name: 'Ticlio Pass Ice Wall', regionLabel: 'Andes · Peru', baseTemplateId: 'karakoram-glacier', weather: 'storm', season: 'winter', timeOfDayHours: 15.4, baseElevationM: 4120, totalClimbM: 880, lengthScale: 1.38, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Nightmare' },
+  { slug: 'huascaran-scree', name: 'Huascarán Scree Shelf', regionLabel: 'Cordillera Blanca · Peru', baseTemplateId: 'spiti-gorge', weather: 'fog', season: 'autumn', timeOfDayHours: 10.6, baseElevationM: 3740, totalClimbM: 920, lengthScale: 1.32, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'cotahuasi-canyon', name: 'Cotahuasi Rim Road', regionLabel: 'Arequipa · Peru', baseTemplateId: 'desert-canyon', weather: 'clear', season: 'summer', timeOfDayHours: 16.8, baseElevationM: 2980, totalClimbM: 1040, lengthScale: 1.44, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'patagonia-ripa-wind', name: 'Andes Crosswind Ridge', regionLabel: 'Patagonia', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 17.6, baseElevationM: 1420, totalClimbM: 820, lengthScale: 1.36, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Extreme' },
+  { slug: 'atacama-salt-climb', name: 'Atacama High Mesa', regionLabel: 'Northern Andes', baseTemplateId: 'desert-canyon', weather: 'clear', season: 'summer', timeOfDayHours: 12.6, baseElevationM: 3420, totalClimbM: 760, lengthScale: 1.40, widthMinM: 3.3, widthMaxM: 4.3, tier: 'Very Hard' },
+
+  // --- Europe: Alps, Dolomites, Norway & Caucasus (10) ---
+  { slug: 'stelvio-48-hairpins', name: 'Stelvio 48 Ice Bends', regionLabel: 'Italian Alps', baseTemplateId: 'autumn-forest', weather: 'fog', season: 'winter', timeOfDayHours: 9.0, baseElevationM: 1980, totalClimbM: 1080, lengthScale: 1.38, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Extreme' },
+  { slug: 'passo-gavia-cliff', name: 'Passo Gavia Blind Ledge', regionLabel: 'Dolomites · Italy', baseTemplateId: 'himalayan-pass', weather: 'fog', season: 'winter', timeOfDayHours: 14.4, baseElevationM: 2120, totalClimbM: 940, lengthScale: 1.30, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Nightmare' },
+  { slug: 'grimsel-granite-drop', name: 'Grimsel Granite Drop', regionLabel: 'Swiss Alps', baseTemplateId: 'snow-summit', weather: 'rain', season: 'autumn', timeOfDayHours: 8.4, baseElevationM: 1780, totalClimbM: 880, lengthScale: 1.28, widthMinM: 3.4, widthMaxM: 4.3, tier: 'Very Hard' },
+  { slug: 'furka-night-fog', name: 'Furka Pass Night Fog', regionLabel: 'Swiss Alps', baseTemplateId: 'night-ridge', weather: 'fog', season: 'winter', timeOfDayHours: 22.0, baseElevationM: 2040, totalClimbM: 860, lengthScale: 1.26, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Extreme' },
+  { slug: 'grossglockner-blizz', name: 'Grossglockner Snowline', regionLabel: 'Austrian Alps', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 12.2, baseElevationM: 2140, totalClimbM: 920, lengthScale: 1.34, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Extreme' },
+  { slug: 'trollstigen-waterfall', name: 'Trollstigen Mist Cut', regionLabel: 'Norway Fjords', baseTemplateId: 'monsoon-valley', weather: 'rain', season: 'autumn', timeOfDayHours: 15.6, baseElevationM: 520, totalClimbM: 860, lengthScale: 1.26, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Nightmare' },
+  { slug: 'lysebotn-27-bends', name: 'Lysebotn Fjord Spirals', regionLabel: 'Southern Norway', baseTemplateId: 'autumn-forest', weather: 'fog', season: 'autumn', timeOfDayHours: 17.8, baseElevationM: 380, totalClimbM: 820, lengthScale: 1.22, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Very Hard' },
+  { slug: 'svaneti-ushguli-mud', name: 'Ushguli Mud Gorge', regionLabel: 'Caucasus · Georgia', baseTemplateId: 'siberia-mud-bog', weather: 'storm', season: 'monsoon', timeOfDayHours: 11.4, baseElevationM: 1840, totalClimbM: 890, lengthScale: 1.38, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Nightmare' },
+  { slug: 'abano-pass-tusheti', name: 'Abano Pass Cliff Track', regionLabel: 'Tusheti · Caucasus', baseTemplateId: 'sach-pass', weather: 'rain', season: 'autumn', timeOfDayHours: 13.6, baseElevationM: 2180, totalClimbM: 1020, lengthScale: 1.44, widthMinM: 2.9, widthMaxM: 3.8, tier: 'Impossible' },
+  { slug: 'transalpina-night', name: 'Transalpina High Night', regionLabel: 'Carpathians', baseTemplateId: 'night-ridge', weather: 'clear', season: 'autumn', timeOfDayHours: 21.8, baseElevationM: 1620, totalClimbM: 840, lengthScale: 1.28, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Extreme' },
+
+  // --- Siberia, Rockies, Alaska & Iceland (10) ---
+  { slug: 'kolyma-bones-road', name: 'Kolyma Permafrost Track', regionLabel: 'Eastern Siberia', baseTemplateId: 'siberia-mud-bog', weather: 'storm', season: 'winter', timeOfDayHours: 10.2, baseElevationM: 940, totalClimbM: 680, lengthScale: 1.52, widthMinM: 3.2, widthMaxM: 4.2, tier: 'Impossible' },
+  { slug: 'yamal-ice-bog', name: 'Yamal Thaw Mud Bog', regionLabel: 'Arctic Siberia', baseTemplateId: 'siberia-mud-bog', weather: 'rain', season: 'summer', timeOfDayHours: 14.0, baseElevationM: 280, totalClimbM: 620, lengthScale: 1.46, widthMinM: 3.3, widthMaxM: 4.3, tier: 'Nightmare' },
+  { slug: 'dalton-atigun-pass', name: 'Atigun Pass Black Ice', regionLabel: 'Alaska Haul Road', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 11.0, baseElevationM: 1120, totalClimbM: 820, lengthScale: 1.48, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Extreme' },
+  { slug: 'denali-ridge-fog', name: 'Denali Blizzard Shelf', regionLabel: 'Alaska Range', baseTemplateId: 'karakoram-glacier', weather: 'fog', season: 'winter', timeOfDayHours: 15.8, baseElevationM: 1640, totalClimbM: 880, lengthScale: 1.42, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Nightmare' },
+  { slug: 'million-dollar-cliff', name: 'Red Mountain Drop', regionLabel: 'San Juan · Rockies', baseTemplateId: 'desert-canyon', weather: 'fog', season: 'autumn', timeOfDayHours: 16.2, baseElevationM: 2980, totalClimbM: 860, lengthScale: 1.32, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'black-bear-switchback', name: 'Black Bear Steps', regionLabel: 'Colorado Rockies', baseTemplateId: 'spiti-gorge', weather: 'clear', season: 'summer', timeOfDayHours: 9.6, baseElevationM: 3420, totalClimbM: 940, lengthScale: 1.24, widthMinM: 2.9, widthMaxM: 3.7, tier: 'Impossible' },
+  { slug: 'imogene-pass-scree', name: 'Imogene High Scree', regionLabel: 'Rocky Mountains', baseTemplateId: 'spiti-gorge', weather: 'rain', season: 'autumn', timeOfDayHours: 13.2, baseElevationM: 3320, totalClimbM: 920, lengthScale: 1.30, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'kicking-horse-ice', name: 'Kicking Horse Canyon', regionLabel: 'Canadian Rockies', baseTemplateId: 'snow-summit', weather: 'storm', season: 'winter', timeOfDayHours: 18.4, baseElevationM: 1460, totalClimbM: 790, lengthScale: 1.36, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Very Hard' },
+  { slug: 'westfjords-cliff-ice', name: 'Westfjords Storm Shelf', regionLabel: 'Iceland', baseTemplateId: 'karakoram-glacier', weather: 'storm', season: 'winter', timeOfDayHours: 12.8, baseElevationM: 320, totalClimbM: 760, lengthScale: 1.30, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Nightmare' },
+  { slug: 'askja-lava-desert', name: 'Askja Highland Lava', regionLabel: 'Iceland Interior', baseTemplateId: 'desert-canyon', weather: 'fog', season: 'autumn', timeOfDayHours: 19.0, baseElevationM: 980, totalClimbM: 720, lengthScale: 1.38, widthMinM: 3.3, widthMaxM: 4.2, tier: 'Extreme' },
+
+  // --- SE Asia, Africa & New Zealand (8) ---
+  { slug: 'ha-giang-ma-pi-leng', name: 'Ma Pi Leng Cliff Pass', regionLabel: 'Ha Giang · Vietnam', baseTemplateId: 'yungas-death-road', weather: 'fog', season: 'monsoon', timeOfDayHours: 7.6, baseElevationM: 1120, totalClimbM: 880, lengthScale: 1.34, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Impossible' },
+  { slug: 'sapa-o-quy-ho', name: 'O Quy Ho Cloud Spine', regionLabel: 'Northern Vietnam', baseTemplateId: 'monsoon-valley', weather: 'rain', season: 'monsoon', timeOfDayHours: 15.0, baseElevationM: 1620, totalClimbM: 840, lengthScale: 1.28, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Extreme' },
+  { slug: 'kelok-44-jungle', name: 'Kelok 44 Jungle Bends', regionLabel: 'Sumatra · Indonesia', baseTemplateId: 'monsoon-valley', weather: 'storm', season: 'monsoon', timeOfDayHours: 14.4, baseElevationM: 780, totalClimbM: 760, lengthScale: 1.26, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Very Hard' },
+  { slug: 'bromo-ash-ridge', name: 'Bromo Volcanic Ridge', regionLabel: 'East Java · Indonesia', baseTemplateId: 'desert-canyon', weather: 'fog', season: 'autumn', timeOfDayHours: 6.8, baseElevationM: 2120, totalClimbM: 820, lengthScale: 1.24, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'sani-pass-lesotho', name: 'Sani Pass Switchbacks', regionLabel: 'Drakensberg · Africa', baseTemplateId: 'spiti-gorge', weather: 'storm', season: 'summer', timeOfDayHours: 16.0, baseElevationM: 2180, totalClimbM: 940, lengthScale: 1.32, widthMinM: 3.0, widthMaxM: 3.9, tier: 'Nightmare' },
+  { slug: 'simien-high-cliff', name: 'Simien Escarpment', regionLabel: 'Ethiopian Highlands', baseTemplateId: 'desert-canyon', weather: 'clear', season: 'summer', timeOfDayHours: 11.2, baseElevationM: 3120, totalClimbM: 920, lengthScale: 1.36, widthMinM: 3.1, widthMaxM: 4.0, tier: 'Extreme' },
+  { slug: 'skippers-canyon-nz', name: 'Skippers Canyon Cut', regionLabel: 'Queenstown · NZ', baseTemplateId: 'himalayan-pass', weather: 'fog', season: 'autumn', timeOfDayHours: 10.4, baseElevationM: 640, totalClimbM: 860, lengthScale: 1.28, widthMinM: 2.9, widthMaxM: 3.8, tier: 'Impossible' },
+  { slug: 'milford-alpine-night', name: 'Homer Alpine Night', regionLabel: 'Fiordland · NZ', baseTemplateId: 'night-ridge', weather: 'rain', season: 'winter', timeOfDayHours: 22.6, baseElevationM: 820, totalClimbM: 780, lengthScale: 1.26, widthMinM: 3.2, widthMaxM: 4.1, tier: 'Nightmare' },
+];
+
+function buildExtraExtremeLevel(bp: ExtremeMapBlueprint, index: number): LevelSpec {
+  const templates = makeTemplateMap();
+  const base = templates.get(bp.baseTemplateId) ?? CORE_LEVELS[0];
+  const seed = hashSeed(bp.slug);
+  const tintShift = ((seed % 17) - 8) * 0.015;
+  const skyShift = ((seed % 13) - 6) * 0.012;
+  const numLabel = String(index + 13).padStart(3, '0');
+  const id = `exp-${numLabel}-${bp.slug}` as LevelId;
+
+  const isSnow = bp.baseTemplateId === 'snow-summit' || bp.baseTemplateId === 'karakoram-glacier';
+  const isNight = bp.timeOfDayHours >= 20 || bp.timeOfDayHours < 5.5;
+  const cliffCycle: Array<'left' | 'right' | 'both'> =
+    bp.tier === 'Impossible'
+      ? ['right', 'both', 'left', 'both', 'right', 'both']
+      : ['right', 'left', 'right', 'both', 'left', 'right'];
+
+  return {
+    ...base,
+    id,
+    name: `${numLabel} · ${bp.name}`,
+    regionLabel: bp.regionLabel,
+    environment: `${bp.tier} single-lane cliff route`,
+    description: `${bp.regionLabel}: ${bp.tier} mountain expedition (${bp.widthMinM.toFixed(1)}–${bp.widthMaxM.toFixed(1)} m wide, ${bp.totalClimbM} m climb, zero guardrails). Clear the summit to auto-advance.`,
+    difficulty: 5,
+    weather: bp.weather,
+    season: bp.season,
+    timeOfDayHours: bp.timeOfDayHours,
+    headlightsOnSpawn: isNight || bp.weather === 'fog' || bp.weather === 'storm',
+    precipitation:
+      bp.weather === 'storm' || bp.weather === 'rain'
+        ? isSnow
+          ? 'snow'
+          : 'rain'
+        : isSnow
+          ? 'snow'
+          : 'none',
+    precipitationIntensity: bp.weather === 'storm' ? 0.92 : bp.weather === 'rain' ? 0.65 : isSnow ? 0.42 : 0,
+    route: {
+      ...base.route,
+      seed,
+      useAuthoredRoute: false,
+      baseElevationM: bp.baseElevationM,
+      totalClimbM: bp.totalClimbM,
+      lengthScale: bp.lengthScale,
+      lateralAmplitudeM: 125 + (seed % 55),
+      switchbackCycles: 5 + (seed % 4),
+      wiggleAmplitudeM: 28 + (seed % 16),
+      widthMinM: bp.widthMinM,
+      widthMaxM: bp.widthMaxM,
+      cliffSides: cliffCycle,
+      nodeNames: [
+        `${bp.name} Base Depot`,
+        `${bp.name} Lower Bend`,
+        `${bp.name} Gorge Junction`,
+        `${bp.name} Cliff Shelter`,
+        `${bp.name} Ridge Turnout`,
+        `${bp.name} Summit Finish`,
+      ],
+    },
+    terrain: {
+      ...base.terrain,
+      reliefScale: 1.02 + (seed % 25) * 0.015,
+      gorgeDepthM: Math.round(base.terrain.gorgeDepthM + (seed % 110)),
+      seedOffset: Math.round(((seed % 900) + 11.73) * 100) / 100,
+      cliffDropScale: bp.tier === 'Impossible' ? 1.38 : 1.24,
+      cutWallScale: 1.08 + (seed % 14) * 0.02,
+    },
+    palette: {
+      ...base.palette,
+      rockTint: [
+        clampRgb(base.palette.rockTint[0] + tintShift),
+        clampRgb(base.palette.rockTint[1] + tintShift * 0.7),
+        clampRgb(base.palette.rockTint[2] - tintShift * 0.5),
+      ],
+    },
+    sky: {
+      ...base.sky,
+      dayZenith: [
+        clampRgb(base.sky.dayZenith[0] + skyShift),
+        clampRgb(base.sky.dayZenith[1] + skyShift * 0.6),
+        clampRgb(base.sky.dayZenith[2] - skyShift * 0.4),
+      ],
+    },
+  };
+}
+
+/**
+ * Full 100-map Extreme Hard expedition catalog:
+ * Indices 0..11: original 12 core hand-crafted maps (unchanged).
+ * Indices 12..99: 88 unique real-world inspired Extreme Hard mountain maps.
+ */
+export const EXTREME_MAPS_100: readonly LevelSpec[] = [
+  ...CORE_LEVELS,
+  ...EXTRA_BLUEPRINTS.map((bp, i) => buildExtraExtremeLevel(bp, i)),
+];
+
+const EXTREME_BY_ID = new Map<string, LevelSpec>(EXTREME_MAPS_100.map((m) => [m.id, m]));
+const EXTREME_INDEX_BY_ID = new Map<string, number>(EXTREME_MAPS_100.map((m, i) => [m.id, i]));
+
+export function getAllExtremeMaps(): readonly LevelSpec[] {
+  return EXTREME_MAPS_100;
+}
+
+export function getExtremeMapById(id: string | null | undefined): LevelSpec | null {
+  if (!id) return null;
+  return EXTREME_BY_ID.get(id) ?? null;
+}
+
+export function getExtremeMapNumber(id: string | null | undefined): number {
+  const idx = id ? EXTREME_INDEX_BY_ID.get(id) : undefined;
+  return typeof idx === 'number' ? idx + 1 : 1;
+}
+
+export function getNextExtremeMap(currentId: string | null | undefined): LevelSpec {
+  const idx = currentId ? EXTREME_INDEX_BY_ID.get(currentId) : undefined;
+  if (typeof idx !== 'number') return EXTREME_MAPS_100[1] ?? EXTREME_MAPS_100[0];
+  return EXTREME_MAPS_100[(idx + 1) % EXTREME_MAPS_100.length];
+}

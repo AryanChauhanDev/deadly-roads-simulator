@@ -548,6 +548,7 @@ export class ProceduralAudioEngine {
     this.turboNoiseGain.connect(this.vehicleBus);
     this.turboNoiseSource.start(now);
 
+    // Non-cartoon turbo: pure high-Q turbulent compressor air hiss (no bare sine tone!)
     this.turboWhistleOsc = ctx.createOscillator();
     this.turboWhistleOsc.type = 'sine';
     this.turboWhistleOsc.frequency.setValueAtTime(1600, now);
@@ -555,17 +556,18 @@ export class ProceduralAudioEngine {
     this.turboWhistleFilter = ctx.createBiquadFilter();
     this.turboWhistleFilter.type = 'bandpass';
     this.turboWhistleFilter.frequency.setValueAtTime(1800, now);
-    this.turboWhistleFilter.Q.setValueAtTime(6.0, now);
+    this.turboWhistleFilter.Q.setValueAtTime(7.0, now);
 
     this.turboWhistleGain = ctx.createGain();
     this.turboWhistleGain.gain.setValueAtTime(0, now);
 
-    this.turboWhistleOsc.connect(this.turboWhistleFilter);
+    // Drive turbo resonance filter from turbulent airflow noise instead of raw sine wave
+    this.turboNoiseSource.connect(this.turboWhistleFilter);
     this.turboWhistleFilter.connect(this.turboWhistleGain);
     this.turboWhistleGain.connect(this.vehicleBus);
     this.turboWhistleOsc.start(now);
 
-    // 4. Transmission / straight-cut spur gear / differential whine
+    // 4. Transmission / straight-cut spur gear whine (filtered noise band, not raw triangle!)
     this.gearWhineOsc = ctx.createOscillator();
     this.gearWhineOsc.type = 'triangle';
     this.gearWhineOsc.frequency.setValueAtTime(320, now);
@@ -573,17 +575,17 @@ export class ProceduralAudioEngine {
     this.gearWhineFilter = ctx.createBiquadFilter();
     this.gearWhineFilter.type = 'bandpass';
     this.gearWhineFilter.frequency.setValueAtTime(420, now);
-    this.gearWhineFilter.Q.setValueAtTime(3.0, now);
+    this.gearWhineFilter.Q.setValueAtTime(5.5, now);
 
     this.gearWhineGain = ctx.createGain();
     this.gearWhineGain.gain.setValueAtTime(0, now);
 
-    this.gearWhineOsc.connect(this.gearWhineFilter);
+    this.turboNoiseSource.connect(this.gearWhineFilter);
     this.gearWhineFilter.connect(this.gearWhineGain);
     this.gearWhineGain.connect(this.vehicleBus);
     this.gearWhineOsc.start(now);
 
-    // 5. Auxiliary unit (reefer chiller / mixer drum / hydraulic pump / radiator fan)
+    // 5. Auxiliary unit (broadband mechanical noise texture, no raw sawtooth buzz!)
     this.auxOsc = ctx.createOscillator();
     this.auxOsc.type = 'sawtooth';
     this.auxOsc.frequency.setValueAtTime(120, now);
@@ -595,12 +597,11 @@ export class ProceduralAudioEngine {
     this.auxFilter = ctx.createBiquadFilter();
     this.auxFilter.type = 'bandpass';
     this.auxFilter.frequency.setValueAtTime(220, now);
-    this.auxFilter.Q.setValueAtTime(2.0, now);
+    this.auxFilter.Q.setValueAtTime(2.8, now);
 
     this.auxGain = ctx.createGain();
     this.auxGain.gain.setValueAtTime(0, now);
 
-    this.auxOsc.connect(this.auxFilter);
     this.auxNoiseSource.connect(this.auxFilter);
     this.auxFilter.connect(this.auxGain);
     this.auxGain.connect(this.vehicleBus);
@@ -1189,27 +1190,25 @@ export class ProceduralAudioEngine {
     }
 
     const cranks = p.engineType === 'diesel_vintage_thumper' ? 4 : 3;
-    const period = p.engineType === 'diesel_vintage_thumper' ? 0.21 : 0.145;
+    const period = p.engineType === 'diesel_vintage_thumper' ? 0.22 : 0.155;
     for (let i = 0; i < cranks; i++) {
       const t = now + i * period;
-      const osc = this.ctx.createOscillator();
-      osc.type = 'sawtooth';
-      const baseHz = (p.engineType === 'diesel_v12' ? 115 : 145) * p.pitchScale + i * 18;
-      osc.frequency.setValueAtTime(baseHz, t);
-      osc.frequency.exponentialRampToValueAtTime(baseHz * 0.72, t + period * 0.75);
+      // Realistic battery-loaded starter compression chug (filtered noise burst, NO sawtooth chirp!)
+      const chug = this.ctx.createBufferSource();
+      chug.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(360, t);
-      bp.Q.setValueAtTime(2.0, t);
+      bp.frequency.setValueAtTime((165 + i * 24) * p.pitchScale, t);
+      bp.Q.setValueAtTime(1.8, t);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.16, t + 0.018);
-      g.gain.exponentialRampToValueAtTime(0.001, t + period * 0.85);
-      osc.connect(bp);
+      g.gain.linearRampToValueAtTime(0.28, t + 0.022);
+      g.gain.exponentialRampToValueAtTime(0.001, t + period * 0.82);
+      chug.connect(bp);
       bp.connect(g);
       g.connect(this.vehicleBus);
-      osc.start(t);
-      osc.stop(t + period);
+      chug.start(t);
+      chug.stop(t + period);
     }
 
     // Ignition bark puff as engine fires!
@@ -1365,17 +1364,17 @@ export class ProceduralAudioEngine {
     if (!this.ctx || !this.initialized || !this.vehicleBus) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
-    osc.type = 'square';
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(this.profile.reverseBeepHz, now);
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.setValueAtTime(this.profile.reverseBeepHz, now);
-    bp.Q.setValueAtTime(4.0, now);
+    bp.Q.setValueAtTime(6.0, now);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.075, now + 0.01);
-    g.gain.setValueAtTime(0.075, now + 0.26);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
+    g.gain.linearRampToValueAtTime(0.055, now + 0.012);
+    g.gain.setValueAtTime(0.055, now + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
     osc.connect(bp);
     bp.connect(g);
     g.connect(this.vehicleBus);

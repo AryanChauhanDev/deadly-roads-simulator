@@ -20,6 +20,7 @@ import {
   type KeyBindingMap,
 } from '../engine/InputActionRegistry.ts';
 import { APP_VERSION } from '../version.ts';
+import { getExtremeMapNumber, getNextExtremeMap, selectLevelAndReload } from '../world/LevelCatalog.ts';
 import { Minimap } from './Minimap.tsx';
 import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import { playUiSound } from '../audio/UiAudioSystem.ts';
@@ -203,6 +204,29 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
       window.removeEventListener('dr-keybindings-changed', syncKeys);
     };
   }, []);
+
+  const [autoNextCancelled, setAutoNextCancelled] = useState(false);
+  const [autoNextCountdownS, setAutoNextCountdownS] = useState(4);
+  const nextLevel = getNextExtremeMap(activeLevel?.id);
+  const nextMapNumber = getExtremeMapNumber(nextLevel.id);
+  const missionDone = snapshot.missionState.status === 'completed';
+
+  useEffect(() => {
+    if (!missionDone) {
+      setAutoNextCancelled(false);
+      setAutoNextCountdownS(4);
+      return;
+    }
+    if (autoNextCancelled) return;
+    if (autoNextCountdownS <= 0) {
+      selectLevelAndReload(nextLevel.id);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setAutoNextCountdownS((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [missionDone, autoNextCancelled, autoNextCountdownS, nextLevel.id]);
 
   const k = (id: Parameters<typeof formatActionPrimaryKey>[1]) =>
     formatActionPrimaryKey(keyBindings, id);
@@ -746,7 +770,29 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   Recoveries: <strong>{missionState.recoveriesUsed}</strong>
                 </div>
               </div>
+              <div style={{ fontSize: 12, opacity: 0.9, marginTop: 6, marginBottom: 4 }}>
+                {autoNextCancelled
+                  ? `Next route ready: #${String(nextMapNumber).padStart(3, '0')} ${nextLevel.name}`
+                  : `Auto-advancing to Map #${String(nextMapNumber).padStart(3, '0')} ${nextLevel.name} in ${autoNextCountdownS}s…`}
+              </div>
               <div className="dr-mission-banner-actions">
+                <button
+                  type="button"
+                  className="dr-btn dr-btn-primary dr-btn-sm"
+                  data-testid="btn-next-map-auto"
+                  onClick={() => selectLevelAndReload(nextLevel.id)}
+                >
+                  Next Map →
+                </button>
+                {!autoNextCancelled && (
+                  <button
+                    type="button"
+                    className="dr-btn dr-btn-sm"
+                    onClick={() => setAutoNextCancelled(true)}
+                  >
+                    Stay Here
+                  </button>
+                )}
                 {onRestartMission && (
                   <button
                     type="button"
@@ -759,7 +805,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                 {onDismissMissionToMenu && (
                   <button
                     type="button"
-                    className="dr-btn dr-btn-primary dr-btn-sm"
+                    className="dr-btn dr-btn-sm"
                     onClick={onDismissMissionToMenu}
                   >
                     Main Menu

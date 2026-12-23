@@ -129,13 +129,24 @@ export function synthesizeCombustionBuffers(
     }
   }
 
-  // Noise burst helper seeded deterministically for turbulent exhaust gas puff
+  // Correlated brown/pink stochastic exhaust turbulence (eliminates tonal synth buzz!)
   const noiseTable = new Float32Array(length);
+  const brownTable = new Float32Array(length);
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  let br = 0;
   for (let i = 0; i < length; i++) {
-    noiseTable[i] = rand() * 2 - 1;
+    const w = rand() * 2 - 1;
+    b0 = 0.99765 * b0 + w * 0.099046;
+    b1 = 0.963 * b1 + w * 0.2965164;
+    b2 = 0.57 * b2 + w * 1.0526913;
+    noiseTable[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + w * 0.1848) * 0.34));
+    br = br * 0.94 + w * 0.06;
+    brownTable[i] = Math.max(-1, Math.min(1, br * 2.8));
   }
 
-  // Exhaust organ-pipe harmonic frequencies (normalized per event)
+  // Exhaust organ-pipe blowdown durations (normalized per firing event)
   const pulseWidthIdle = isVintage ? 0.42 : isV12 ? 0.62 : profile.cylinders <= 3 ? 0.46 : 0.55;
   const pulseWidthLoad = isVintage ? 0.52 : isV12 ? 0.72 : profile.cylinders <= 3 ? 0.58 : 0.68;
 
@@ -143,60 +154,41 @@ export function synthesizeCombustionBuffers(
     const cIdx = ev % cylCount;
     const amp = cylAmp[cIdx];
     const startOffset = ev * eventSpacing + cylJitter[cIdx] * eventSpacing;
-    const spanSamples = Math.max(16, Math.round(eventSpacing * 1.35));
+    const spanSamples = Math.max(16, Math.round(eventSpacing * 1.38));
 
-    // Per-event harmonic timbre variation (subtle organic combustion turbulence)
-    const gasJitter = 0.88 + rand() * 0.24;
-    const knockFreqNorm = (0.045 + rand() * 0.032) * (profile.pitchScale * 0.92 + 0.08);
-    const bodyHarmonics = isV8 ? 3.2 : isV12 ? 4.1 : isVintage ? 1.8 : 2.6;
+    // Per-event broadband exhaust roughness jitter (zero fixed musical tone!)
+    const pressureJitter = 0.85 + rand() * 0.3;
+    const subDecay = isVintage ? 0.24 : 0.31;
 
     for (let k = 0; k < spanSamples; k++) {
       const idx = ((Math.round(startOffset) + k) % length + length) % length;
-      const u = k / eventSpacing; // phase in firing-event units (0..1.35)
+      const u = k / eventSpacing;
 
-      // 1) Low-load / idle pressure wave: warm fundamental thump + soft exhaust puff
-      const idleEnv = Math.exp(-u / (pulseWidthIdle * 0.34));
-      const idleAttack = Math.min(1, u / 0.055);
-      const idlePulse =
-        idleAttack *
-        idleEnv *
-        (Math.sin(u * Math.PI * 2.0 * gasJitter) * 0.72 +
-          Math.sin(u * Math.PI * 4.0) * 0.34 +
-          Math.sin(u * Math.PI * 6.0) * 0.14 * (0.5 + profile.exhaustBark * 0.5) +
-          noiseTable[idx] * 0.18 * (0.4 + profile.exhaustBark * 0.6));
-      idleSamples[idx] += idlePulse * amp;
+      // 1) Low-load / idle: deep broadband exhaust puff + organic cylinder air-thump
+      const idleEnv = Math.min(1, u / 0.048) * Math.exp(-u / (pulseWidthIdle * 0.36));
+      const idleSub = Math.sin(u * Math.PI * 1.9 * pressureJitter) * Math.exp(-u / subDecay);
+      const idleGas = noiseTable[idx] * 0.68 + brownTable[idx] * 0.85;
+      idleSamples[idx] += (idleSub * 0.48 + idleGas * (0.55 + profile.exhaustBark * 0.32)) * idleEnv * amp;
 
-      // 2) High-load / full-throttle bark: sharp asymmetric combustion spike + gritty harmonics
-      const loadEnv = Math.exp(-u / (pulseWidthLoad * 0.42));
-      const loadAttack = Math.min(1, u / 0.022);
-      const rawLoad =
-        Math.sin(u * Math.PI * 2.0) * 0.62 +
-        Math.sin(u * Math.PI * 2.0 * bodyHarmonics) * (0.34 + profile.exhaustBark * 0.25) +
-        Math.sin(u * Math.PI * 8.0) * (0.18 + profile.exhaustBark * 0.2) +
-        Math.sin(u * Math.PI * 12.0) * (0.1 + profile.exhaustBark * 0.12) +
-        noiseTable[idx] * (0.28 + profile.exhaustBark * 0.24);
-      // Soft asymmetric saturation mimics real exhaust valve blowdown shockwave
-      const loadShaped = Math.tanh(rawLoad * (1.25 + profile.exhaustBark * 1.1));
-      loadSamples[idx] += loadAttack * loadEnv * loadShaped * (0.85 + amp * 0.22);
+      // 2) Full-throttle load bark: aggressive stochastic blowdown shockwave + thick low-end roar
+      const loadEnv = Math.min(1, u / 0.018) * Math.exp(-u / (pulseWidthLoad * 0.44));
+      const loadShock =
+        noiseTable[idx] * (0.85 + profile.exhaustBark * 0.45) +
+        brownTable[idx] * 1.05 +
+        Math.sin(u * Math.PI * 2.0 * pressureJitter) * Math.exp(-u / 0.26) * 0.42;
+      loadSamples[idx] += Math.tanh(loadShock * (1.4 + profile.exhaustBark * 1.25)) * loadEnv * (0.85 + amp * 0.22);
 
-      // 3) Direct-injection diesel knock / valve-train metallic ping
-      if (profile.dieselKnock > 0.05 && u < 0.45) {
-        const knockEnv = Math.min(1, u / 0.008) * Math.exp(-u / (isVintage ? 0.12 : 0.068));
-        const knockWave =
-          Math.sin(k * knockFreqNorm * Math.PI * 2) * 0.55 +
-          Math.sin(k * knockFreqNorm * 1.71 * Math.PI * 2) * 0.3 +
-          noiseTable[idx] * 0.45;
-        knockSamples[idx] += knockEnv * knockWave * amp * profile.dieselKnock;
+      // 3) Direct-injection diesel knock: crisp broadband metallic impulse (NOT sine ping!)
+      if (profile.dieselKnock > 0.05 && u < 0.36) {
+        const knockEnv = Math.min(1, u / 0.005) * Math.exp(-u / (isVintage ? 0.085 : 0.048));
+        const tap = noiseTable[idx] * 0.9 + (noiseTable[(idx + 3) % length] - noiseTable[(idx + 1) % length]) * 0.75;
+        knockSamples[idx] += tap * knockEnv * amp * profile.dieselKnock;
       }
 
-      // 4) Jake brake / compression release barking chop ("BRRRRRRR")
-      const jakeSharp = Math.min(1, u / 0.01) * Math.exp(-u / 0.24);
-      const jakeBody =
-        Math.sign(Math.sin(u * Math.PI * 2.0)) * 0.45 +
-        Math.sin(u * Math.PI * 3.0) * 0.35 +
-        Math.sin(u * Math.PI * 6.0) * 0.25 +
-        noiseTable[idx] * 0.48;
-      jakeSamples[idx] += jakeSharp * Math.tanh(jakeBody * 1.6) * (0.82 + 0.35 * amp);
+      // 4) Jake / exhaust compression brake: choppy explosive negative-pressure puff
+      const jakeSharp = Math.min(1, u / 0.008) * Math.exp(-u / 0.22);
+      const jakeGas = noiseTable[idx] * 1.15 + brownTable[idx] * 0.95;
+      jakeSamples[idx] += Math.tanh(jakeGas * 2.0) * jakeSharp * (0.88 + 0.32 * amp);
     }
   }
 

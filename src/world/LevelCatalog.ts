@@ -1,5 +1,6 @@
 import levelsJson from '../schemas/data/levels.json' with { type: 'json' };
 import type { LevelCatalogSpec, LevelId, LevelSpec } from '../schemas/index.ts';
+import { getExtremeMapById } from './ExtremeMaps100.ts';
 
 /**
  * Level catalog + selection persistence (M8 Track B).
@@ -19,12 +20,24 @@ export const LEVEL_STORAGE_KEY = 'dr-selected-level';
 export const LEVEL_LAST_BOOTED_KEY = 'dr-last-booted-level';
 
 export function getLevelById(id: string | null | undefined): LevelSpec {
-  return LEVELS.find((l) => l.id === id) ?? LEVELS.find((l) => l.id === LEVEL_CATALOG.defaultLevelId) ?? LEVELS[0];
+  return (
+    getExtremeMapById(id) ??
+    LEVELS.find((l) => l.id === id) ??
+    LEVELS.find((l) => l.id === LEVEL_CATALOG.defaultLevelId) ??
+    LEVELS[0]
+  );
 }
 
 export function isLevelId(id: string | null | undefined): id is LevelId {
-  return LEVELS.some((l) => l.id === id);
+  return Boolean(getExtremeMapById(id)) || LEVELS.some((l) => l.id === id);
 }
+
+export {
+  EXTREME_MAPS_100,
+  getExtremeMapById,
+  getExtremeMapNumber,
+  getNextExtremeMap,
+} from './ExtremeMaps100.ts';
 
 function storageGet(key: string): string | null {
   try {
