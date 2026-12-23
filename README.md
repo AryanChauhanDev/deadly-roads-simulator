@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.17-D5B278?style=for-the-badge" alt="Build v0.9.17" />
+<img src="https://img.shields.io/badge/build-v0.9.19-D5B278?style=for-the-badge" alt="Build v0.9.19" />
 <img src="https://img.shields.io/badge/tests-1%2C345%20passing-brightgreen?style=for-the-badge" alt="1,345 tests passing" />
-<img src="https://img.shields.io/badge/E2E-v0.9.17%20rebase%20QA-brightgreen?style=for-the-badge" alt="v0.9.17 rebase QA passing" />
+<img src="https://img.shields.io/badge/Live%20QA-v0.9.19%200%20errors-brightgreen?style=for-the-badge" alt="v0.9.19 live browser QA passing" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -27,12 +27,12 @@
 
 Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build on headless Chromium (zero mocked images, zero console/page errors). Headless SwiftShader FPS numbers visible in telemetry badges reflect CPU rasterization, **not** physical GPU performance.
 
-| **Himalayan Cliff Highway & Clean Bed (`v0.9.17`)** | **Continuous Mountain Shelf — `seg-main-01` (`v0.9.17`)** |
+| **Live Desert Canyon — Altai 982 Gravel Trailer (`v0.9.19`)** | **Himalayan Cliff Highway & Clean Bed (`v0.9.17`)** |
 | --- | --- |
-| ![Post-Rebase Drive v0.9.17](docs/graphics-overhaul/screenshots/v0917-post-rebase-drive-1280.png) | ![Grounded Shelf v0.9.17](docs/graphics-overhaul/screenshots/v0917-seg50-grounded-1280.png) |
-| **Truck Cab — Flush A-Pillar Handles & Clear Glass (`v0.9.16`)** | **Rockslide Warning Chase — Grounded Shelf (`v0.9.16`)** |
+| ![Desert Canyon Live v0.9.19](docs/graphics-overhaul/screenshots/v0919-desert-canyon-live.png) | ![Post-Rebase Drive v0.9.17](docs/graphics-overhaul/screenshots/v0917-post-rebase-drive-1280.png) |
+| **Continuous Mountain Shelf — `seg-main-01` (`v0.9.17`)** | **Truck Cab — Flush A-Pillar Handles & Clear Glass (`v0.9.16`)** |
 | --- | --- |
-| ![Truck Cab v0.9.16](docs/graphics-overhaul/screenshots/v0916-truck-cab-clean-1280.png) | ![Rockslide Chase v0.9.16](docs/graphics-overhaul/screenshots/v0916-rockslide-chase-1280.png) |
+| ![Grounded Shelf v0.9.17](docs/graphics-overhaul/screenshots/v0917-seg50-grounded-1280.png) | ![Truck Cab v0.9.16](docs/graphics-overhaul/screenshots/v0916-truck-cab-clean-1280.png) |
 | **Clean Tremor Warning Cab (`v0.9.15`, Zero Balloon Cloud)** | **Rockslide Warning Chase (`v0.9.15`, Displaced Rocks)** |
 | --- | --- |
 | ![Realistic Tremor Warning v0.9.15](docs/graphics-overhaul/screenshots/v0915-tremor-realistic-cab-1280.png) | ![Realistic Rockslide Warning v0.9.15](docs/graphics-overhaul/screenshots/v0915-rockslide-realistic-chase-1280.png) |
@@ -101,7 +101,12 @@ Every screenshot below is captured directly from the live `v0.9.12` WebGL2 build
 
 **DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR** is an original, skill-based heavy-vehicle mountain simulation built around narrow, unpaved cliffside passes where driver judgment—weight transfer, braking thermal management, low-range gearing, and oncoming traffic negotiation—determines survival.
 
-- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.17` marker).*
+- **Play Live:** https://aryanchauhandev.github.io/deadly-roads-simulator/ *(hard-refresh with `Cmd+Shift+R` if an older cached build appears; the menu/HUD shows the `v0.9.19` marker).*
+- **What's New in `v0.9.18`–`v0.9.19` (4× Cab FPS Fix, Zero WebGL2 Shader Errors, All Tractor Trailers & Spawn Grounding):**
+  - **Cab-View FPS & Jitter Fix (`VehicleAnimationController`):** Enforced preset `mirrorRefreshRate` cadence (staggered 1 mirror every N frames instead of every frame), excluded `_skirt` and `_lod2` meshes from mirror RTTs, skipped mirror camera transforms on inactive frames, and reused pre-allocated `Color3` objects inside the 120 Hz tick. Live `Desert Canyon` `Cab` view jumped from **`12 pres · 12 ren`** to **`44–51 pres · 29–35 ren`**, with **`54–60 pres · 28–30 ren`** in `Chase`.
+  - **Zero WebGL2 Shader Errors (`ProceduralPBRMaterials`):** Dropped 3 redundant normal samplers (`scree`, `grass`, `asphalt`) so `TerrainSplatPlugin` stays `<= 14` total fragment samplers (under `MAX_TEXTURE_IMAGE_UNITS(16)`), eliminating the `Unable to compile effect` error and Desert Canyon beige-void fallback (`0 console errors` live).
+  - **Clean GLB Cabs, Tyre Track Clamp & Grounded Garage Swap (`GlbVehicleBundle`, `TyreTrackSystem`, `GameController`):** Hid detached `cab-shell-detail` (grab handles/visors/CB cord) and overhead `interior` mirror on **all** GLB trucks/buses/tractors in `Cab` view; clamped vertical `dy` drops in `TyreTrackSystem` so tracks never stretch into vertical sky curtains; added `preloadAround()` + road/ground height snapping on Garage vehicle swaps so swapped vehicles never fall through terrain; deduplicated identical `Co-Driver` alerts (`ScriptedDispatcherSystem`).
+  - **Loaded Trailers on ALL Tractors (`AIMeshFactory`, `GlbVehicleBundle`, `TractorTrailerBuilder`):** Verified **50/50** catalog tractors carry hitched loaded rear trailers (`logs`, `sacks`, or `gravel`), and added loaded rear cargo trolleys with spinning wheels to **all AI traffic tractors** (both procedural and GLB-swapped).
 - **What's New in `v0.9.17` (Mid-Drive Map Disappearance & Terrain/Prop Grounding Fix):**
   - **Floating-Origin Rebase Fix (`FloatingOriginManager`, `ChunkStreamer`, `GameController`, `BridgesAndTunnels`, `WaterfallsAndMud`):** Fixed Babylon 9's frozen-node `computeWorldMatrix(true)` short-circuit by unfreezing chunk roots and descendants before recomputing world matrices + bounding spheres and re-freezing after each 500 m rebase; eliminated mid-drive terrain/road vanishing, cancelled stale queued `requestAround` timers in `preloadAround()`, and synced bridge/waterfall child bounds.
   - **12-Level Smooth Terrain Continuity (`MountainHeightField`):** Smoothed longitudinal `cliffSide` weights (`±38 m` Hann kernel) and blended `evalShelfHeight()` smoothly across sides, bucketed/smoothed switchback `corridorAnchors`, replaced asymmetric Voronoi bisector blending with symmetric inverse-distance weighting, and tightened collinear junction plateaus — removing 80–179 m / 4 m vertical cliff tears across all 12 levels.
