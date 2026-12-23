@@ -3079,7 +3079,7 @@ body {
   transition: max-height 240ms var(--dr-ease-out);
 }
 .dr-ecc-shelf.is-expanded {
-  max-height: min(300px, 38dvh);
+  max-height: min(410px, 52dvh);
 }
 .dr-ecc-shelf-head {
   display: flex;
@@ -3221,7 +3221,7 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 6px;
   overflow-y: auto;
-  max-height: min(260px, 34dvh);
+  max-height: min(330px, 42dvh);
   padding-right: 4px;
   scrollbar-width: thin;
 }

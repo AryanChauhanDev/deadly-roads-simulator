@@ -181,11 +181,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     EXTREME_MAPS_100.find((l) => l.id === (activeLevelId ?? resolveSelectedLevel().id)) ?? LEVELS[0];
   const activeMapNumber = String(getExtremeMapNumber(activeLevel.id)).padStart(3, '0');
 
-  const extraExtremeMaps = useMemo(() => {
+  const allFilteredMaps = useMemo(() => {
     const q = expeditionQuery.trim().toLowerCase();
-    const list = EXTREME_MAPS_100.slice(12);
-    if (!q) return list;
-    return list.filter(
+    if (!q) return EXTREME_MAPS_100;
+    return EXTREME_MAPS_100.filter(
       (m) =>
         m.name.toLowerCase().includes(q) ||
         m.regionLabel.toLowerCase().includes(q) ||
@@ -546,15 +545,21 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               {/* Compact Route Browser Toggle */}
               <button
                 type="button"
-                className={`dr-ecc-routes-toggle ${routeDrawerOpen ? 'is-open' : ''}`}
+                className={`dr-ecc-routes-toggle ${routeDrawerOpen && routeFilter === 'all100' ? 'is-open' : ''}`}
                 data-testid="btn-toggle-route-browser"
                 onClick={() => {
                   playUiSound('click');
-                  setRouteDrawerOpen((v) => !v);
+                  if (routeDrawerOpen && routeFilter === 'all100') {
+                    setRouteDrawerOpen(false);
+                    setRouteFilter('core');
+                  } else {
+                    setRouteFilter('all100');
+                    setRouteDrawerOpen(true);
+                  }
                 }}
               >
-                <span>Select Expedition Route ({EXTREME_MAPS_100.length} Maps)</span>
-                <span className="dr-mono">{routeDrawerOpen ? 'Hide ↓' : 'Browse ↑'}</span>
+                <span>Browse All {EXTREME_MAPS_100.length} Maps (001–100)</span>
+                <span className="dr-mono">{routeDrawerOpen && routeFilter === 'all100' ? 'Hide ↓' : 'Open ↑'}</span>
               </button>
             </div>
           )}
@@ -654,9 +659,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   onClick={() => {
                     playUiSound('click');
                     setRouteFilter('core');
+                    setRouteDrawerOpen(false);
                   }}
                 >
-                  Featured Passes ({LEVELS.length})
+                  Featured ({LEVELS.length})
                 </button>
                 <button
                   type="button"
@@ -667,7 +673,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     setRouteDrawerOpen(true);
                   }}
                 >
-                  All Extreme Series (013–100)
+                  All {EXTREME_MAPS_100.length} Maps ({allFilteredMaps.length})
                 </button>
               </div>
 
@@ -685,9 +691,18 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <button
                   type="button"
                   className="dr-ecc-shelf-minbtn dr-mono"
-                  onClick={() => setRouteDrawerOpen((v) => !v)}
+                  onClick={() => {
+                    playUiSound('click');
+                    if (routeDrawerOpen) {
+                      setRouteDrawerOpen(false);
+                      setRouteFilter('core');
+                    } else {
+                      setRouteFilter('all100');
+                      setRouteDrawerOpen(true);
+                    }
+                  }}
                 >
-                  {routeDrawerOpen ? 'Collapse' : 'Expand All'}
+                  {routeDrawerOpen ? 'Collapse' : 'Show All 100'}
                 </button>
               </div>
             </div>
@@ -735,7 +750,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               className={`dr-ecc-all100-grid ${routeFilter === 'all100' ? 'is-visible' : ''}`}
               data-testid="extreme-maps-88-grid"
             >
-              {extraExtremeMaps.map((m) => {
+              {allFilteredMaps.map((m) => {
                 const active = m.id === activeLevel.id;
                 const estKm = getLevelLengthKm(m);
                 const num = String(getExtremeMapNumber(m.id)).padStart(3, '0');
