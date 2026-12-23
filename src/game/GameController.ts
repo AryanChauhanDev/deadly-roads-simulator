@@ -952,11 +952,11 @@ export class GameController {
       const lateral =
         (currentPose.worldPos.x - nearest.worldPos.x) * nearest.right.x +
         (currentPose.worldPos.z - nearest.worldPos.z) * nearest.right.z;
-      if (Math.abs(dy) > 0.35 && Math.abs(lateral) <= nearest.widthM * 1.6) {
+      if (Math.abs(dy) > 0.35 && (Math.abs(lateral) <= nearest.widthM * 1.6 || dy < -1.5)) {
         this.vehiclePhysics.placeAlongRoadSample(
           nearest,
           this.originManager.getOriginOffset(),
-          Math.max(-1, Math.min(1, lateral)),
+          Math.max(-0.85, Math.min(0.85, lateral)),
         );
       } else if (dy < -0.25) {
         const groundY = Math.max(nearest.worldPos.y, this.heightField.sampleGroundHeight(currentPose.worldPos.x, currentPose.worldPos.z));
@@ -980,6 +980,10 @@ export class GameController {
       this.tyreTracks?.clear();
     }
 
+    this.poseSmoother.reset();
+    this.cameraSmoother.reset();
+    this.camSmoothedReady = false;
+    this.camPrevHeading = null;
     this.vehicleBundle.setCargoLoadRatio(
       spec.maxPayloadKg > 0 ? Math.min(1, initialCargoKg / spec.maxPayloadKg) : 0,
     );
@@ -2666,7 +2670,6 @@ export class GameController {
     const nextSpec = getVehicleSpecById(this.saveGame.selectedVehicleId);
     this.response.dispose();
     this.missionManager.startMission(mission.id, nextSpec);
-    void this.spawnPlayerVehicle(nextSpec.id, 'start').then(() => this.applyLevelHeadlights());
     this.recoverySystem.resetStatus();
     if (mission.weatherOverride) {
       this.weatherSystem.setWeather(mission.weatherOverride);
@@ -2676,12 +2679,27 @@ export class GameController {
     }
 
     this.inMenu = false;
-    this.paused = false;
+    // Keep physics paused while async GLB spawn & chunk preload complete so the
+    // vehicle never falls through void or slams into depot walls on frame 0.
+    this.paused = true;
     this.camSmoothedReady = false;
     this.frameGen.resetHistory();
     this.updateCamera(0.016, true);
     this.syncInputContext();
     this.emitUiState();
+    void this.spawnPlayerVehicle(nextSpec.id, 'start').then(() => {
+      if (this.disposed) return;
+      this.applyLevelHeadlights();
+      if (!this.inMenu && !this.showroomActive) {
+        this.paused = false;
+      }
+      this.poseSmoother.reset();
+      this.cameraSmoother.reset();
+      this.camSmoothedReady = false;
+      this.updateCamera(0.016, true);
+      this.emitUiState();
+    });
+    return;
   }
 
   private syncVehicleVisualMode(): void {
@@ -2972,6 +2990,10 @@ export class GameController {
       ECONOMY_CONFIG.winchRecoveryFee,
     );
     this.saveGame.credits = Math.max(0, this.saveGame.credits - res.deductedCredits);
+    const winchPos = this.vehiclePhysics.getWorldPosition(this.originManager.getOriginOffset());
+    this.originManager.checkAndRebase(this.originManager.worldToLocal(winchPos));
+    this.chunkStreamer.preloadAround(winchPos);
+    this.tyreTracks?.clear();
     this.disasterDirector?.clearDisaster();
     this.lastActiveDisaster = null;
     this.response.dispose();
@@ -2998,6 +3020,10 @@ export class GameController {
       ECONOMY_CONFIG.towRecoveryFee,
     );
     this.saveGame.credits = Math.max(0, this.saveGame.credits - res.deductedCredits);
+    const towPos = this.vehiclePhysics.getWorldPosition(this.originManager.getOriginOffset());
+    this.originManager.checkAndRebase(this.originManager.worldToLocal(towPos));
+    this.chunkStreamer.preloadAround(towPos);
+    this.tyreTracks?.clear();
     this.disasterDirector?.clearDisaster();
     this.lastActiveDisaster = null;
     this.response.dispose();

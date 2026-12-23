@@ -237,14 +237,16 @@ export async function buildGlbVehicleBundle(
       frontWheelZ + 7.5,
     );
     donor.cameraAnchors.passenger.position.set(
-      -driver.xOffset * 0.65,
-      driver.baseY + 0.96,
-      driver.baseZ - spec.lengthM * 0.24,
+      // Clean front co-driver seat view over the dash & forward road (never behind
+      // a floating seat back with culled bus shell).
+      -driver.xOffset * 0.56,
+      driver.baseY + 0.94,
+      driver.baseZ + 0.04,
     );
     donor.cameraLookTargets.passenger.position.set(
-      0.06,
-      driver.baseY + 0.78,
-      driver.baseZ + 8.5,
+      -driver.xOffset * 0.12,
+      driver.baseY + 0.62,
+      driver.baseZ + 11.5,
     );
     donor.cameraAnchors.chase.position.set(
       0,
@@ -470,9 +472,14 @@ export async function buildGlbVehicleBundle(
         for (const mesh of cabShellDetailMeshes) {
           mesh.isVisible = false;
         }
-        // Keep open-station tractor oversized donor mirrors & detached GLB overhead interior mirror hidden.
+        // Keep open-station tractor oversized donor mirrors & detached GLB overhead interior mirror hidden;
+        // also hide detached exterior side mirrors during passenger view where no cab pillar is rendered.
         for (const mirror of donor.mirrors) {
-          if (openTractor || mirror.id === 'interior') {
+          const hideMirror =
+            openTractor ||
+            mirror.id === 'interior' ||
+            mode === 'passenger';
+          if (hideMirror) {
             mirror.mesh.isVisible = false;
             const piv = mirror.mesh.parent as TransformNode | null;
             if (piv) {

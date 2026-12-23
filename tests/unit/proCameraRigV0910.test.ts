@@ -100,7 +100,7 @@ describe('v0.9.10 pro camera rig anchors', () => {
     );
     expect(src).toContain('spec.lengthM / 2 + 0.16');
     expect(src).toContain('frontWheelZ + 7.5');
-    expect(src).toContain('driver.baseZ + 8.5');
+    expect(src).toContain('driver.baseZ + 11.5');
     expect(src).toMatch(/donor\.cameraAnchors\.chase\.position\.set\(\s*0,\s*spec\.heightM \+ 0\.85,\s*-spec\.lengthM \* 1\.22/);
   });
 
