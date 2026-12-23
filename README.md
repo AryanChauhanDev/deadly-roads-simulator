@@ -7,9 +7,9 @@
 <p>
 <a href="https://aryanchauhandev.github.io/deadly-roads-simulator/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20live-GitHub%20Pages-red?style=for-the-badge" alt="Play live" /></a>
 <a href="https://github.com/AryanChauhanDev/deadly-roads-simulator/releases"><img src="https://img.shields.io/github/v/release/AryanChauhanDev/deadly-roads-simulator?style=for-the-badge&color=orange" alt="Latest release" /></a>
-<img src="https://img.shields.io/badge/build-v0.9.22-D5B278?style=for-the-badge" alt="Build v0.9.22" />
-<img src="https://img.shields.io/badge/tests-1%2C345%20passing-brightgreen?style=for-the-badge" alt="1,345 tests passing" />
-<img src="https://img.shields.io/badge/Live%20QA-v0.9.22%20AAA%20cockpits-brightgreen?style=for-the-badge" alt="v0.9.22 AAA cockpits verified live" />
+<img src="https://img.shields.io/badge/build-v0.9.23-D5B278?style=for-the-badge" alt="Build v0.9.23" />
+<img src="https://img.shields.io/badge/tests-1%2C350%20passing-brightgreen?style=for-the-badge" alt="1,350 tests passing" />
+<img src="https://img.shields.io/badge/Audio-S%2B%2B%20152%20vehicles-brightgreen?style=for-the-badge" alt="S++ audio for 152 vehicles" />
 <img src="https://img.shields.io/badge/maps-12%20hardcore-red?style=for-the-badge" alt="12 hardcore maps" />
 <img src="https://img.shields.io/badge/Babylon.js-9-CC292B?style=for-the-badge&logo=babylondotjs&logoColor=white" alt="Babylon.js 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
