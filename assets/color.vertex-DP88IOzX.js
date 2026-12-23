@@ -1,0 +1,39 @@
+import{P as e}from"./index-Dtj5Y_C0.js";import{a as t,i as n,n as r,r as i,t as a}from"./bakedVertexAnimation-CKj3_p5d.js";import{n as o,t as s}from"./clipPlaneVertex-Czs8lu2I.js";import{n as c,t as l}from"./fogVertex-RNXfUavy.js";import{t as u}from"./instancesDeclaration-Cdw9mqLo.js";import{t as d}from"./vertexColorMixing-zQtoLHlD.js";var f=`colorVertexShader`,p=`attribute vec3 position;
+#ifdef VERTEXCOLOR
+attribute vec4 color;
+#endif
+#include<bonesDeclaration>
+#include<bakedVertexAnimationDeclaration>
+#include<clipPlaneVertexDeclaration>
+#include<fogVertexDeclaration>
+#ifdef FOG
+uniform mat4 view;
+#endif
+#include<instancesDeclaration>
+uniform mat4 viewProjection;
+#ifdef MULTIVIEW
+uniform mat4 viewProjectionR;
+#endif
+#if defined(VERTEXCOLOR) || defined(INSTANCESCOLOR) && defined(INSTANCES)
+varying vec4 vColor;
+#endif
+#define CUSTOM_VERTEX_DEFINITIONS
+void main(void) {
+#define CUSTOM_VERTEX_MAIN_BEGIN
+#ifdef VERTEXCOLOR
+vec4 colorUpdated=color;
+#endif
+#include<instancesVertex>
+#include<bonesVertex>
+#include<bakedVertexAnimation>
+vec4 worldPos=finalWorld*vec4(position,1.0);
+#ifdef MULTIVIEW
+if (gl_ViewID_OVR==0u) {gl_Position=viewProjection*worldPos;} else {gl_Position=viewProjectionR*worldPos;}
+#else
+gl_Position=viewProjection*worldPos;
+#endif
+#include<clipPlaneVertex>
+#include<fogVertex>
+#include<vertexColorMixing>
+#define CUSTOM_VERTEX_MAIN_END
+}`;e.ShadersStore[f]||(e.ShadersStore[f]=p);var m=[t,n,o,c,u,i,r,a,s,l,d];for(let t of m)e.IncludesShadersStore[t.name]||(e.IncludesShadersStore[t.name]=t.shader);var h={name:f,shader:p};export{h as colorVertexShader};
