@@ -92,6 +92,7 @@ export class VehicleAnimationController {
     if (paintHex !== this.currentPrimaryHex) {
       this.currentPrimaryHex = paintHex;
       this.bundle.paintTargets.primaryMaterial.albedoColor = mutedPaintColor(paintHex, 0.3, 0.9);
+      this.bundle.tractorCockpit?.setPaintColor(paintHex);
     }
     if (accentHex !== this.currentAccentHex) {
       this.currentAccentHex = accentHex;
@@ -123,7 +124,11 @@ export class VehicleAnimationController {
     }
 
     // 2. Steering wheel & front wheel pivots + wheel spin + suspension travel + damage wobble
-    this.bundle.driverRig.steeringWheelPivot.rotation.y = telemetry.steerAngleRad * 2.25;
+    const wheelTurn = telemetry.steerAngleRad * 2.25;
+    this.bundle.driverRig.steeringWheelPivot.rotation.y = wheelTurn;
+    if (this.bundle.tractorCockpit) {
+      this.bundle.tractorCockpit.steeringWheelPivot.rotation.y = wheelTurn;
+    }
     // Driver arms follow the wheel from the shoulder pivots.
     for (const arm of this.bundle.driverRig.driverArmPivots) {
       arm.rotation.z = -telemetry.steerAngleRad * 1.35;
@@ -241,6 +246,27 @@ export class VehicleAnimationController {
       this.cabReadoutCooldownS -= safeDt;
       if (this.cabReadoutCooldownS <= 0) {
         gauges.updateReadout(telemetry.speedKmh, telemetry.rpm, telemetry.gear);
+        if (this.bundle.tractorCockpit) {
+          const tcCoolant = computeCoolantTempC(
+            telemetry.rpm,
+            gauges.rpmMax,
+            telemetry.brakeHeatPct,
+            telemetry.damage.components.engine,
+          );
+          this.bundle.tractorCockpit.updateTelemetry({
+            speedKmh: telemetry.speedKmh,
+            rpm: telemetry.rpm,
+            rpmMax: gauges.rpmMax,
+            gear: telemetry.gear,
+            fuelPct: telemetry.fuelPct,
+            coolantC: tcCoolant,
+            awd: telemetry.awdEngaged,
+            diffLock: telemetry.diffLock,
+            lowRange: telemetry.lowRange,
+            headlights: telemetry.headlights,
+            brake: telemetry.brake > 0.08 || telemetry.handbrake,
+          });
+        }
         this.cabReadoutCooldownS = 1 / 12;
       }
     } else {

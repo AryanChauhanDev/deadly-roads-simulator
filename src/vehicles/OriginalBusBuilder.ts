@@ -8,6 +8,10 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { CameraMode, DriveHand, VehicleSpec } from '../schemas/index.ts';
 import { registerExtendedCockpit } from './dashboardInstruments.ts';
 import {
+  buildBusCockpitDetail,
+  createCoachSteeringWheelAssembly,
+} from './BusCockpitDetail.ts';
+import {
   MeshBatch,
   addHeadlightUnit,
   addLeafSpring,
@@ -19,13 +23,11 @@ import {
   createDashboardWithNeedles,
   createDetailedWheelAssembly,
   createDriverSeatAssembly,
-  createCabInteriorDetail,
   createSeatedDriverCharacter,
   createHeadlightSpotlight,
   createMirrorUnit,
   createPbrMaterial,
   createSharedVehicleMaterials,
-  createSteeringWheelAssembly,
   createTextPlate,
   createWindshieldCrackOverlay,
   registerDeformableMesh,
@@ -586,15 +588,10 @@ export function buildHimachalBusBundle(
   }
 
   /* ---------------- Driver cockpit --------------------------------- */
-  body.box(mats.interiorTrimMat, 2.24, 0.36, 0.48, { pos: [0, 1.54, 4.68] }, 0.07);
-  body.box(mats.panelGapMat, 2.26, 0.06, 0.52, { pos: [0, 1.71, 4.66] }, 0.02);
-  body.box(mats.interiorTrimMat, 0.42, 0.55, 0.8, { pos: [0, 1.42, 4.35] }, 0.06);
-  body.strut(mats.chromeMat, new Vector3(0, 1.66, 4.42), new Vector3(0.04, 1.98, 4.34), 0.03, 8);
-  body.sphere(mats.panelGapMat, 0.075, { pos: [0.04, 2.0, 4.33] }, 12);
-  // Ticket machine + fare box by the door
-  body.box(mats.darkSteelMat, 0.3, 0.42, 0.22, { pos: [-0.78, 1.62, 3.55] }, 0.04);
-  body.box(mats.glassMat, 0.22, 0.16, 0.03, { pos: [-0.78, 1.74, 3.43], rot: [0.3, 0, 0] }, 0.01);
-  body.cyl(mats.chromeMat, 0.5, 0.16, { pos: [-0.78, 1.18, 3.55] }, 12);
+  // Low sub-dash firewall kick-panel only; BusCockpitDetail renders the sculpted
+  // low-slung dark-graphite coach dash, outboard transit console & slim A-pillar frame.
+  body.box(mats.darkSteelMat, 2.24, 0.36, 0.36, { pos: [0, 1.36, 4.78] }, 0.05);
+  body.box(mats.interiorTrimMat, 0.36, 0.38, 0.62, { pos: [0, 1.33, 4.44] }, 0.05);
 
   const lhdXOffset = -0.66;
   const rhdXOffset = 0.66;
@@ -606,17 +603,17 @@ export function buildHimachalBusBundle(
   const driverCharacter = createSeatedDriverCharacter(scene, prefix, seatGroup, mats, allMeshes);
   const dashClusterPivot = new TransformNode(`${prefix}-dash-cluster-piv`, scene);
   dashClusterPivot.parent = bodyRoot;
-  dashClusterPivot.rotation.x = 0.14;
-  dashClusterPivot.scaling.set(0.73, 0.73, 1);
+  dashClusterPivot.rotation.x = 0.16;
+  dashClusterPivot.scaling.set(0.64, 0.64, 1);
   const gauges = createDashboardWithNeedles(scene, prefix, dashClusterPivot, spec, mats, allMeshes);
   const steeringColumnPivot = new TransformNode(`${prefix}-steer-col-piv`, scene);
   steeringColumnPivot.parent = bodyRoot;
-  // Negative X rotation pitches the wheel face (+Y) BACK toward the driver (-Z, +Y)
-  steeringColumnPivot.rotation.x = -1.14;
+  // Flatter touring-coach tilt: negative X pitches wheel face (+Y) BACK toward driver (-Z, +Y)
+  steeringColumnPivot.rotation.x = -0.86;
   const steeringWheelPivot = new TransformNode(`${prefix}-steer-wheel-piv`, scene);
   steeringWheelPivot.parent = steeringColumnPivot;
-  steeringWheelPivot.position.set(0, 0.06, 0);
-  createSteeringWheelAssembly(scene, prefix, steeringColumnPivot, steeringWheelPivot, mats, allMeshes);
+  steeringWheelPivot.position.set(0, 0.05, 0);
+  createCoachSteeringWheelAssembly(scene, prefix, steeringColumnPivot, steeringWheelPivot, mats, allMeshes);
   const pedalsPivot = new TransformNode(`${prefix}-pedals-piv`, scene);
   pedalsPivot.parent = bodyRoot;
   const pedalBatch = new MeshBatch(scene, `${prefix}-pedals`);
@@ -629,12 +626,21 @@ export function buildHimachalBusBundle(
   }
   pedalBatch.build(pedalsPivot, allMeshes);
 
-
   const interiorRoot = new TransformNode(`${prefix}-cab-interior-root`, scene);
   interiorRoot.parent = bodyRoot;
-  const cabInteriorRig = createCabInteriorDetail(scene, prefix, interiorRoot, mats, allMeshes, {
-    // Wide-windshield coach A-pillars sit at ±1.19; hide truck-width ±0.94 floating grab handles.
+  const busCockpit = buildBusCockpitDetail(scene, prefix, interiorRoot, {
+    mats,
+    driveHand: initialDriveHand,
+    halfWidthM: 1.12,
+    driverXAbs: rhdXOffset,
+    // Wide-windshield coach A-pillars sit at ±1.19; hide truck-width floating grab handles.
     showGrabHandles: false,
+    // Exterior animated pantograph wipers are already mounted on OriginalBusBuilder.
+    showPantographWipers: false,
+    includeCabFrame: true,
+    routeLabel: 'ROUTE 04',
+    doorStatusLabel: 'DOOR CLOSED',
+    allMeshes,
   });
   const cabCameraAnchor = new TransformNode(`${prefix}-cam-cab`, scene);
   cabCameraAnchor.parent = bodyRoot;
@@ -645,8 +651,10 @@ export function buildHimachalBusBundle(
     rhdXOffset,
     baseY: driverBaseY,
     baseZ: driverBaseZ,
-    cabCameraOffset: new Vector3(0, 1.11, -0.16),
-    cabLookOffset: new Vector3(0, -0.72, 8.8),
+    // High panoramic touring-coach eye line: ~65–72% clear road & cliff view,
+    // full gauge pod visible cleanly above the flatter thin-rim steering wheel arc.
+    cabCameraOffset: new Vector3(0, 1.11, -0.18),
+    cabLookOffset: new Vector3(0, -0.46, 9.6),
     seatGroup,
     steeringColumnPivot,
     steeringWheelPivot,
@@ -659,8 +667,8 @@ export function buildHimachalBusBundle(
     interiorRoot,
   };
   registerExtendedCockpit(driverRig, {
-    shifterPivot: cabInteriorRig.gearShifterPivot,
-    backlightMats: [],
+    shifterPivot: busCockpit.gearShifterPivot,
+    backlightMats: busCockpit.backlightMats,
     hasCbRadio: true,
     hasGrabHandles: true,
     hasAirBrakeKnobs: true,
@@ -752,8 +760,8 @@ export function buildHimachalBusBundle(
     chase: makeAnchor(`${prefix}-cam-chase`, new Vector3(0, 4.25, -12.4)),
     cab: cabCameraAnchor,
     hood: makeAnchor(`${prefix}-cam-hood`, new Vector3(0, 1.56, 5.2)),
-    // Centered aisle seat-clearing passenger view (avoids staring into seat back at x = -0.46, stays < 2.0m height)
-    passenger: makeAnchor(`${prefix}-cam-passenger`, new Vector3(0.0, 1.96, -0.55)),
+    // Clean centered front co-driver panoramic view (clears seat backs, stanchions & partition, < 2.0m height)
+    passenger: makeAnchor(`${prefix}-cam-passenger`, new Vector3(0.0, 1.96, 3.35)),
     wheel: makeAnchor(`${prefix}-cam-wheel`, new Vector3(2.02, 0.96, spec.axles[0].zOffsetM - 2.45)),
     orbit: makeAnchor(`${prefix}-cam-orbit`, new Vector3(6.2, 3.4, -6.5)),
   };
@@ -761,7 +769,7 @@ export function buildHimachalBusBundle(
     chase: makeAnchor(`${prefix}-look-chase`, new Vector3(0, 1.8, 7.5)),
     cab: cabLookTarget,
     hood: makeAnchor(`${prefix}-look-hood`, new Vector3(0, 1.20, 20.5)),
-    passenger: makeAnchor(`${prefix}-look-passenger`, new Vector3(0.02, 1.78, 11.2)),
+    passenger: makeAnchor(`${prefix}-look-passenger`, new Vector3(0.02, 1.72, 12.6)),
     wheel: makeAnchor(`${prefix}-look-wheel`, new Vector3(1.22, 0.56, spec.axles[0].zOffsetM + 9.2)),
     orbit: makeAnchor(`${prefix}-look-orbit`, new Vector3(0, 1.6, 0)),
   };
@@ -769,10 +777,11 @@ export function buildHimachalBusBundle(
   const setDriveHand = (hand: DriveHand): void => {
     const x = hand === 'LHD' ? driverRig.lhdXOffset : driverRig.rhdXOffset;
     driverRig.seatGroup.position.set(x, driverRig.baseY, driverRig.baseZ);
-    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.61, driverRig.baseZ + 0.40);
-    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.62, driverRig.baseZ + 0.78);
-    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.76, driverRig.baseZ + 0.70);
-    driverRig.pedalsPivot.position.set(x, driverRig.baseY + 0.04, driverRig.baseZ + 0.58);
+    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.58, driverRig.baseZ + 0.46);
+    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.56, driverRig.baseZ + 0.78);
+    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.78, driverRig.baseZ + 0.78);
+    driverRig.pedalsPivot.position.set(x, driverRig.baseY + 0.04, driverRig.baseZ + 0.60);
+    busCockpit.setDriveHand(hand);
     driverRig.cabCameraAnchor.position.set(
       x + driverRig.cabCameraOffset.x,
       driverRig.baseY + driverRig.cabCameraOffset.y,
@@ -866,6 +875,7 @@ export function buildHimachalBusBundle(
         m.rttMaterial.dispose();
       }
       for (const s of headlightSpots) s.dispose();
+      busCockpit.dispose();
       gauges.dashFaceTexture.dispose();
       gauges.readoutTexture.dispose();
       windshieldOverlay.texture.dispose();

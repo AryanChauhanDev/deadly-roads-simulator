@@ -12,7 +12,9 @@ import type {
 import {
   buildGarudaTruckBundle,
   buildHimachalBusBundle,
+  buildTractorCockpit,
   buildTractorTrailerRig,
+  type TractorCockpitRig,
   type TractorTrailerRig,
   type VehicleMeshBundle,
 } from '../vehicles/index.ts';
@@ -151,23 +153,28 @@ export async function buildGlbVehicleBundle(
     donor.driverRig.baseZ = driver.baseZ;
     donor.driverRig.lhdXOffset = -driver.xOffset;
     donor.driverRig.rhdXOffset = driver.xOffset;
+    let tractorCockpit: TractorCockpitRig | null = null;
     if (isTractor) {
-      // Center-seated operator eye height tuned so road, hood & 6-dial dash all sit clearly in frame.
-      donor.driverRig.cabCameraOffset.set(0, 1.06, -0.14);
-      donor.driverRig.cabLookOffset.set(0, -0.52, 8.8);
-      const interiorScale = clamp(spec.widthM / 2.35, 0.58, 0.78);
-      donor.driverRig.interiorRoot.scaling.set(interiorScale, interiorScale * 0.9, interiorScale);
-      donor.driverRig.dashClusterPivot.scaling.set(0.56 * interiorScale, 0.56 * interiorScale, 1);
-      donor.driverRig.steeringColumnPivot.scaling.set(interiorScale, interiorScale, interiorScale);
-      donor.driverRig.seatGroup.scaling.set(interiorScale, interiorScale, interiorScale);
-      donor.driverRig.pedalsPivot.scaling.set(interiorScale, interiorScale, interiorScale);
+      tractorCockpit = buildTractorCockpit(
+        scene,
+        donor.bodyRoot,
+        `fleet-${fleet.id}-cockpit`,
+        spec,
+        {
+          paintHex,
+          accentHex,
+          lengthToFrontM: Math.max(1.15, spec.lengthM * 0.5 - driver.baseZ - 0.14),
+          includeCabFrame: !openTractor,
+          driverBaseY: driver.baseY,
+        },
+      );
+      tractorCockpit.root.position.set(0, driver.baseY, driver.baseZ);
+      tractorCockpit.setVisible(false);
+      // Center-seated operator eye height tuned to the dedicated FS25 tractor pod, wheel, hood & exhaust stack.
+      donor.driverRig.cabCameraOffset.copyFrom(tractorCockpit.cabCameraOffset);
+      donor.driverRig.cabLookOffset.copyFrom(tractorCockpit.cabLookOffset);
     }
     donor.setDriveHand(driveHand);
-    if (isTractor) {
-      donor.driverRig.steeringColumnPivot.position.y = driver.baseY + 0.54;
-      donor.driverRig.dashClusterPivot.position.y = driver.baseY + 0.68;
-      donor.driverRig.interiorRoot.position.y = driver.baseY + 0.55;
-    }
 
     for (const mirror of donor.mirrors) {
       const pivot = mirror.mesh.parent as TransformNode | null;
@@ -433,6 +440,7 @@ export async function buildGlbVehicleBundle(
         primaryMeshes: paintMeshes,
         accentMeshes,
       },
+      tractorCockpit,
       trailerRig,
       sharedMaterials: donor.sharedMaterials,
       allMeshes: [
@@ -441,6 +449,7 @@ export async function buildGlbVehicleBundle(
           w.wheelMeshes.filter((m) => m.isVisible),
         ),
         ...glb.meshes,
+        ...(tractorCockpit?.meshes ?? []),
         ...(trailerRig?.meshes ?? []),
       ],
       setCargoLoadRatio: () => undefined,
@@ -448,6 +457,7 @@ export async function buildGlbVehicleBundle(
       dispose: () => {
         if (disposed) return;
         disposed = true;
+        tractorCockpit?.dispose();
         trailerRig?.dispose();
         glb.dispose();
         donor.dispose();
@@ -463,14 +473,22 @@ export async function buildGlbVehicleBundle(
         for (const mesh of glbBodyMeshes) {
           mesh.isVisible = !interior;
         }
-        // Hide donor truck cab interior rig in exterior views so it never pokes
-        // through smaller tractor/truck/bus GLB shells or the Garage showroom turntable.
-        for (const mesh of donorRigOnlyMeshes) {
-          mesh.isVisible = interior;
-        }
-        // Always hide floating truck roof/visor/CB/grab-handle meshes on tractors.
-        for (const mesh of cabShellDetailMeshes) {
-          mesh.isVisible = false;
+        // On tractors, use the dedicated FS25 tractor cockpit exclusively and keep
+        // ALL donor truck interior meshes permanently hidden. On GLB trucks/buses,
+        // show the upgraded donor cab interior only in interior camera modes.
+        if (tractorCockpit) {
+          for (const mesh of donorRigOnlyMeshes) {
+            mesh.isVisible = false;
+          }
+          tractorCockpit.setVisible(interior);
+        } else {
+          for (const mesh of donorRigOnlyMeshes) {
+            mesh.isVisible = interior;
+          }
+          // Always hide floating truck roof/visor/CB/grab-handle meshes on GLB vehicles.
+          for (const mesh of cabShellDetailMeshes) {
+            mesh.isVisible = false;
+          }
         }
         // Keep open-station tractor oversized donor mirrors & detached GLB overhead interior mirror hidden;
         // also hide detached exterior side mirrors during passenger view where no cab pillar is rendered.

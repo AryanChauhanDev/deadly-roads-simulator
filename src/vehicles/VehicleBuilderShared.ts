@@ -2102,34 +2102,46 @@ export function createDashboardWithNeedles(
   const chromeMat = mats.chromeMat ?? mats.darkSteelMat;
   const dashBatch = new MeshBatch(scene, `${prefix}-dash-detail`);
 
-  // Contoured recessed SnowRunner binnacle cowl & arched leather glare-shield brow
-  dashBatch.box(vinylMat, 0.88, 0.215, 0.20, { pos: [0, 0.032, 0.045] }, 0.034);
-  dashBatch.box(mats.panelGapMat, 0.84, 0.195, 0.025, { pos: [0, 0.032, -0.062] }, 0.012);
-  // Arched multi-facet glare-shield brow hugging tightly above the 6 dials
-  dashBatch.box(vinylMat, 0.74, 0.036, 0.22, {
-    pos: [0, 0.145, -0.015],
-    rot: [0.07, 0, 0],
-  }, 0.016);
-  for (const side of [-1, 1]) {
-    dashBatch.box(vinylMat, 0.14, 0.034, 0.20, {
-      pos: [side * 0.39, 0.128, -0.018],
-      rot: [0.07, 0, side * -0.26],
-    }, 0.014);
-    dashBatch.box(vinylMat, 0.036, 0.205, 0.16, {
-      pos: [side * 0.435, 0.032, -0.022],
-      rot: [0, side * -0.08, 0],
-    }, 0.014);
+  // Sculpted rounded dark-charcoal leather binnacle hood & recessed cluster housing
+  dashBatch.box(vinylMat, 0.86, 0.21, 0.145, { pos: [0, 0.032, 0.012] }, 0.038);
+  dashBatch.box(mats.panelGapMat, 0.835, 0.192, 0.024, { pos: [0, 0.032, -0.062] }, 0.012);
+  // Smooth continuous arched glare-shield brow wrapping tightly over the 6 dials
+  const browPts: Vector3[] = [];
+  const browSegs = 14;
+  for (let i = 0; i <= browSegs; i++) {
+    const t = (i / browSegs) * 2 - 1; // -1 .. +1
+    const bx = t * 0.445;
+    // Gentle dome arch: high over central speedo/tach & LCD, tapers smoothly into side bolsters
+    const by = 0.146 - t * t * 0.038 - Math.pow(Math.abs(t), 4) * 0.024;
+    const bz = -0.048 + t * t * 0.018;
+    browPts.push(new Vector3(bx, by, bz));
   }
-  // Brushed aluminum instrument fascia plate clearly visible around the 6 chrome bezels
-  dashBatch.box(brushedMat, 0.83, 0.205, 0.018, { pos: [0, 0.032, -0.075] }, 0.008);
-  // 4 corner hex mounting screws for authentic heavy-duty truck cluster trim
-  for (const sx of [-0.395, 0.395]) {
-    for (const sy of [-0.055, 0.118]) {
-      dashBatch.cyl(chromeMat, 0.012, 0.014, { pos: [sx, sy, -0.088], rot: [Math.PI / 2, 0, 0] }, 6);
+  dashBatch.tube(vinylMat, browPts, 0.032, undefined, 10);
+  // Deep recessed brow canopy bridging the rounded lip back into the cowl top
+  dashBatch.box(vinylMat, 0.72, 0.030, 0.135, {
+    pos: [0, 0.144, 0.018],
+    rot: [0.08, 0, 0],
+  }, 0.014);
+  for (const side of [-1, 1]) {
+    dashBatch.box(vinylMat, 0.16, 0.030, 0.125, {
+      pos: [side * 0.37, 0.126, 0.024],
+      rot: [0.08, 0, side * -0.28],
+    }, 0.013);
+    dashBatch.box(vinylMat, 0.040, 0.215, 0.125, {
+      pos: [side * 0.432, 0.028, 0.004],
+      rot: [0, side * -0.10, 0],
+    }, 0.016);
+  }
+  // Brushed gunmetal recessed instrument fascia plate around the 6 chrome bezels
+  dashBatch.box(brushedMat, 0.82, 0.198, 0.016, { pos: [0, 0.032, -0.075] }, 0.008);
+  // 4 subtle corner hex fasteners for heavy-duty cluster authenticity
+  for (const sx of [-0.392, 0.392]) {
+    for (const sy of [-0.052, 0.114]) {
+      dashBatch.cyl(chromeMat, 0.010, 0.011, { pos: [sx, sy, -0.085], rot: [Math.PI / 2, 0, 0] }, 6);
     }
   }
-  // Sculpted lower shoulder blending into the wrap-around dash rail
-  dashBatch.box(vinylMat, 0.88, 0.072, 0.19, { pos: [0, -0.095, 0.035] }, 0.024);
+  // Grounded rounded lower binnacle skirt blending smoothly into the dash cowl
+  dashBatch.box(vinylMat, 0.86, 0.068, 0.14, { pos: [0, -0.092, 0.008] }, 0.028);
 
   const faceWidth = 0.82;
   const faceHeight = faceWidth * 0.5; // 2:1 matches 1024x512 DynamicTexture cleanly
@@ -2386,12 +2398,12 @@ export function createDashboardWithNeedles(
     airWarn: false,
   });
 
-  // High-contrast orange-red illuminated needles for all 6 analog dials
+  // High-contrast orange-red illuminated needles with matte counterweight caps
   const needleMat = createEmissiveMaterial(
     scene,
     `${prefix}-needle-mat`,
-    new Color3(0.95, 0.24, 0.06),
-    new Color3(0.85, 0.26, 0.05),
+    new Color3(0.96, 0.26, 0.07),
+    new Color3(0.90, 0.28, 0.06),
   );
 
   const makeNeedle = (dial: BinnacleDialSpec): TransformNode => {
@@ -2401,14 +2413,24 @@ export function createDashboardWithNeedles(
     pivot.rotation.z = dialNeedleAngle(0, dial.max - (dial.min ?? 0));
     const len = dial.r * 0.84;
     const bar = CreateBox(`${prefix}-needle-bar-${dial.id}`, {
-      width: dial.r > 0.05 ? 0.0044 : 0.0028,
+      width: dial.r > 0.05 ? 0.0048 : 0.0030,
       height: len,
-      depth: 0.0026,
+      depth: 0.0028,
     }, scene);
     bar.parent = pivot;
-    bar.position.set(0, len * 0.40, 0);
+    bar.position.set(0, len * 0.36, 0);
     bar.material = needleMat;
     allMeshes.push(bar);
+    const hubCap = CreateCylinder(`${prefix}-needle-hub-${dial.id}`, {
+      height: 0.004,
+      diameter: dial.r > 0.05 ? 0.015 : 0.010,
+      tessellation: 14,
+    }, scene);
+    hubCap.parent = pivot;
+    hubCap.position.set(0, 0, -0.001);
+    hubCap.rotation.x = Math.PI / 2;
+    hubCap.material = mats.panelGapMat;
+    allMeshes.push(hubCap);
     return pivot;
   };
 
@@ -2505,51 +2527,75 @@ export function createSteeringWheelAssembly(
 
   // Steering column shaft, ribbed dust bellows, sculpted shroud, ignition & dual stalks
   const columnBatch = new MeshBatch(scene, `${prefix}-steer-column`);
-  columnBatch.cyl(mats.darkSteelMat, 0.50, 0.072, { pos: [0, -0.22, 0] }, 12);
+  columnBatch.cyl(mats.darkSteelMat, 0.48, 0.070, { pos: [0, -0.22, 0] }, 14);
   // Ribbed rubber column dust bellows where shaft enters the firewall
   for (let r = 0; r < 3; r++) {
-    columnBatch.torus(ribbedMat, 0.105 - r * 0.008, 0.018, { pos: [0, -0.34 - r * 0.032, 0] });
+    columnBatch.torus(ribbedMat, 0.104 - r * 0.008, 0.017, { pos: [0, -0.34 - r * 0.032, 0] });
   }
-  // Sculpted upper column shroud + key ignition cylinder
-  columnBatch.box(vinylMat, 0.135, 0.21, 0.14, { pos: [0, -0.07, 0] }, 0.035);
-  columnBatch.cyl(chromeMat, 0.04, 0.028, { pos: [0.075, -0.06, -0.01], rot: [0, 0, Math.PI / 2] }, 10);
+  // Compact sculpted upper column shroud + key ignition cylinder
+  columnBatch.box(vinylMat, 0.128, 0.195, 0.132, { pos: [0, -0.075, 0] }, 0.036);
+  columnBatch.cyl(chromeMat, 0.036, 0.026, { pos: [0.072, -0.06, -0.01], rot: [0, 0, Math.PI / 2] }, 10);
   // Left stalk: turn signal + high-beam switch paddle
-  columnBatch.strut(mats.panelGapMat, new Vector3(-0.055, -0.02, 0), new Vector3(-0.21, 0.025, 0.02), 0.018, 8);
-  columnBatch.cyl(vinylMat, 0.045, 0.026, { pos: [-0.215, 0.028, 0.02], rot: [0, 0, Math.PI / 2 - 0.18] }, 10);
+  columnBatch.strut(mats.panelGapMat, new Vector3(-0.052, -0.025, 0), new Vector3(-0.20, 0.018, 0.016), 0.016, 8);
+  columnBatch.cyl(vinylMat, 0.044, 0.024, { pos: [-0.205, 0.020, 0.016], rot: [0, 0, Math.PI / 2 - 0.16] }, 10);
   // Right stalk: exhaust retarder + windshield wiper paddle
-  columnBatch.strut(mats.panelGapMat, new Vector3(0.055, -0.02, 0), new Vector3(0.21, 0.015, 0.02), 0.018, 8);
-  columnBatch.cyl(vinylMat, 0.045, 0.026, { pos: [0.215, 0.016, 0.02], rot: [0, 0, Math.PI / 2 + 0.12] }, 10);
+  columnBatch.strut(mats.panelGapMat, new Vector3(0.052, -0.025, 0), new Vector3(0.20, 0.012, 0.016), 0.016, 8);
+  columnBatch.cyl(vinylMat, 0.044, 0.024, { pos: [0.205, 0.013, 0.016], rot: [0, 0, Math.PI / 2 + 0.12] }, 10);
   columnBatch.build(columnPivot, allMeshes);
 
-  // Heavy-duty 4-spoke SnowRunner truck steering wheel (sleek 0.40 m diameter, 0.036 m rim)
+  // Heavy-duty 4-spoke ETS2/SnowRunner matte-leather steering wheel
+  // Properly proportioned 0.376 m diameter with a thick 0.044 m grip rim so
+  // all 6 dials remain 100% unobstructed above/inside the upper wheel arc.
+  const wheelRadius = 0.188;
   const wheelBatch = new MeshBatch(scene, `${prefix}-steer-wheel`);
-  const topBandMat = createPbrMaterial(scene, `${prefix}-steer-top-band`, '#d4a13c', 0.05, 0.55);
-  topBandMat.emissiveColor = new Color3(0.18, 0.12, 0.03);
-  // Sleek stitched matte-leather rim facing driver when columnPivot.rotation.x = -1.14
-  wheelBatch.torus(vinylMat, 0.40, 0.036);
-  // Subtle amber-gold 12-o'clock centering stripe (local +Z aligns upward when tilted toward driver)
-  wheelBatch.cyl(topBandMat, 0.028, 0.041, {
-    pos: [0, 0, 0.20],
+  const topBandMat = createPbrMaterial(scene, `${prefix}-steer-top-band`, '#c99638', 0.05, 0.62);
+  topBandMat.emissiveColor = new Color3(0.14, 0.10, 0.02);
+  // High-tessellation thick matte-leather rim (silky circular profile close up)
+  const rimMesh = CreateTorus(
+    `${prefix}-steer-rim`,
+    { diameter: wheelRadius * 2, thickness: 0.044, tessellation: 44 },
+    scene,
+  );
+  wheelBatch.add(vinylMat, rimMesh);
+  // Subtle sculpted 9-and-3 thumb-grip bolsters built into the rim
+  for (const side of [-1, 1]) {
+    wheelBatch.capsule(vinylMat, 0.0245, 0.075, {
+      pos: [side * (wheelRadius - 0.002), 0.002, 0.025],
+      rot: [Math.PI / 2, 0, side * 0.12],
+    }, 10);
+  }
+  // Flush amber-gold 12-o'clock centering stripe (local +Z aligns upward when tilted toward driver)
+  wheelBatch.cyl(topBandMat, 0.024, 0.0455, {
+    pos: [0, 0, wheelRadius],
     rot: [0, 0, Math.PI / 2],
-  }, 12);
-  // Sleek contoured horn boss + brushed aluminum ring + raised Himalaya crest emblem
-  wheelBatch.cyl(vinylMat, 0.050, 0.132, { pos: [0, 0.010, 0] }, 20, 0.118);
-  wheelBatch.torus(brushedMat, 0.118, 0.010, { pos: [0, 0.032, 0] });
-  wheelBatch.cyl(brushedMat, 0.016, 0.064, { pos: [0, 0.036, 0] }, 16);
-  wheelBatch.box(chromeMat, 0.040, 0.008, 0.010, { pos: [0, 0.045, 0.006] }, 0.002);
-  wheelBatch.box(chromeMat, 0.026, 0.008, 0.010, { pos: [0, 0.045, -0.008] }, 0.002);
+  }, 16);
+  // Thick sculpted padded center horn boss + recessed brushed-metal ring + crest bar
+  wheelBatch.cyl(vinylMat, 0.052, 0.136, { pos: [0, 0.010, -0.006] }, 24, 0.122);
+  wheelBatch.torus(brushedMat, 0.120, 0.009, { pos: [0, 0.032, -0.006] });
+  wheelBatch.cyl(mats.panelGapMat, 0.014, 0.068, { pos: [0, 0.036, -0.006] }, 20);
+  wheelBatch.cyl(brushedMat, 0.010, 0.056, { pos: [0, 0.040, -0.006] }, 20);
+  wheelBatch.box(chromeMat, 0.038, 0.007, 0.008, { pos: [0, 0.046, 0.000] }, 0.002);
+  wheelBatch.box(chromeMat, 0.024, 0.007, 0.008, { pos: [0, 0.046, -0.013] }, 0.002);
 
-  // 4 sculpted brushed-metal heavy-duty spokes (left, right, lower-left, lower-right)
-  // Upper-center stays wide open so all 6 illuminated dials remain unobstructed!
-  const spokeAngles = [0.06, Math.PI - 0.06, -Math.PI * 0.34, -Math.PI * 0.66];
+  // 4 sculpted heavy-duty spokes (left, right, lower-left, lower-right)
+  // Upper-center stays completely wide open for unobstructed binnacle sightlines!
+  const spokeAngles = [0.05, Math.PI - 0.05, -Math.PI * 0.34, -Math.PI * 0.66];
   for (const a of spokeAngles) {
-    wheelBatch.box(brushedMat, 0.038, 0.020, 0.168, {
-      pos: [Math.cos(a) * 0.112, -0.002, Math.sin(a) * 0.112],
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+    const isUpperSpoke = Math.abs(sinA) < 0.25;
+    // Matte leather inner spoke wrap + sleek brushed aluminum outer trim plate
+    wheelBatch.box(vinylMat, isUpperSpoke ? 0.044 : 0.038, 0.024, 0.156, {
+      pos: [cosA * 0.106, -0.002, sinA * 0.106],
       rot: [0, -a + Math.PI / 2, 0],
-    }, 0.008);
-    // Decorative recessed chrome bolt near rim junction
-    wheelBatch.cyl(chromeMat, 0.022, 0.010, {
-      pos: [Math.cos(a) * 0.156, 0.007, Math.sin(a) * 0.156],
+    }, 0.010);
+    wheelBatch.box(brushedMat, isUpperSpoke ? 0.032 : 0.026, 0.009, 0.105, {
+      pos: [cosA * 0.114, 0.010, sinA * 0.114],
+      rot: [0, -a + Math.PI / 2, 0],
+    }, 0.004);
+    // Subtle recessed chrome hex fastener near rim junction
+    wheelBatch.cyl(chromeMat, 0.012, 0.009, {
+      pos: [cosA * 0.148, 0.013, sinA * 0.148],
     }, 8);
   }
   wheelBatch.build(wheelPivot, allMeshes);
@@ -2707,82 +2753,178 @@ export function createCabInteriorDetail(
   const redAirMat = createPbrMaterial(scene, `${prefix}-air-valve-red`, '#b82a22', 0.05, 0.42);
 
   const b = new MeshBatch(scene, `${prefix}-cab-interior`);
-  // Full-width sculpted grained-leather dash top positioned cleanly BEHIND the 6-dial binnacle
-  b.box(vinylMat, 2.08, 0.075, 0.34, { pos: [0, 0.12, 0.20], rot: [0.06, 0, 0] }, 0.03);
-  // Lower dash knee-bolster panel sitting cleanly BELOW the 6-dial binnacle
-  b.box(vinylMat, 2.08, 0.26, 0.12, { pos: [0, -0.14, 0.02] }, 0.028);
-  // Padded upper eyebrow hood arching over each binnacle without slicing the dials
-  b.box(vinylMat, 0.68, 0.048, 0.19, { pos: [-0.56, 0.15, 0.02], rot: [0.14, 0, 0] }, 0.024);
-  b.box(vinylMat, 0.68, 0.048, 0.19, { pos: [0.56, 0.15, 0.02], rot: [0.14, 0, 0] }, 0.024);
-  // Defroster slit strip running along the windshield base
-  for (let d = -0.82; d <= 0.82; d += 0.27) {
-    b.box(mats.panelGapMat, 0.2, 0.012, 0.04, { pos: [d, 0.152, 0.24], rot: [0.06, 0, 0] }, 0.004);
+  // Full-width sculpted wraparound dark-charcoal grained leather dashboard cowl
+  // Positioned cleanly behind the recessed 6-dial binnacle so zero dials clip.
+  b.box(vinylMat, 2.08, 0.072, 0.28, { pos: [0, 0.085, 0.08], rot: [0.06, 0, 0] }, 0.032);
+  // Gently curved outer wing bolsters wrapping smoothly toward the A-pillars
+  for (const side of [-1, 1]) {
+    b.box(vinylMat, 0.30, 0.145, 0.24, {
+      pos: [side * 0.90, 0.015, 0.02],
+      rot: [0.06, side * -0.18, 0],
+    }, 0.038);
+  }
+  // Sculpted lower dash knee-bolster fascia sitting cleanly below the binnacle
+  b.box(vinylMat, 2.06, 0.24, 0.14, { pos: [0, -0.145, -0.01] }, 0.032);
+  // Subtle recessed defroster slit strip along the windshield base
+  for (let d = -0.80; d <= 0.80; d += 0.265) {
+    b.box(mats.panelGapMat, 0.19, 0.010, 0.036, { pos: [d, 0.120, 0.135], rot: [0.06, 0, 0] }, 0.004);
+  }
+  // Subtle brushed aluminum trim molding spanning the lower dash rail (clear of console)
+  for (const side of [-1, 1]) {
+    b.box(brushedMat, 0.72, 0.016, 0.020, { pos: [side * 0.62, -0.036, -0.082] }, 0.005);
   }
   // Ribbed rubber floor mat ridge at base of center tunnel
-  b.box(ribbedMat, 0.52, 0.035, 0.62, { pos: [0, -0.52, -0.26] }, 0.012);
+  b.box(ribbedMat, 0.48, 0.032, 0.60, { pos: [0, -0.52, -0.26] }, 0.012);
 
-  // Angled brushed-metal centre switch console: GPS/CB display, louvered vents,
-  // backlit rocker switch bank (AWD/Diff/Low/Hazard/Beacons/Work), climate knobs
-  b.box(brushedMat, 0.48, 0.44, 0.075, { pos: [0, 0.01, -0.135], rot: [0.12, 0, 0] }, 0.02);
-  b.box(mats.panelGapMat, 0.42, 0.38, 0.024, { pos: [0, 0.01, -0.165], rot: [0.12, 0, 0] }, 0.01);
-  // Full-width brushed aluminum decorative inlay strip across the lower dash rail
-  b.box(brushedMat, 2.04, 0.026, 0.025, { pos: [0, -0.025, -0.036] }, 0.006);
-  // Twin louvered center air vents
-  for (const vx of [-0.125, 0.125]) {
-    b.box(mats.darkSteelMat, 0.16, 0.088, 0.018, { pos: [vx, 0.015, -0.176], rot: [0.12, 0, 0] }, 0.006);
+  // Side recessed air vents, sculpted glovebox, brushed latch & passenger steel grab bar
+  for (const side of [-1, 1]) {
+    b.box(mats.panelGapMat, 0.17, 0.085, 0.020, {
+      pos: [side * 0.88, 0.012, -0.095],
+      rot: [0.04, side * -0.16, 0],
+    }, 0.006);
     for (let s = 0; s < 3; s++) {
-      b.box(mats.panelGapMat, 0.145, 0.014, 0.018, { pos: [vx, 0.043 - s * 0.028, -0.184], rot: [0.12, 0, 0] }, 0.004);
+      b.box(mats.darkSteelMat, 0.148, 0.011, 0.016, {
+        pos: [side * 0.88, 0.034 - s * 0.022, -0.105],
+        rot: [0.04, side * -0.16, 0],
+      }, 0.003);
     }
   }
-  // Heavy-duty backlit rocker switches (6 switches in two logical groups)
-  const switchMats = [
-    mats.markerMat, mats.brakeMat, mats.leftSignalMat,
+  b.box(vinylMat, 0.50, 0.24, 0.04, { pos: [-0.62, -0.145, -0.105] }, 0.024);
+  b.box(brushedMat, 0.14, 0.020, 0.020, { pos: [-0.62, -0.055, -0.130] }, 0.006);
+  b.tube(mats.darkSteelMat, [
+    new Vector3(0.42, 0.01, -0.10), new Vector3(0.60, 0.045, -0.155), new Vector3(0.78, 0.01, -0.10),
+  ], 0.016, undefined, 8);
+
+  // Build core wraparound cowl first
+  b.build(parent, allMeshes);
+
+  // Sleek compact RECESSED center infotainment/GPS + climate + switch console.
+  // Parented to its own tilted TransformNode so EVERY screen, vent, rocker switch,
+  // round air-brake knob & HVAC dial sits mathematically flush (zero floating/clipping!)
+  // Narrow width (0.34 m) stays completely clear of the steering wheel rim in BOTH LHD & RHD.
+  const consoleNode = new TransformNode(`${prefix}-center-console`, scene);
+  consoleNode.parent = parent;
+  consoleNode.position.set(0, -0.065, -0.125);
+  consoleNode.rotation.x = 0.16;
+  const cb = new MeshBatch(scene, `${prefix}-console-face`);
+  // Main matte-leather center console surround tapering neatly into the cowl
+  cb.box(vinylMat, 0.355, 0.415, 0.092, { pos: [0, 0, 0.014] }, 0.022);
+  // Dark recessed center fascia insert + subtle brushed aluminum frame lip
+  cb.box(brushedMat, 0.312, 0.372, 0.016, { pos: [0, 0, -0.028] }, 0.008);
+  cb.box(mats.panelGapMat, 0.292, 0.352, 0.014, { pos: [0, 0, -0.036] }, 0.006);
+
+  // Flush recessed bezel surrounding the compact GPS/Infotainment screen (top bay)
+  cb.box(mats.darkSteelMat, 0.264, 0.122, 0.010, { pos: [0, 0.104, -0.041] }, 0.004);
+  // Compact twin louvered vents directly below the screen
+  for (const vx of [-0.072, 0.072]) {
+    cb.box(mats.darkSteelMat, 0.118, 0.048, 0.012, { pos: [vx, 0.010, -0.042] }, 0.004);
+    for (let s = 0; s < 3; s++) {
+      cb.box(mats.panelGapMat, 0.106, 0.008, 0.010, { pos: [vx, 0.024 - s * 0.014, -0.048] }, 0.002);
+    }
+  }
+  // Flush matte rocker switch bank (6 dark matte switches with crisp thin LED slits)
+  const rockerLeds = [
+    mats.markerMat, mats.leftSignalMat, mats.markerMat,
     mats.rightSignalMat, mats.markerMat, mats.brakeMat,
   ];
-  switchMats.forEach((m, i) => {
-    const sx = -0.145 + i * 0.058;
-    b.box(mats.panelGapMat, 0.044, 0.056, 0.016, { pos: [sx, -0.095, -0.174], rot: [0.12, 0, 0] }, 0.004);
-    b.box(m, 0.030, 0.026, 0.018, { pos: [sx, -0.092, -0.184], rot: [-0.08, 0, 0] }, 0.005);
+  rockerLeds.forEach((ledMat, i) => {
+    const sx = -0.105 + i * 0.042;
+    cb.box(mats.panelGapMat, 0.034, 0.042, 0.008, { pos: [sx, -0.048, -0.043] }, 0.0025);
+    cb.box(vinylMat, 0.026, 0.034, 0.010, { pos: [sx, -0.048, -0.047], rot: [-0.06, 0, 0] }, 0.0025);
+    cb.box(ledMat, 0.014, 0.0045, 0.004, { pos: [sx, -0.037, -0.052] }, 0.001);
   });
-  // Iconic yellow diamond Parking Brake valve + red octagonal Trailer Air Supply knob
-  b.cyl(chromeMat, 0.042, 0.024, { pos: [-0.09, -0.185, -0.172], rot: [Math.PI / 2, 0, 0] }, 10);
-  b.box(yellowAirMat, 0.056, 0.056, 0.026, { pos: [-0.09, -0.185, -0.204], rot: [0, 0, Math.PI / 4] }, 0.008);
-  b.cyl(chromeMat, 0.042, 0.024, { pos: [0.09, -0.185, -0.172], rot: [Math.PI / 2, 0, 0] }, 10);
-  b.cyl(redAirMat, 0.028, 0.058, { pos: [0.09, -0.185, -0.204], rot: [Math.PI / 2, 0, 0] }, 8);
-  // Rotary HVAC dials across lower edge
-  for (const kx of [-0.14, 0, 0.14]) {
-    b.cyl(chromeMat, 0.030, 0.048, { pos: [kx, -0.265, -0.16], rot: [Math.PI / 2, 0, 0] }, 12);
-    b.box(mats.panelGapMat, 0.01, 0.024, 0.012, { pos: [kx, -0.265, -0.178], rot: [0, 0, 0.4] }, 0.002);
+  // Compact recessed ROUND yellow (parking) & red (trailer) air-brake push-pull knobs
+  // Seated flush inside recessed brushed collars (no chunky floating diamond blocks!)
+  for (const [kx, kMat] of [[-0.072, yellowAirMat], [0.072, redAirMat]] as const) {
+    cb.cyl(brushedMat, 0.012, 0.052, { pos: [kx, -0.105, -0.043], rot: [Math.PI / 2, 0, 0] }, 18);
+    cb.cyl(mats.panelGapMat, 0.012, 0.042, { pos: [kx, -0.105, -0.046], rot: [Math.PI / 2, 0, 0] }, 18);
+    cb.cyl(chromeMat, 0.014, 0.014, { pos: [kx, -0.105, -0.051], rot: [Math.PI / 2, 0, 0] }, 12);
+    cb.cyl(kMat, 0.018, 0.034, { pos: [kx, -0.105, -0.058], rot: [Math.PI / 2, 0, 0] }, 18);
+    cb.cyl(mats.panelGapMat, 0.004, 0.018, { pos: [kx, -0.105, -0.067], rot: [Math.PI / 2, 0, 0] }, 14);
   }
-  // Side vents, glovebox, chrome latch & passenger steel grab bar
-  for (const side of [-1, 1]) {
-    for (let s = 0; s < 3; s++) {
-      b.box(mats.darkSteelMat, 0.18, 0.016, 0.02, { pos: [side * 0.88, 0.02 - s * 0.035, -0.14] }, 0.005);
-    }
+  // 3 sleek flush rotary HVAC dials along the lower edge
+  for (const hx of [-0.088, 0, 0.088]) {
+    cb.cyl(brushedMat, 0.012, 0.038, { pos: [hx, -0.152, -0.043], rot: [Math.PI / 2, 0, 0] }, 16);
+    cb.cyl(vinylMat, 0.016, 0.030, { pos: [hx, -0.152, -0.050], rot: [Math.PI / 2, 0, 0] }, 16);
+    cb.box(chromeMat, 0.004, 0.012, 0.005, { pos: [hx, -0.145, -0.059] }, 0.001);
   }
-  b.box(vinylMat, 0.54, 0.27, 0.04, { pos: [-0.62, -0.14, -0.13] }, 0.02);
-  b.box(chromeMat, 0.16, 0.024, 0.024, { pos: [-0.62, -0.04, -0.16] }, 0.008);
-  b.tube(mats.darkSteelMat, [
-    new Vector3(0.42, 0.02, -0.14), new Vector3(0.62, 0.065, -0.19), new Vector3(0.82, 0.02, -0.14),
-  ], 0.019, undefined, 8);
+  cb.build(consoleNode, allMeshes);
 
-  // Build core dash/console first, then put cab-shell-mounted details in a separate
-  // batch so GLB tractors (whose solid body shell is hidden in cab cam) never show
-  // floating overhead visors, CB cords, A-pillar grab handles, or wide side switch pods.
-  b.build(parent, allMeshes);
+  // Flush recessed compact GPS/Nav + Radio display cleanly mounted inside the center console bay
+  const radioPlate = createTextPlate(
+    scene,
+    prefix,
+    'cab-radio-screen',
+    0.244,
+    0.106,
+    (ctx, w, h) => {
+      // Dark non-glare OLED nav screen background
+      ctx.fillStyle = '#0c1218';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#2c3a46';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, w - 4, h - 4);
+      // Subtle topographic grid lines on left map panel
+      const mapW = Math.round(w * 0.62);
+      ctx.fillStyle = '#111b22';
+      ctx.fillRect(8, 8, mapW - 10, h - 16);
+      ctx.strokeStyle = '#1f313b';
+      ctx.lineWidth = 2;
+      for (let gx = 40; gx < mapW; gx += 48) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 8);
+        ctx.lineTo(gx, h - 8);
+        ctx.stroke();
+      }
+      for (let gy = 36; gy < h - 8; gy += 40) {
+        ctx.beginPath();
+        ctx.moveTo(8, gy);
+        ctx.lineTo(mapW - 2, gy);
+        ctx.stroke();
+      }
+      // Winding mountain pass route line (amber GPS active path)
+      ctx.strokeStyle = '#eab349';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(26, h - 22);
+      ctx.lineTo(mapW * 0.28, h * 0.62);
+      ctx.lineTo(mapW * 0.48, h * 0.48);
+      ctx.lineTo(mapW * 0.68, h * 0.30);
+      ctx.lineTo(mapW * 0.86, 28);
+      ctx.stroke();
+      // Right-hand compact radio & elevation telemetry panel
+      const rx = mapW + 12;
+      ctx.fillStyle = '#f2c15c';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('NAV · GPS', rx, h * 0.26);
+      ctx.fillStyle = '#9ec0d4';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText('CB 19', rx, h * 0.54);
+      ctx.fillStyle = '#73c7a4';
+      ctx.font = 'bold 18px monospace';
+      ctx.fillText('27.185 MHz', rx, h * 0.78);
+    },
+    true,
+  );
+  radioPlate.parent = consoleNode;
+  radioPlate.position.set(0, 0.104, -0.047);
+  radioPlate.rotation.set(0, 0, 0);
+  allMeshes.push(radioPlate);
 
   const shellBatch = new MeshBatch(scene, `${prefix}-cab-shell-detail`);
   // Driver-side auxiliary toggle switch pods flanking both LHD and RHD positions
   for (const side of [-1, 1]) {
-    shellBatch.box(brushedMat, 0.17, 0.12, 0.035, { pos: [side * 0.90, 0.06, -0.055], rot: [0.10, side * -0.18, 0] }, 0.01);
+    shellBatch.box(brushedMat, 0.16, 0.11, 0.032, { pos: [side * 0.90, 0.04, -0.075], rot: [0.08, side * -0.18, 0] }, 0.01);
     for (let t = 0; t < 3; t++) {
-      shellBatch.cyl(chromeMat, 0.028, 0.012, {
-        pos: [side * 0.90 + (t - 1) * 0.046, 0.06, -0.082],
-        rot: [Math.PI / 2 - 0.35, 0, 0],
+      shellBatch.cyl(chromeMat, 0.024, 0.011, {
+        pos: [side * 0.90 + (t - 1) * 0.044, 0.04, -0.098],
+        rot: [Math.PI / 2 - 0.30, 0, 0],
       }, 8);
-      shellBatch.box(t === 0 ? mats.brakeMat : mats.markerMat, 0.026, 0.016, 0.012, {
-        pos: [side * 0.90 + (t - 1) * 0.046, 0.095, -0.075],
-      }, 0.003);
+      shellBatch.box(t === 0 ? mats.brakeMat : mats.markerMat, 0.022, 0.012, 0.008, {
+        pos: [side * 0.90 + (t - 1) * 0.044, 0.072, -0.092],
+      }, 0.002);
     }
   }
 
@@ -2790,87 +2932,39 @@ export function createCabInteriorDetail(
   if (showGrabHandles) {
     for (const side of [-1, 1]) {
       shellBatch.tube(mats.darkSteelMat, [
-        new Vector3(side * grabX, 0.24, grabZ + 0.02),
-        new Vector3(side * (grabX - 0.03), 0.44, grabZ - 0.03),
-        new Vector3(side * (grabX - 0.01), 0.64, grabZ - 0.01),
-      ], 0.018, undefined, 8);
-      shellBatch.cyl(brushedMat, 0.025, 0.044, { pos: [side * (grabX + 0.01), 0.24, grabZ + 0.02], rot: [0, 0, Math.PI / 2] }, 8);
-      shellBatch.cyl(brushedMat, 0.025, 0.044, { pos: [side * grabX, 0.64, grabZ - 0.01], rot: [0, 0, Math.PI / 2] }, 8);
+        new Vector3(side * grabX, 0.22, grabZ + 0.02),
+        new Vector3(side * (grabX - 0.028), 0.42, grabZ - 0.025),
+        new Vector3(side * (grabX - 0.01), 0.62, grabZ - 0.01),
+      ], 0.016, undefined, 8);
+      shellBatch.cyl(brushedMat, 0.022, 0.040, { pos: [side * (grabX + 0.01), 0.22, grabZ + 0.02], rot: [0, 0, Math.PI / 2] }, 8);
+      shellBatch.cyl(brushedMat, 0.022, 0.040, { pos: [side * grabX, 0.62, grabZ - 0.01], rot: [0, 0, Math.PI / 2] }, 8);
     }
   }
 
-  // Twin tinted sun visors + overhead console with CB radio box, channel LED, coiled mic cord & dome light
+  // Twin tinted sun visors + compact overhead console with CB radio unit & dome light
   for (const side of [-1, 1]) {
-    shellBatch.box(mats.headlinerMat, 0.68, 0.026, 0.18, { pos: [side * 0.52, 0.88, 0.18], rot: [0.32, 0, 0] }, 0.01);
+    shellBatch.box(mats.headlinerMat, 0.68, 0.024, 0.16, { pos: [side * 0.52, 0.86, 0.14], rot: [0.30, 0, 0] }, 0.01);
   }
-  shellBatch.box(vinylMat, 0.64, 0.085, 0.32, { pos: [0, 0.94, -0.02] }, 0.022);
-  // CB radio unit mounted flush inside overhead console
-  shellBatch.box(mats.panelGapMat, 0.28, 0.056, 0.12, { pos: [-0.08, 0.89, -0.06] }, 0.01);
-  shellBatch.box(mats.markerMat, 0.068, 0.024, 0.012, { pos: [-0.14, 0.89, -0.122] }, 0.004);
-  // Hanging coiled CB microphone cord dropping subtly at top-center
+  shellBatch.box(vinylMat, 0.62, 0.078, 0.28, { pos: [0, 0.92, -0.04] }, 0.022);
+  shellBatch.box(mats.panelGapMat, 0.26, 0.050, 0.11, { pos: [-0.08, 0.875, -0.07] }, 0.01);
+  shellBatch.box(mats.markerMat, 0.060, 0.018, 0.010, { pos: [-0.14, 0.875, -0.126] }, 0.003);
   shellBatch.tube(ribbedMat, [
-    new Vector3(-0.02, 0.86, -0.10),
-    new Vector3(0.02, 0.78, -0.12),
-    new Vector3(-0.01, 0.70, -0.11),
-    new Vector3(0.05, 0.73, -0.11),
-    new Vector3(0.08, 0.84, -0.08),
-  ], 0.007, undefined, 6);
-  // CB mic handset clip
-  shellBatch.box(vinylMat, 0.044, 0.072, 0.032, { pos: [0.085, 0.84, -0.09] }, 0.01);
-  // Overhead dome light
-  shellBatch.box(mats.headlightMat, 0.18, 0.02, 0.10, { pos: [0.16, 0.895, -0.02] }, 0.008);
+    new Vector3(-0.02, 0.85, -0.11),
+    new Vector3(0.01, 0.78, -0.125),
+    new Vector3(-0.01, 0.72, -0.115),
+    new Vector3(0.04, 0.75, -0.115),
+    new Vector3(0.075, 0.83, -0.09),
+  ], 0.006, undefined, 6);
+  shellBatch.box(vinylMat, 0.040, 0.064, 0.028, { pos: [0.08, 0.83, -0.098] }, 0.008);
+  shellBatch.box(mats.headlightMat, 0.16, 0.018, 0.09, { pos: [0.16, 0.88, -0.04] }, 0.006);
   const shellOnlyMeshes = shellBatch.build(parent, allMeshes);
-
-  // Rugged Canvas-textured GPS/CB/Audio head unit replacing flat glowing white box
-  const radioPlate = createTextPlate(
-    scene,
-    prefix,
-    'cab-radio-screen',
-    0.30,
-    0.092,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#0e1318';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#33414e';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(4, 4, w - 8, h - 8);
-      // Signal strength bars
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = i < 3 ? '#d4a13c' : '#2f3a44';
-        ctx.fillRect(22 + i * 14, h - 28 - i * 10, 9, 14 + i * 10);
-      }
-      ctx.fillStyle = '#f2be5c';
-      ctx.font = 'bold 34px monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('CH 19', 94, h * 0.40);
-      ctx.fillStyle = '#7fc4a8';
-      ctx.font = 'bold 20px monospace';
-      ctx.fillText('27.185 MHz · GPS LOCK', 94, h * 0.72);
-      // Mini topo ridge line on right side
-      ctx.strokeStyle = '#d4a13c';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(w - 130, h * 0.68);
-      ctx.lineTo(w - 102, h * 0.42);
-      ctx.lineTo(w - 76, h * 0.54);
-      ctx.lineTo(w - 46, h * 0.28);
-      ctx.lineTo(w - 20, h * 0.62);
-      ctx.stroke();
-    },
-    true,
-  );
-  radioPlate.parent = parent;
-  radioPlate.position.set(0, 0.132, -0.184);
-  radioPlate.rotation.x = 0.12;
-  allMeshes.push(radioPlate);
 
   // Subtle warm cab interior fill light so leather dash grain, steering wheel
   // spokes, yellow/red air knobs & switch bezels read clearly day and night.
-  const cabLight = new PointLight(`${prefix}-cab-fill`, new Vector3(0, 0.42, -0.22), scene);
+  const cabLight = new PointLight(`${prefix}-cab-fill`, new Vector3(0, 0.40, -0.26), scene);
   cabLight.parent = parent;
-  cabLight.range = 2.8;
-  cabLight.intensity = 0.65;
+  cabLight.range = 2.6;
+  cabLight.intensity = 0.58;
   cabLight.diffuse = new Color3(0.95, 0.90, 0.82);
   cabLight.specular = new Color3(0.85, 0.82, 0.76);
 

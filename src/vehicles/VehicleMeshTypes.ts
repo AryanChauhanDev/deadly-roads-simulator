@@ -12,6 +12,7 @@ import type {
   DriveHand,
   VehicleCategory,
 } from '../schemas/index.ts';
+import type { TractorCockpitRig } from './TractorCockpitBuilder.ts';
 import type { TractorTrailerRig } from './TractorTrailerBuilder.ts';
 import type { SharedVehicleMaterials } from './VehicleBuilderShared.ts';
 
@@ -155,6 +156,8 @@ export interface VehicleMeshBundle {
   dynamicLoad: DynamicLoadVisuals;
   windshieldOverlay: WindshieldCrackOverlay;
   paintTargets: PaintTargets;
+  /** Optional dedicated FS25-style tractor cockpit rig (attached on tractor GLBs). */
+  tractorCockpit?: TractorCockpitRig | null;
   /** Optional hitched tractor cargo trolley rig (attached on tractor GLBs). */
   trailerRig?: TractorTrailerRig | null;
   /** Shared PBR materials used by donor bundles (reused by tractor trailers). */

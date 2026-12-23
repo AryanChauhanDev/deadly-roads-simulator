@@ -406,10 +406,15 @@ export function buildGarudaTruckBundle(
 
   for (const side of [-1, 1]) {
     // Slim single A-pillar + B-pillar + door header for wide panoramic view
-    body.box(mats.primaryMat, 0.068, 1.08, 0.082, {
+    body.box(mats.primaryMat, 0.064, 1.08, 0.078, {
       pos: [side * 1.055, 2.32, 2.29],
       rot: [-0.14, 0, 0],
     }, 0.022);
+    // Slim dark-charcoal interior A-pillar trim strip framing the windshield cleanly
+    body.box(mats.dashVinylMat, 0.044, 1.04, 0.048, {
+      pos: [side * 1.022, 2.32, 2.265],
+      rot: [-0.14, 0, 0],
+    }, 0.014);
     body.box(mats.primaryMat, 0.09, 1.74, 0.14, { pos: [side * 1.06, 1.98, 1.0] }, 0.03);
     body.box(mats.primaryMat, 0.1, 0.1, 1.24, { pos: [side * 1.07, 2.72, 1.66] }, 0.03);
     // Door lower (deformable) + two-tone band + cream stripe
@@ -458,6 +463,8 @@ export function buildGarudaTruckBundle(
   }
   // Single-piece panoramic expedition windshield (swaps to interiorGlassMat in cab)
   cabGlass.box(mats.glassMat, 2.02, 0.96, 0.024, { pos: [0, 2.32, 2.29], rot: [-0.14, 0, 0] }, 0.01);
+  // Subtle dark lower windshield gasket & scuttle lip grounding the glass to the bonnet edge
+  body.box(mats.panelGapMat, 2.04, 0.036, 0.095, { pos: [0, 1.855, 2.345], rot: [-0.14, 0, 0] }, 0.010);
   const windshieldOverlay = createWindshieldCrackOverlay(
     scene,
     prefix,
@@ -472,21 +479,21 @@ export function buildGarudaTruckBundle(
   for (const wx of [-0.46, 0.34]) {
     const wiperPivot = new TransformNode(`${prefix}-wiper-piv-${wx}`, scene);
     wiperPivot.parent = bodyRoot;
-    wiperPivot.position.set(wx, 1.86, 2.36);
+    wiperPivot.position.set(wx, 1.865, 2.345);
     wiperPivot.rotation.x = -0.14;
     const armBatch = new MeshBatch(scene, `${prefix}-wiper-${wx}`);
-    armBatch.strut(mats.darkSteelMat, new Vector3(0, 0, 0), new Vector3(0, 0.34, 0.012), 0.02, 6);
-    armBatch.cyl(mats.panelGapMat, 0.035, 0.055, { pos: [0, 0, 0], rot: [Math.PI / 2, 0, 0] }, 10);
+    armBatch.strut(mats.darkSteelMat, new Vector3(0, 0, 0), new Vector3(0, 0.34, 0.010), 0.017, 6);
+    armBatch.cyl(mats.panelGapMat, 0.032, 0.048, { pos: [0, 0, 0], rot: [Math.PI / 2, 0, 0] }, 10);
     armBatch.build(wiperPivot, allMeshes);
-    const blade = CreateBox(`${prefix}-wiper-blade-${wx}`, { width: 0.028, height: 0.64, depth: 0.022 }, scene);
+    const blade = CreateBox(`${prefix}-wiper-blade-${wx}`, { width: 0.022, height: 0.62, depth: 0.018 }, scene);
     blade.parent = wiperPivot;
-    blade.position.set(0, 0.32, 0.016);
+    blade.position.set(0, 0.32, 0.014);
     blade.material = mats.rubberMat;
     blade.isPickable = false;
     allMeshes.push(blade);
-    const restAngleRad = -1.32;
+    const restAngleRad = -1.42;
     wiperPivot.rotation.z = restAngleRad;
-    wipers.push({ pivot: wiperPivot, bladeMesh: blade, restAngleRad, sweepAngleRad: 1.38 });
+    wipers.push({ pivot: wiperPivot, bladeMesh: blade, restAngleRad, sweepAngleRad: 1.48 });
   }
 
   /* ---------------- Snorkel + exhaust stacks ----------------------- */
@@ -610,27 +617,10 @@ export function buildGarudaTruckBundle(
   }
 
   /* ---------------- Cab interior ----------------------------------- */
-  body.box(mats.interiorTrimMat, 2.1, 0.26, 0.46, { pos: [0, 1.58, 2.08] }, 0.06);
-  body.box(mats.panelGapMat, 2.12, 0.06, 0.5, { pos: [0, 1.72, 2.06] }, 0.02);
-  body.box(mats.interiorTrimMat, 0.7, 0.34, 0.06, { pos: [-0.55, 1.42, 2.24] }, 0.02);
-  body.box(mats.chromeMat, 0.18, 0.03, 0.03, { pos: [-0.55, 1.52, 2.2] }, 0.01);
-  body.box(mats.interiorTrimMat, 0.38, 0.5, 0.98, { pos: [0, 1.34, 1.8] }, 0.06);
-  body.box(mats.seatFabricMat, 0.34, 0.07, 0.55, { pos: [0, 1.62, 1.62] }, 0.03);
-  // Gear lever with boot + knob, handbrake, diff-lock levers
-  body.capsule(mats.rubberMat, 0.075, 0.1, { pos: [0, 1.52, 1.86] }, 10);
-  body.strut(mats.chromeMat, new Vector3(0, 1.56, 1.86), new Vector3(0.03, 1.92, 1.78), 0.03, 8);
-  body.sphere(mats.panelGapMat, 0.075, { pos: [0.03, 1.94, 1.77] }, 12);
-  body.strut(mats.darkSteelMat, new Vector3(0.24, 1.45, 1.55), new Vector3(0.26, 1.68, 1.42), 0.035, 8);
-  for (let lv = 0; lv < 2; lv++) {
-    body.strut(
-      mats.darkSteelMat,
-      new Vector3(-0.18 + lv * 0.12, 1.5, 1.62),
-      new Vector3(-0.2 + lv * 0.12, 1.74, 1.56),
-      0.024,
-      8,
-    );
-    body.sphere(mats.markerMat, 0.045, { pos: [-0.2 + lv * 0.12, 1.76, 1.55] }, 10);
-  }
+  // Clean grounded lower center transmission tunnel housing (the sculpted dash
+  // cowl, recessed console, animated gearstick & handbrake live in interiorRoot).
+  body.box(mats.dashVinylMat, 0.42, 0.24, 0.88, { pos: [0, 1.24, 1.82] }, 0.05);
+  body.box(mats.panelGapMat, 2.10, 0.30, 0.08, { pos: [0, 1.34, 2.30] }, 0.02);
   // Interior sun visors + rear cab storage shelf
   for (const side of [-1, 1]) {
     body.box(mats.headlinerMat, 0.72, 0.025, 0.16, {
@@ -657,15 +647,16 @@ export function buildGarudaTruckBundle(
   const dashClusterPivot = new TransformNode(`${prefix}-dash-cluster-piv`, scene);
   dashClusterPivot.parent = bodyRoot;
   dashClusterPivot.rotation.x = 0.14;
-  dashClusterPivot.scaling.set(0.73, 0.73, 1);
+  dashClusterPivot.scaling.set(0.72, 0.72, 1);
   const gauges = createDashboardWithNeedles(scene, prefix, dashClusterPivot, spec, mats, allMeshes);
   const steeringColumnPivot = new TransformNode(`${prefix}-steer-col-piv`, scene);
   steeringColumnPivot.parent = bodyRoot;
   // Negative X rotation pitches the wheel face (+Y) BACK toward the driver (-Z, +Y)
-  steeringColumnPivot.rotation.x = -1.14;
+  // Low enough that all 6 dials remain 100% readable above/inside the upper wheel arc.
+  steeringColumnPivot.rotation.x = -0.90;
   const steeringWheelPivot = new TransformNode(`${prefix}-steer-wheel-piv`, scene);
   steeringWheelPivot.parent = steeringColumnPivot;
-  steeringWheelPivot.position.set(0, 0.06, 0);
+  steeringWheelPivot.position.set(0, 0.038, 0);
   createSteeringWheelAssembly(scene, prefix, steeringColumnPivot, steeringWheelPivot, mats, allMeshes);
   const pedalsPivot = new TransformNode(`${prefix}-pedals-piv`, scene);
   pedalsPivot.parent = bodyRoot;
@@ -685,7 +676,7 @@ export function buildGarudaTruckBundle(
   const cabInteriorRig = createCabInteriorDetail(scene, prefix, interiorRoot, mats, allMeshes, {
     // Align vertical grab handles flush with the Garuda cab A-pillars.
     grabHandleX: 1.07,
-    grabHandleZ: 0.10,
+    grabHandleZ: 0.06,
   });
   const cabCameraAnchor = new TransformNode(`${prefix}-cam-cab`, scene);
   cabCameraAnchor.parent = bodyRoot;
@@ -696,8 +687,9 @@ export function buildGarudaTruckBundle(
     rhdXOffset,
     baseY: driverBaseY,
     baseZ: driverBaseZ,
-    cabCameraOffset: new Vector3(0, 1.11, -0.16),
-    cabLookOffset: new Vector3(0, -0.72, 8.6),
+    // ETS2/SnowRunner panoramic framing: ~60% clear upper road/cliff view, ~40% sculpted dash & wheel
+    cabCameraOffset: new Vector3(0, 1.16, -0.19),
+    cabLookOffset: new Vector3(0, -0.71, 9.2),
     seatGroup,
     steeringColumnPivot,
     steeringWheelPivot,
@@ -810,10 +802,10 @@ export function buildGarudaTruckBundle(
     const x = hand === 'LHD' ? driverRig.lhdXOffset : driverRig.rhdXOffset;
     driverRig.seatGroup.position.set(x, driverRig.baseY, driverRig.baseZ);
     coSeatGroup.position.set(-x, driverRig.baseY, driverRig.baseZ);
-    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.61, driverRig.baseZ + 0.36);
-    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.62, driverRig.baseZ + 0.70);
-    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.76, driverRig.baseZ + 0.64);
-    driverRig.pedalsPivot.position.set(x, driverRig.baseY + 0.04, driverRig.baseZ + 0.56);
+    driverRig.steeringColumnPivot.position.set(x, driverRig.baseY + 0.56, driverRig.baseZ + 0.50);
+    driverRig.interiorRoot.position.set(0, driverRig.baseY + 0.65, driverRig.baseZ + 0.74);
+    driverRig.dashClusterPivot.position.set(x, driverRig.baseY + 0.80, driverRig.baseZ + 0.68);
+    driverRig.pedalsPivot.position.set(x, driverRig.baseY + 0.04, driverRig.baseZ + 0.58);
     driverRig.cabCameraAnchor.position.set(
       x + driverRig.cabCameraOffset.x,
       driverRig.baseY + driverRig.cabCameraOffset.y,

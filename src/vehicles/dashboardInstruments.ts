@@ -178,74 +178,82 @@ export function drawSixDialBinnacle(
     const minVal = dial.min ?? 0;
     const span = dial.max - minVal;
     const angleFor = (v: number) => dialMarkAngle(v - minVal, span);
+    const isLarge = r > 70;
 
-    // Outer metallic ring lip
-    const ringGrad = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.25, r * 0.72, cx, cy, r);
-    ringGrad.addColorStop(0, '#5a636b');
-    ringGrad.addColorStop(0.86, '#394047');
-    ringGrad.addColorStop(1, '#181c20');
+    // Machined dark-gunmetal outer lip with crisp bevel highlight
+    const ringGrad = ctx.createRadialGradient(cx - r * 0.22, cy - r * 0.28, r * 0.72, cx, cy, r);
+    ringGrad.addColorStop(0, '#68717a');
+    ringGrad.addColorStop(0.74, '#343a40');
+    ringGrad.addColorStop(0.92, '#171a1e');
+    ringGrad.addColorStop(1, '#0b0d0f');
     ctx.fillStyle = ringGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Recessed charcoal instrument dial face with subtle warm-amber dome shading
-    const faceR = r * 0.94;
-    const innerGrad = ctx.createRadialGradient(cx, cy - faceR * 0.3, faceR * 0.08, cx, cy, faceR);
-    innerGrad.addColorStop(0, '#272a28');
-    innerGrad.addColorStop(0.72, '#16191a');
-    innerGrad.addColorStop(1, '#0b0d0e');
+    // Recessed deep-charcoal matte dial face with subtle warm top-lit dome
+    const faceR = r * 0.935;
+    const innerGrad = ctx.createRadialGradient(cx, cy - faceR * 0.28, faceR * 0.06, cx, cy, faceR);
+    innerGrad.addColorStop(0, '#22262a');
+    innerGrad.addColorStop(0.55, '#131619');
+    innerGrad.addColorStop(0.88, '#0c0e11');
+    innerGrad.addColorStop(1, '#07090a');
     ctx.fillStyle = innerGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, faceR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle inner track arc
-    ctx.strokeStyle = '#5f6968';
-    ctx.lineWidth = r > 70 ? 2 : 1.4;
+    // Fine outer calibration track + subtle recessed inner ring
+    ctx.strokeStyle = '#6f7982';
+    ctx.lineWidth = isLarge ? 2.4 : 1.6;
     ctx.beginPath();
-    ctx.arc(cx, cy, faceR * 0.9, angleFor(minVal), angleFor(dial.max));
+    ctx.arc(cx, cy, faceR * 0.91, angleFor(minVal), angleFor(dial.max));
     ctx.stroke();
 
-    // Low-end red danger zone (e.g. low air pressure < 60 PSI, fuel reserve < 15%)
+    ctx.strokeStyle = '#2f353c';
+    ctx.lineWidth = isLarge ? 1.5 : 1.0;
+    ctx.beginPath();
+    ctx.arc(cx, cy, faceR * 0.44, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Low-end red danger zone (low air < 60 PSI, fuel reserve < 15%)
     if (dial.redLowEnd !== undefined && dial.redLowEnd > minVal) {
-      ctx.strokeStyle = '#e63f2e';
-      ctx.lineWidth = r > 70 ? 6 : 4.5;
+      ctx.strokeStyle = '#e84333';
+      ctx.lineWidth = isLarge ? 6.5 : 5;
       ctx.beginPath();
-      ctx.arc(cx, cy, faceR * 0.9, angleFor(minVal), angleFor(dial.redLowEnd));
+      ctx.arc(cx, cy, faceR * 0.905, angleFor(minVal), angleFor(dial.redLowEnd));
       ctx.stroke();
     }
 
-    // High-end amber caution zone (e.g. RPM 2200+)
+    // High-end amber caution zone (RPM amber band / boost warning)
     if (dial.amberStart !== undefined && dial.amberStart < dial.max) {
       const amberEnd = dial.redStart ?? dial.max;
-      ctx.strokeStyle = '#f0a629';
-      ctx.lineWidth = r > 70 ? 6 : 4;
+      ctx.strokeStyle = '#f2a82e';
+      ctx.lineWidth = isLarge ? 6.5 : 4.5;
       ctx.beginPath();
-      ctx.arc(cx, cy, faceR * 0.9, angleFor(dial.amberStart), angleFor(amberEnd));
+      ctx.arc(cx, cy, faceR * 0.905, angleFor(dial.amberStart), angleFor(amberEnd));
       ctx.stroke();
     }
 
-    // High-end red danger zone (e.g. RPM 2600+, coolant > 100°C)
+    // High-end red danger zone (RPM redline, coolant > 100 °C)
     if (dial.redStart !== undefined && dial.redStart < dial.max) {
-      ctx.strokeStyle = '#e84534';
-      ctx.lineWidth = r > 70 ? 7 : 4.5;
+      ctx.strokeStyle = '#eb4434';
+      ctx.lineWidth = isLarge ? 7.5 : 5;
       ctx.beginPath();
-      ctx.arc(cx, cy, faceR * 0.9, angleFor(dial.redStart), angleFor(dial.max));
+      ctx.arc(cx, cy, faceR * 0.905, angleFor(dial.redStart), angleFor(dial.max));
       ctx.stroke();
     }
 
-    // Tick marks & crisp ivory numerals
+    // Tick marks & crisp high-contrast off-white numerals
     const major = new Set<number>(dial.ticks);
     const allTicks = new Set<number>(major);
     for (let v = minVal; v <= dial.max + 1e-4; v += dial.step) {
       allTicks.add(Math.min(dial.max, Math.round(v * 100) / 100));
     }
 
-    const isLarge = r > 70;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `700 ${isLarge ? 20 : 14}px monospace`;
+    ctx.font = `700 ${isLarge ? 22 : 15}px sans-serif`;
 
     for (const tick of allTicks) {
       const a = angleFor(tick);
@@ -255,11 +263,24 @@ export function drawSixDialBinnacle(
       const inRed =
         (dial.redStart !== undefined && tick >= dial.redStart) ||
         (dial.redLowEnd !== undefined && tick <= dial.redLowEnd);
-      ctx.strokeStyle = inRed ? '#ff6452' : isMajor ? '#f4f0e2' : '#8d9996';
-      ctx.lineWidth = isMajor ? (isLarge ? 3 : 2.2) : (isLarge ? 1.5 : 1.1);
+      const inAmber =
+        dial.amberStart !== undefined &&
+        tick >= dial.amberStart &&
+        (dial.redStart === undefined || tick < dial.redStart);
+      ctx.strokeStyle = inRed
+        ? '#ff5f4d'
+        : inAmber
+          ? '#ffba42'
+          : isMajor
+            ? '#f5f2e8'
+            : '#8c96a0';
+      ctx.lineWidth = isMajor ? (isLarge ? 3.4 : 2.4) : (isLarge ? 1.6 : 1.2);
       ctx.beginPath();
-      ctx.moveTo(cx + cosA * faceR * (isMajor ? 0.77 : 0.84), cy + sinA * faceR * (isMajor ? 0.77 : 0.84));
-      ctx.lineTo(cx + cosA * faceR * 0.91, cy + sinA * faceR * 0.91);
+      ctx.moveTo(
+        cx + cosA * faceR * (isMajor ? 0.76 : 0.84),
+        cy + sinA * faceR * (isMajor ? 0.76 : 0.84),
+      );
+      ctx.lineTo(cx + cosA * faceR * 0.92, cy + sinA * faceR * 0.92);
       ctx.stroke();
 
       if (isMajor) {
@@ -267,21 +288,30 @@ export function drawSixDialBinnacle(
           dial.customLabels && tick in dial.customLabels
             ? dial.customLabels[tick]
             : String(Math.round((tick / dial.scaleLabel) * 10) / 10);
-        ctx.fillStyle = inRed ? '#ff7c6c' : '#f7f1dd';
-        ctx.fillText(label, cx + cosA * faceR * (isLarge ? 0.61 : 0.58), cy + sinA * faceR * (isLarge ? 0.61 : 0.58));
+        ctx.fillStyle = inRed ? '#ff7c6c' : inAmber ? '#ffd06b' : '#f7f4ea';
+        ctx.fillText(
+          label,
+          cx + cosA * faceR * (isLarge ? 0.60 : 0.56),
+          cy + sinA * faceR * (isLarge ? 0.60 : 0.56),
+        );
       }
     }
 
-    // Dial unit legend
-    ctx.fillStyle = '#c8c3b2';
-    ctx.font = `700 ${isLarge ? 15 : 12}px monospace`;
-    ctx.fillText(dial.unit, cx, cy + faceR * 0.45);
+    // Dial unit legend with warm instrument tint
+    ctx.fillStyle = '#c9c4b4';
+    ctx.font = `700 ${isLarge ? 14 : 11}px sans-serif`;
+    ctx.fillText(dial.unit, cx, cy + faceR * 0.48);
 
-    // Subtle brushed hub shadow behind needle pivot
-    ctx.fillStyle = '#1b1f22';
+    // Subtle dark brushed hub well under the physical needle cap
+    ctx.fillStyle = '#1d2126';
     ctx.beginPath();
-    ctx.arc(cx, cy, faceR * 0.12, 0, Math.PI * 2);
+    ctx.arc(cx, cy, faceR * 0.13, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#3a4048';
+    ctx.lineWidth = isLarge ? 2 : 1.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, faceR * 0.13, 0, Math.PI * 2);
+    ctx.stroke();
   }
 }
 
@@ -325,7 +355,8 @@ export function drawTelltaleStrip(
   texH: number,
   state: TelltaleState,
 ): void {
-  ctx.fillStyle = '#0c0e10';
+  // Deep non-reflective smoked glass bar housing
+  ctx.fillStyle = '#090b0d';
   ctx.fillRect(0, 0, texW, texH);
 
   const count = TELLTALE_LAMPS.length;
@@ -342,10 +373,16 @@ export function drawTelltaleStrip(
     const x = pad + i * (cellW + pad);
     const y = pad;
 
-    ctx.fillStyle = on ? lamp.onBg : '#181b1e';
+    ctx.fillStyle = on ? lamp.onBg : '#121519';
     ctx.fillRect(x, y, cellW, cellH);
 
-    ctx.strokeStyle = on ? lamp.onFg : '#2c3136';
+    // Subtle crisp top LED bar accent when active
+    if (on) {
+      ctx.fillStyle = lamp.onFg;
+      ctx.fillRect(x + 2, y + 1, cellW - 4, 3);
+    }
+
+    ctx.strokeStyle = on ? lamp.onFg : '#23282e';
     ctx.lineWidth = on ? 2 : 1;
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -355,8 +392,8 @@ export function drawTelltaleStrip(
     ctx.lineTo(x, y);
     ctx.stroke();
 
-    ctx.fillStyle = on ? lamp.onFg : '#454c52';
-    ctx.font = `700 ${lamp.label.length <= 2 ? 24 : 16}px monospace`;
-    ctx.fillText(lamp.label, x + cellW * 0.5, y + cellH * 0.52);
+    ctx.fillStyle = on ? lamp.onFg : '#3c434b';
+    ctx.font = `700 ${lamp.label.length <= 2 ? 22 : 15}px sans-serif`;
+    ctx.fillText(lamp.label, x + cellW * 0.5, y + cellH * 0.54);
   }
 }
