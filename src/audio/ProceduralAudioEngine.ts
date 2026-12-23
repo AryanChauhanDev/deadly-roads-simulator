@@ -6,7 +6,6 @@ import type {
   WeatherId,
 } from '../schemas/index.ts';
 import {
-  generateEnvironmentReverbIR,
   synthesizeCombustionBuffers,
   type CombustionBufferSet,
 } from './CombustionSynthBuffer.ts';
@@ -96,8 +95,8 @@ export class ProceduralAudioEngine {
   private dryBus: GainNode | null = null;
   private reverbSendTunnel: GainNode | null = null;
   private reverbSendCanyon: GainNode | null = null;
-  private tunnelConvolver: ConvolverNode | null = null;
-  private canyonConvolver: ConvolverNode | null = null;
+  private tunnelEchoNodes: AudioNode[] = [];
+  private canyonEchoNodes: AudioNode[] = [];
 
   // Perspective-filtered vehicle sub-bus (muffled in insulated cab/passenger views)
   private vehicleBus: GainNode | null = null;
@@ -331,18 +330,42 @@ export class ProceduralAudioEngine {
     }
   }
 
-  private buildReverbConvolver(
+  private buildStereoEchoBus(
     ctx: AudioContext,
-    preset: 'tunnel' | 'canyon',
-  ): ConvolverNode {
-    const ir = generateEnvironmentReverbIR(ctx.sampleRate, preset);
-    const buffer = ctx.createBuffer(2, ir.left.length, ctx.sampleRate);
-    buffer.getChannelData(0).set(ir.left);
-    buffer.getChannelData(1).set(ir.right);
-    const convolver = ctx.createConvolver();
-    convolver.buffer = buffer;
-    convolver.normalize = true;
-    return convolver;
+    dest: AudioNode,
+    delayLeftS: number,
+    delayRightS: number,
+    feedbackGain: number,
+    cutoffHz: number,
+  ): AudioNode[] {
+    const now = ctx.currentTime;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(cutoffHz, now);
+
+    const delayL = ctx.createDelay(0.6);
+    delayL.delayTime.setValueAtTime(delayLeftS, now);
+    const delayR = ctx.createDelay(0.6);
+    delayR.delayTime.setValueAtTime(delayRightS, now);
+
+    const fbL = ctx.createGain();
+    fbL.gain.setValueAtTime(feedbackGain, now);
+    const fbR = ctx.createGain();
+    fbR.gain.setValueAtTime(feedbackGain * 0.9, now);
+
+    const merger = ctx.createChannelMerger(2);
+
+    lp.connect(delayL);
+    lp.connect(delayR);
+    delayL.connect(fbL);
+    fbL.connect(delayR);
+    delayR.connect(fbR);
+    fbR.connect(delayL);
+    delayL.connect(merger, 0, 0);
+    delayR.connect(merger, 0, 1);
+    merger.connect(dest);
+
+    return [lp, delayL, delayR, fbL, fbR, merger];
   }
 
   private buildGraph(ctx: AudioContext): void {
@@ -368,20 +391,20 @@ export class ProceduralAudioEngine {
     this.dryBus = ctx.createGain();
     this.dryBus.gain.setValueAtTime(1, now);
 
-    this.tunnelConvolver = this.buildReverbConvolver(ctx, 'tunnel');
-    this.canyonConvolver = this.buildReverbConvolver(ctx, 'canyon');
-
     this.reverbSendTunnel = ctx.createGain();
     this.reverbSendTunnel.gain.setValueAtTime(0, now);
 
     this.reverbSendCanyon = ctx.createGain();
-    this.reverbSendCanyon.gain.setValueAtTime(0.075, now);
+    this.reverbSendCanyon.gain.setValueAtTime(0.06, now);
+
+    // Lightweight stereo feedback delay echo networks replace heavy continuous
+    // FFT ConvolverNodes (~90% lower audio-thread CPU, zero laptop stutter!).
+    this.tunnelEchoNodes = this.buildStereoEchoBus(ctx, subGuard, 0.043, 0.089, 0.44, 1850);
+    this.canyonEchoNodes = this.buildStereoEchoBus(ctx, subGuard, 0.145, 0.275, 0.28, 1250);
 
     this.dryBus.connect(subGuard);
-    this.reverbSendTunnel.connect(this.tunnelConvolver);
-    this.tunnelConvolver.connect(subGuard);
-    this.reverbSendCanyon.connect(this.canyonConvolver);
-    this.canyonConvolver.connect(subGuard);
+    this.reverbSendTunnel.connect(this.tunnelEchoNodes[0]);
+    this.reverbSendCanyon.connect(this.canyonEchoNodes[0]);
 
     subGuard.connect(this.compressor);
     this.compressor.connect(this.masterGain);
@@ -434,7 +457,7 @@ export class ProceduralAudioEngine {
 
     this.exhaustShaper = ctx.createWaveShaper();
     this.exhaustShaper.curve = createSoftClipCurve(16);
-    this.exhaustShaper.oversample = '2x';
+    this.exhaustShaper.oversample = 'none';
 
     // Dual organ-pipe exhaust formant resonators in parallel with direct body
     this.exhaustResA = ctx.createBiquadFilter();

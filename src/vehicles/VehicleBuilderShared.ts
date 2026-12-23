@@ -3041,11 +3041,11 @@ export function createMirrorUnit(
     housingBatch.box(mats.panelGapMat, 0.036, 0.18, 0.05, {
       pos: [sideSign * 0.175, 0.0, -0.05],
     }, 0.01);
-    housingBatch.box(mats.darkSteelMat, width * 0.92, 0.13, 0.05, {
-      pos: [0, -height / 2 - 0.1, 0],
+    housingBatch.box(mats.darkSteelMat, width * 0.92, 0.12, 0.05, {
+      pos: [0, -height / 2 - 0.068, 0],
     }, 0.02);
-    housingBatch.disc(mats.reflectorMat, 0.055, {
-      pos: [0, -height / 2 - 0.1, -0.028],
+    housingBatch.disc(mats.reflectorMat, 0.052, {
+      pos: [0, -height / 2 - 0.068, -0.028],
       rot: [0, Math.PI, 0],
     }, 16);
     // Indicator repeater on the housing back

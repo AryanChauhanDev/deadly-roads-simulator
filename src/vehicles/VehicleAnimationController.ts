@@ -93,6 +93,7 @@ export class VehicleAnimationController {
       this.currentPrimaryHex = paintHex;
       this.bundle.paintTargets.primaryMaterial.albedoColor = mutedPaintColor(paintHex, 0.3, 0.9);
       this.bundle.tractorCockpit?.setPaintColor(paintHex);
+      this.bundle.glbCabFrame?.setPaintColor(paintHex);
     }
     if (accentHex !== this.currentAccentHex) {
       this.currentAccentHex = accentHex;
@@ -398,10 +399,34 @@ export class VehicleAnimationController {
         rtt.renderSprites = false;
         rtt.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
         camera.maxZ = 180;
-        rtt.renderListPredicate = (mesh) =>
-          !this.ownMeshSet.has(mesh) &&
-          !mesh.name.endsWith('_skirt') &&
-          !mesh.name.includes('_lod2');
+        rtt.renderListPredicate = (mesh) => {
+          if (this.ownMeshSet.has(mesh)) return false;
+          const n = mesh.name;
+          if (
+            n.endsWith('_skirt') ||
+            n.includes('_lod1') ||
+            n.includes('_lod2') ||
+            n.includes('snow') ||
+            n.includes('rain') ||
+            n.includes('cloud') ||
+            n.includes('bird') ||
+            n.includes('foliage') ||
+            n.includes('pine') ||
+            n.includes('grass') ||
+            n.includes('bush') ||
+            n.includes('shrub') ||
+            n.includes('prayer') ||
+            n.includes('particle') ||
+            n.includes('dust') ||
+            n.includes('debris') ||
+            n.includes('splash') ||
+            n.includes('spark') ||
+            n.includes('track')
+          ) {
+            return false;
+          }
+          return true;
+        };
         unit.renderTarget = rtt;
         unit.currentWidth = targetW;
         unit.currentHeight = targetH;

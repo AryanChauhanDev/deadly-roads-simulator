@@ -254,6 +254,7 @@ export class GameController {
   private ambientBirds: AmbientBirds | null = null;
   private snowfallSystem: SnowfallSystem | null = null;
   private bridgesAndTunnels: BridgesAndTunnelsSystem | null = null;
+  private cachedTunnelStructures: Array<{ worldPos: { x: number; y: number; z: number }; lengthM: number }> = [];
   private waterfallsAndMud: WaterfallsAndMudSystem | null = null;
   private tacticalHazards: TacticalHazardsSystem | null = null;
   private drivingFun: DrivingFunDirector | null = null;
@@ -533,6 +534,10 @@ export class GameController {
         this.originManager,
         this.heightField,
       );
+      this.cachedTunnelStructures = this.bridgesAndTunnels
+        .getStructures()
+        .filter((s) => s.type === 'rock_cut_tunnel')
+        .map((s) => ({ worldPos: { ...s.worldPos }, lengthM: s.lengthM }));
       this.waterfallsAndMud = new WaterfallsAndMudSystem();
       this.waterfallsAndMud.buildForLevel(
         scene,
@@ -1448,18 +1453,20 @@ export class GameController {
     this.prevHandbrake = telemetry.handbrake;
     this.audio.setHorn(telemetry.hornActive);
     if (visualTick) {
-      // Smooth tunnel proximity reverb factor from rock-cut galleries on this level
+      // Smooth tunnel proximity reverb factor from cached rock-cut galleries (zero per-frame alloc)
       let tunnelFactor = 0;
-      const structures = this.bridgesAndTunnels?.getStructures();
-      if (structures && structures.length > 0) {
-        for (const st of structures) {
-          if (st.type !== 'rock_cut_tunnel') continue;
+      const structures = this.cachedTunnelStructures;
+      if (structures.length > 0) {
+        for (let i = 0; i < structures.length; i++) {
+          const st = structures[i];
           const dx = newWorldPos.x - st.worldPos.x;
           const dy = newWorldPos.y - st.worldPos.y;
           const dz = newWorldPos.z - st.worldPos.z;
-          const dist = Math.hypot(dx, dy, dz);
+          const distSq = dx * dx + dy * dy + dz * dz;
           const halfLen = Math.max(12, st.lengthM * 0.52);
-          if (dist < halfLen + 14) {
+          const outer = halfLen + 14;
+          if (distSq < outer * outer) {
+            const dist = Math.sqrt(distSq);
             const f = dist <= halfLen ? 1 : 1 - (dist - halfLen) / 14;
             if (f > tunnelFactor) tunnelFactor = f;
           }

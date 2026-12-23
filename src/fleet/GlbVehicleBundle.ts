@@ -11,9 +11,11 @@ import type {
 } from '../schemas/index.ts';
 import {
   buildGarudaTruckBundle,
+  buildGlbCabFrame,
   buildHimachalBusBundle,
   buildTractorCockpit,
   buildTractorTrailerRig,
+  type GlbCabFrameRig,
   type TractorCockpitRig,
   type TractorTrailerRig,
   type VehicleMeshBundle,
@@ -154,6 +156,7 @@ export async function buildGlbVehicleBundle(
     donor.driverRig.lhdXOffset = -driver.xOffset;
     donor.driverRig.rhdXOffset = driver.xOffset;
     let tractorCockpit: TractorCockpitRig | null = null;
+    let glbCabFrame: GlbCabFrameRig | null = null;
     if (isTractor) {
       tractorCockpit = buildTractorCockpit(
         scene,
@@ -173,6 +176,17 @@ export async function buildGlbVehicleBundle(
       // Center-seated operator eye height tuned to the dedicated FS25 tractor pod, wheel, hood & exhaust stack.
       donor.driverRig.cabCameraOffset.copyFrom(tractorCockpit.cabCameraOffset);
       donor.driverRig.cabLookOffset.copyFrom(tractorCockpit.cabLookOffset);
+    } else if (donor.sharedMaterials) {
+      glbCabFrame = buildGlbCabFrame(
+        scene,
+        donor.bodyRoot,
+        `fleet-${fleet.id}`,
+        spec,
+        fleet.archetype,
+        driver.baseY,
+        driver.baseZ,
+        donor.sharedMaterials,
+      );
     }
     donor.setDriveHand(driveHand);
 
@@ -193,12 +207,18 @@ export async function buildGlbVehicleBundle(
         continue;
       } else {
         const side = mirror.id === 'left' ? -1 : 1;
-        pivot.position.set(
-          side * (spec.widthM / 2 + (isTractor ? 0.10 : 0.18)),
-          driver.baseY + (isTractor ? 0.86 : 1.08),
-          Math.min(spec.lengthM / 2 - 0.12, driver.baseZ + (isTractor ? 0.68 : 0.88)),
-        );
-        pivot.rotation.y = side * 0.35;
+        if (glbCabFrame) {
+          const mount = mirror.id === 'left' ? glbCabFrame.mirrorMountLeft : glbCabFrame.mirrorMountRight;
+          pivot.position.copyFrom(mount);
+          pivot.rotation.y = side * 0.28;
+        } else {
+          pivot.position.set(
+            side * (spec.widthM / 2 + (isTractor ? 0.10 : 0.18)),
+            driver.baseY + (isTractor ? 0.86 : 1.08),
+            Math.min(spec.lengthM / 2 - 0.12, driver.baseZ + (isTractor ? 0.68 : 0.88)),
+          );
+          pivot.rotation.y = side * 0.35;
+        }
       }
     }
 
@@ -441,6 +461,7 @@ export async function buildGlbVehicleBundle(
         accentMeshes,
       },
       tractorCockpit,
+      glbCabFrame,
       trailerRig,
       sharedMaterials: donor.sharedMaterials,
       allMeshes: [
@@ -450,6 +471,7 @@ export async function buildGlbVehicleBundle(
         ),
         ...glb.meshes,
         ...(tractorCockpit?.meshes ?? []),
+        ...(glbCabFrame?.meshes ?? []),
         ...(trailerRig?.meshes ?? []),
       ],
       setCargoLoadRatio: () => undefined,
@@ -458,6 +480,7 @@ export async function buildGlbVehicleBundle(
         if (disposed) return;
         disposed = true;
         tractorCockpit?.dispose();
+        glbCabFrame?.dispose();
         trailerRig?.dispose();
         glb.dispose();
         donor.dispose();
@@ -489,6 +512,7 @@ export async function buildGlbVehicleBundle(
           for (const mesh of cabShellDetailMeshes) {
             mesh.isVisible = false;
           }
+          glbCabFrame?.setVisible(mode === 'cab');
         }
         // Keep open-station tractor oversized donor mirrors & detached GLB overhead interior mirror hidden;
         // also hide detached exterior side mirrors during passenger view where no cab pillar is rendered.
