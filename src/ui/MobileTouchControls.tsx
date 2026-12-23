@@ -225,11 +225,26 @@ function hasSavedCustomTouchLayout(): boolean {
 
 export function detectTouchDevice(): boolean {
   if (typeof window === 'undefined') return false;
-  return (
-    'ontouchstart' in window ||
-    navigator.maxTouchPoints > 0 ||
-    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
-  );
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0;
+  const isIpadOs =
+    typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && maxTouchPoints > 1;
+  const isMobileUa =
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle/i.test(ua);
+  if (isMobileUa || isIpadOs) return true;
+
+  // Desktop PCs / MacBooks / Windows touch laptops (fine mouse + hover) must NOT
+  // show mobile touch controls automatically even when 'ontouchstart' exists
+  // or maxTouchPoints > 0.
+  if (typeof window.matchMedia === 'function') {
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    const noHover = window.matchMedia('(hover: none)').matches;
+    if (coarse && noHover) return true;
+    const fine = window.matchMedia('(pointer: fine)').matches;
+    const hover = window.matchMedia('(hover: hover)').matches;
+    if (fine || hover) return false;
+  }
+  return false;
 }
 
 function formatGearLabel(gear: number): string {

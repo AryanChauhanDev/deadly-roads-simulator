@@ -126,7 +126,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   }, []);
 
   const activeLevel =
-    LEVELS.find((l) => l.id === (activeLevelId ?? resolveSelectedLevel().id)) ?? LEVELS[0];
+    EXTREME_MAPS_100.find((l) => l.id === (activeLevelId ?? resolveSelectedLevel().id)) ?? LEVELS[0];
   const handleSelectLevel = (levelId: LevelId) => {
     if (levelId === activeLevel.id) return;
     if (onSelectLevel) onSelectLevel(levelId);
