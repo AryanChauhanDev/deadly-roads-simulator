@@ -2800,6 +2800,8 @@ body {
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
   max-height: 100%;
   min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .dr-ecc-scroll-panel {
   overflow-y: auto;
@@ -2808,6 +2810,7 @@ body {
 
 /* Featured Expedition Card */
 .dr-ecc-featured {
+  flex: none;
   position: relative;
   overflow: hidden;
   padding: 12px 13px 11px;
@@ -2874,6 +2877,7 @@ body {
 
 /* Primary Hero CTA */
 .dr-ecc-hero-cta {
+  flex: none;
   width: 100%;
   min-height: 50px;
   display: flex;
@@ -2912,6 +2916,7 @@ body {
 
 /* Mode Rows */
 .dr-ecc-modes {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -3074,7 +3079,7 @@ body {
   transition: max-height 240ms var(--dr-ease-out);
 }
 .dr-ecc-shelf.is-expanded {
-  max-height: min(350px, 44dvh);
+  max-height: min(300px, 38dvh);
 }
 .dr-ecc-shelf-head {
   display: flex;
@@ -3118,8 +3123,15 @@ body {
 .dr-ecc-search {
   width: 220px;
   min-height: 28px;
-  padding: 4px 8px;
+  padding: 4px 9px;
   font-size: 11.5px;
+  background: rgba(16, 20, 22, 0.9);
+  color: #f1ebdd;
+  border: 1px solid rgba(241, 235, 221, 0.22);
+  border-radius: 3px;
+}
+.dr-ecc-search::placeholder {
+  color: #849092;
 }
 .dr-ecc-shelf-minbtn {
   min-height: 28px;
@@ -3331,13 +3343,15 @@ body {
     padding-bottom: 2px;
   }
   .dr-ecc-nav-btn {
-    min-height: 40px;
-    padding: 6px 10px;
-    font-size: 11.5px;
+    min-height: 38px;
+    padding: 5px 8px;
+    gap: 4px;
+    font-size: 11px;
   }
   .dr-ecc-topbar-right {
     justify-content: space-between;
   }
+  .dr-ecc-sep,
   .dr-ecc-rank {
     display: none;
   }
@@ -3353,8 +3367,17 @@ body {
     padding: 12px;
   }
   .dr-ecc-shelf {
-    max-height: 150px;
-    padding: 10px;
+    max-height: 172px;
+    padding: 9px 10px;
+  }
+  .dr-ecc-shelf-head {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .dr-ecc-shelf-tab {
+    font-size: 10px;
+    padding: 3px 7px;
+    white-space: nowrap;
   }
   .dr-ecc-shelf.is-expanded {
     max-height: 55dvh;
@@ -3410,6 +3433,9 @@ body {
   .dr-ecc-rig {
     display: none;
   }
+  .dr-ecc-featured-title {
+    font-size: 1rem;
+  }
   .dr-ecc-hero-cta {
     min-height: 40px;
     font-size: 12.5px;
@@ -3418,12 +3444,14 @@ body {
     min-height: 36px;
     padding: 4px 8px;
   }
-  .dr-ecc-shelf,
+  .dr-ecc-shelf {
+    display: none !important;
+  }
   .dr-ecc-footer {
     display: none;
   }
   .dr-ecc-shelf.is-expanded {
-    display: flex;
-    max-height: 62dvh;
+    display: flex !important;
+    max-height: 58dvh;
   }
 }
