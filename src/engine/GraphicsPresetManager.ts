@@ -535,7 +535,11 @@ export class GraphicsPresetManager {
     if (targets) {
       const { engine, scene, shadowGenerator } = targets;
       const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-      engine.setHardwareScalingLevel(resolveHardwareScalingLevel(profile, dpr));
+      const nextScaling = resolveHardwareScalingLevel(profile, dpr);
+      // Avoid costly WebGL2 backbuffer + RTT reallocation when effective scale is unchanged.
+      if (Math.abs(engine.getHardwareScalingLevel() - nextScaling) > 0.005) {
+        engine.setHardwareScalingLevel(nextScaling);
+      }
       scene.shadowsEnabled = profile.shadowsEnabled;
       scene.environmentIntensity = profile.environmentIntensity;
 

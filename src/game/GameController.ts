@@ -3105,15 +3105,38 @@ export class GameController {
     return res;
   }
 
-  public setGraphicsPreset(preset: GraphicsPreset): void {
+  private presetSwitchTimer: number | null = null;
+  private shadowSyncTimer: number | null = null;
+  private lastAppliedPreset: GraphicsPreset | null = null;
+
+  public setGraphicsPreset(preset: GraphicsPreset, immediate = false): void {
     this.saveGame.selectedPreset = preset;
-    if (this.engineManager) {
+    if (!this.engineManager) {
+      void this.persistSaveNow();
+      this.emitUiState();
+      return;
+    }
+    if (!immediate && this.lastAppliedPreset === preset && this.presetSwitchTimer === null) {
+      return;
+    }
+
+    if (this.presetSwitchTimer !== null) {
+      window.clearTimeout(this.presetSwitchTimer);
+      this.presetSwitchTimer = null;
+    }
+    if (this.shadowSyncTimer !== null) {
+      window.clearTimeout(this.shadowSyncTimer);
+      this.shadowSyncTimer = null;
+    }
+
+    const runApply = () => {
+      if (this.disposed || !this.engineManager) return;
+      this.lastAppliedPreset = preset;
       const profile = this.presetManager.applyPreset(preset, {
         engine: this.engineManager.engine,
         scene: this.engineManager.scene,
         shadowGenerator: this.skySystem.getShadowGenerator(),
       });
-      this.skySystem.syncShadowProfile(profile);
       this.chunkStreamer.setVegetationDensity(profile.vegetationDensity, false);
       this.weatherSystem?.setParticleMultiplier(profile.particleMultiplier);
       this.perfGovernor?.setDynamicResolutionEnabled(true, {
@@ -3126,9 +3149,31 @@ export class GameController {
         profile.fxaaEnabled || profile.pipelineSamples > 1 ? 1 : 4,
       );
       this.frameGen.resetHistory();
+
+      // Split shadow-map rebuild onto the next tick so two shader-compile storms
+      // never stall the main thread inside a single frame.
+      if (immediate) {
+        this.skySystem.syncShadowProfile(profile);
+      } else {
+        this.shadowSyncTimer = window.setTimeout(() => {
+          this.shadowSyncTimer = null;
+          if (!this.disposed) this.skySystem.syncShadowProfile(profile);
+        }, 48);
+      }
+      void this.persistSaveNow();
+      this.emitUiState();
+    };
+
+    if (immediate || typeof window === 'undefined') {
+      runApply();
+    } else {
+      // Update HUD button state immediately before compiling GPU pipelines.
+      this.emitUiState();
+      this.presetSwitchTimer = window.setTimeout(() => {
+        this.presetSwitchTimer = null;
+        runApply();
+      }, 60);
     }
-    void this.persistSaveNow();
-    this.emitUiState();
   }
 
   public setMobileFpsMode(mode: MobileFpsMode): void {
@@ -3249,7 +3294,7 @@ export class GameController {
     this.response.dispose();
     this.recoverySystem.resetStatus();
     this.saveGame = await this.saveManager.reset();
-    this.setGraphicsPreset(this.saveGame.selectedPreset);
+    this.setGraphicsPreset(this.saveGame.selectedPreset, true);
     this.setMobileFpsMode(this.saveGame.mobileFpsMode);
     this.frameGen.setMode(this.saveGame.frameGenerationMode ?? 'auto');
     this.weatherSystem.setWeather(this.saveGame.weather);
@@ -3267,6 +3312,14 @@ export class GameController {
     this.spawnToken++;
     if (this.disposed) return;
     this.disposed = true;
+    if (this.presetSwitchTimer !== null) {
+      window.clearTimeout(this.presetSwitchTimer);
+      this.presetSwitchTimer = null;
+    }
+    if (this.shadowSyncTimer !== null) {
+      window.clearTimeout(this.shadowSyncTimer);
+      this.shadowSyncTimer = null;
+    }
     this.fixedLoop.stop();
     for (const unsub of this.unsubs) unsub();
     this.unregisterOriginVehicle?.();

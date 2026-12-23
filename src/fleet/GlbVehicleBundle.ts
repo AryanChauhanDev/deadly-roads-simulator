@@ -1,8 +1,10 @@
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Light } from '@babylonjs/core/Lights/light';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type {
   CameraMode,
@@ -19,6 +21,7 @@ import {
   type TractorCockpitRig,
   type TractorTrailerRig,
   type VehicleMeshBundle,
+  type WiperUnit,
 } from '../vehicles/index.ts';
 import type { FleetVehicle } from './catalog.ts';
 import { fleetModelUrl, loadGlbInstance } from './GlbVehicleLoader.ts';
@@ -348,10 +351,60 @@ export async function buildGlbVehicleBundle(
         mesh.isVisible = false;
       }
     }
-    // Wipers sit at the donor windshield position, which does not match
-    // the GLB cab; hide blades (animation of hidden pivots is harmless).
+    // Donor wipers sit at the donor exterior windshield; hide them and mount
+    // real animated cab wipers aligned to the GLB interior windshield plane.
     for (const wiper of donor.wipers) {
       wiper.bladeMesh.isVisible = false;
+    }
+    const glbWipers: WiperUnit[] = [];
+    const glbWiperMeshes: Mesh[] = [];
+    let glbWiperMat: StandardMaterial | null = null;
+    if (spec.category !== 'tractor') {
+      glbWiperMat = new StandardMaterial(`glb-wiper-mat-${spec.id}`, scene);
+      glbWiperMat.diffuseColor = new Color3(0.08, 0.09, 0.1);
+      glbWiperMat.specularColor = new Color3(0.18, 0.19, 0.21);
+      glbWiperMat.specularPower = 32;
+      const isBus = spec.category === 'bus';
+      const mountY = isBus ? 0.055 : 0.085;
+      const mountZ = isBus ? 0.145 : 0.165;
+      const armLen = isBus ? 0.42 : 0.36;
+      const bladeLen = isBus ? 0.50 : 0.44;
+      const baseXs = isBus ? [-0.42, 0.16] : [-0.36, 0.12];
+      baseXs.forEach((bx, wi) => {
+        const pivot = new TransformNode(`glb-wiper-piv-${spec.id}-${wi}`, scene);
+        pivot.parent = donor.driverRig.interiorRoot;
+        pivot.position.set(bx, mountY, mountZ);
+        pivot.rotation.x = -0.09;
+        const arm = CreateBox(
+          `glb-wiper-arm-${spec.id}-${wi}`,
+          { width: 0.016, height: armLen, depth: 0.014 },
+          scene,
+        );
+        arm.parent = pivot;
+        arm.position.set(0, armLen * 0.5, 0);
+        arm.material = glbWiperMat;
+        arm.isPickable = false;
+        arm.isVisible = false;
+        const blade = CreateBox(
+          `glb-wiper-blade-${spec.id}-${wi}`,
+          { width: 0.022, height: bladeLen, depth: 0.018 },
+          scene,
+        );
+        blade.parent = pivot;
+        blade.position.set(0, armLen * 0.78, -0.008);
+        blade.material = glbWiperMat;
+        blade.isPickable = false;
+        blade.isVisible = false;
+        const restAngleRad = -1.36;
+        pivot.rotation.z = restAngleRad;
+        glbWiperMeshes.push(arm, blade);
+        glbWipers.push({
+          pivot,
+          bladeMesh: blade,
+          restAngleRad,
+          sweepAngleRad: 1.48,
+        });
+      });
     }
     if (donor.busDoors) {
       for (const mesh of donor.busDoors.doorMeshes) mesh.isVisible = false;
@@ -463,6 +516,7 @@ export async function buildGlbVehicleBundle(
       tractorCockpit,
       glbCabFrame,
       trailerRig,
+      wipers: glbWipers.length > 0 ? glbWipers : donor.wipers,
       sharedMaterials: donor.sharedMaterials,
       allMeshes: [
         ...keptDonorMeshes,
@@ -470,6 +524,7 @@ export async function buildGlbVehicleBundle(
           w.wheelMeshes.filter((m) => m.isVisible),
         ),
         ...glb.meshes,
+        ...glbWiperMeshes,
         ...(tractorCockpit?.meshes ?? []),
         ...(glbCabFrame?.meshes ?? []),
         ...(trailerRig?.meshes ?? []),
@@ -479,6 +534,8 @@ export async function buildGlbVehicleBundle(
       dispose: () => {
         if (disposed) return;
         disposed = true;
+        for (const m of glbWiperMeshes) m.dispose(false, true);
+        glbWiperMat?.dispose();
         tractorCockpit?.dispose();
         glbCabFrame?.dispose();
         trailerRig?.dispose();
@@ -513,6 +570,9 @@ export async function buildGlbVehicleBundle(
             mesh.isVisible = false;
           }
           glbCabFrame?.setVisible(mode === 'cab');
+        }
+        for (const wm of glbWiperMeshes) {
+          wm.isVisible = mode === 'cab';
         }
         // Keep open-station tractor oversized donor mirrors & detached GLB overhead interior mirror hidden;
         // also hide detached exterior side mirrors during passenger view where no cab pillar is rendered.
