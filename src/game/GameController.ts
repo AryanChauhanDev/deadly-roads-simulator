@@ -634,7 +634,7 @@ export class GameController {
       this.onInitProgress?.('Waking the living world', 6 / 8);
       this.livingWorld = new LivingWorldEngine({
         trafficCount: this.mobileTier.trafficCount,
-        ambientLifeScale: this.mobileTier.isMobile ? 0.5 : 1,
+        ambientLifeScale: this.mobileTier.isMobile ? 0.35 : 1,
         scene,
         roadGraph: this.roadGraph,
         eventBus: this.eventBus,

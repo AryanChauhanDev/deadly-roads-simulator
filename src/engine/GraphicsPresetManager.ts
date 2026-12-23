@@ -115,10 +115,10 @@ export interface GraphicsPresetProfile {
 export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsPresetProfile>> = {
   Low: {
     preset: 'Low',
-    // Mobile blur fix: was 1.333/1.0 = 0.75 effective on iPhone (blurry).
-    // Now 1.5 effective Retina-sharp; governor ladder cuts post/draws first.
+    // Mobile 60 FPS lock: native 1x CSS pixels cuts 2.25x fragment fillrate vs 1.5x DPR
+    // on modern 3x phones while keeping ACES + saturation inside the PBR shader at zero cost.
     hardwareScalingLevel: 1.0,
-    maxDevicePixelRatio: 1.5,
+    maxDevicePixelRatio: 1.0,
     // 60 FPS lock on iPhone / low-end GPUs: disable full shadow map pass on Low
     // (crisp contact shadow under chassis carries grounding at ~0 GPU cost).
     shadowsEnabled: false,
@@ -126,8 +126,8 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     shadowCascadeCount: 1,
     shadowMaxDistanceM: 45,
     shadowFilteringQuality: 'low',
-    vegetationDensity: 0.25,
-    particleMultiplier: 0.3,
+    vegetationDensity: 0.16,
+    particleMultiplier: 0.2,
     mirrorRttEnabled: false,
     mirrorWidth: 0,
     mirrorHeight: 0,
@@ -145,8 +145,9 @@ export const GRAPHICS_PRESET_PROFILES: Readonly<Record<GraphicsPreset, GraphicsP
     exposure: 1.06,
     contrast: 1.04,
     saturation: 7,
-    sharpenEnabled: true,
-    sharpenEdgeAmount: 0.55,
+    // Disable full-screen DefaultRenderingPipeline pass on Low to eliminate mobile RTT resolve cost.
+    sharpenEnabled: false,
+    sharpenEdgeAmount: 0,
     vignetteEnabled: false,
     vignetteWeight: 0,
     chromaticAberrationEnabled: false,

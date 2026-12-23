@@ -95,11 +95,11 @@ export function resolveMobileTierBudgets(env: {
   }
   return {
     isMobile: true,
-    activePhysicsRadiusM: 300,
-    midLodRadiusM: 400,
-    vistaRadiusM: 540,
-    shadowCasterCap: 20,
+    activePhysicsRadiusM: 220,
+    midLodRadiusM: 300,
+    vistaRadiusM: 400,
+    shadowCasterCap: 8,
     trafficCount: 3,
-    vegetationFloor: 0.12,
+    vegetationFloor: 0.08,
   };
 }
