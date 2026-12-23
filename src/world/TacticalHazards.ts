@@ -8,6 +8,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { LevelId, RoadSample, SurfaceType, Vec3 } from '../schemas/index.ts';
+import { buildProceduralHazardsForLevel } from './ExtremeMaps100.ts';
 import type { FloatingOriginManager } from './FloatingOriginManager.ts';
 import { innerSideSign } from './HeroRouteDetail.ts';
 import type { MountainHeightField } from './MountainHeightField.ts';
@@ -301,7 +302,10 @@ export class TacticalHazardsSystem {
     const root = new TransformNode(`v099-tactical-hazards-${levelId}`, scene);
     this.root = root;
 
-    const specs = LEVEL_TACTICAL_HAZARDS[levelId] ?? LEVEL_TACTICAL_HAZARDS['himalayan-pass'];
+    const specs =
+      LEVEL_TACTICAL_HAZARDS[levelId] ??
+      buildProceduralHazardsForLevel(levelId) ??
+      LEVEL_TACTICAL_HAZARDS['himalayan-pass'];
 
     const rockMatrices: Matrix[] = [];
     const rockColors: number[] = [];

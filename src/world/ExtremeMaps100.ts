@@ -258,6 +258,173 @@ export function getExtremeMapNumber(id: string | null | undefined): number {
   return typeof idx === 'number' ? idx + 1 : 1;
 }
 
+export type ExtremeRoadArchetype =
+  | 'zigzag-hairpin'
+  | 'cliffhanger-shelf'
+  | 'window-tunnel-gorge'
+  | 'technical-steps'
+  | 'waterfall-cloud-cut'
+  | 'permafrost-mud-bog';
+
+export interface ProceduralStructureSpec {
+  id: string;
+  type: 'timber_bridge' | 'rock_cut_tunnel';
+  name: string;
+  segmentId: string;
+  sNorm: number;
+  lengthM: number;
+  clearanceHeightM?: number;
+}
+
+export interface ProceduralWaterfallSpec {
+  id: string;
+  name: string;
+  segmentId: string;
+  sNorm: number;
+  heightM: number;
+  widthM: number;
+}
+
+export interface ProceduralMudSpec {
+  id: string;
+  kind: 'mud_patch' | 'snow_rut';
+  name: string;
+  segmentId: string;
+  sNorm: number;
+  lengthM: number;
+  maxDepthM: number;
+  maxDragMultiplier: number;
+}
+
+export interface ProceduralHazardSpec {
+  id: string;
+  kind: 'boulder_chicane' | 'cliff_washout_pinch' | 'corduroy_mud_trap' | 'ridge_gale_saddle';
+  name: string;
+  segmentId: string;
+  sNorm: number;
+  lengthM: number;
+  severity: number;
+}
+
+/**
+ * Classifies any map into one of 6 real-world road geometry archetypes derived
+ * from Zuluk/Stelvio/Nujiang/Trollstigen, Killar-Kishtwar/Fairy Meadows,
+ * Guoliang/Canon del Pato, Black Bear Pass, Yungas/Thrumshing La, and
+ * Abano/Kolyma/Deosai.
+ */
+export function classifyRoadArchetype(id: string): ExtremeRoadArchetype {
+  const s = id.toLowerCase();
+  if (/hairpin|loops|bends|turns|stelvio|lysebotn|trollstigen|kelok|zuluk|gata|nujiang|sani/.test(s)) {
+    return 'zigzag-hairpin';
+  }
+  if (/tunnel|guoliang|canon-del-pato|rockcut|granite|canyon|slot|gorge/.test(s)) {
+    return 'window-tunnel-gorge';
+  }
+  if (/steps|black-bear|imogene|khardung|umling|ticlio|mana|shinku|scree|abano/.test(s)) {
+    return 'technical-steps';
+  }
+  if (/waterfall|yungas|cloud|mist|deluge|monsoon|ma-pi-leng|o-quy-ho|thrumshing|cherrapunji|dibang/.test(s)) {
+    return 'waterfall-cloud-cut';
+  }
+  if (/mud|bog|kolyma|yamal|deosai|ushguli|thaw|permafrost|pin-valley|lachung/.test(s)) {
+    return 'permafrost-mud-bog';
+  }
+  return 'cliffhanger-shelf';
+}
+
+export function buildProceduralStructuresForLevel(levelId: string): ProceduralStructureSpec[] | null {
+  const lvl = getExtremeMapById(levelId);
+  if (!lvl || !levelId.startsWith('exp-')) return null;
+  const arch = classifyRoadArchetype(levelId);
+  const seed = hashSeed(`${levelId}:struct`);
+  const jitter = (offset: number, span: number) =>
+    Math.round((offset + (((seed >> (offset * 3)) % 100) / 100) * span) * 100) / 100;
+
+  if (arch === 'window-tunnel-gorge') {
+    return [
+      { id: `${levelId}-t1`, type: 'rock_cut_tunnel', name: `${lvl.name} Window Gallery I`, segmentId: 'seg-main-01', sNorm: jitter(0.46, 0.14), lengthM: 44, clearanceHeightM: 5.9 },
+      { id: `${levelId}-b1`, type: 'timber_bridge', name: `${lvl.name} Slot Chasm Span`, segmentId: 'seg-main-02', sNorm: jitter(0.36, 0.18), lengthM: 30 },
+      { id: `${levelId}-t2`, type: 'rock_cut_tunnel', name: `${lvl.name} Cliff Cut Gallery II`, segmentId: 'seg-main-03', sNorm: jitter(0.44, 0.16), lengthM: 46, clearanceHeightM: 5.8 },
+      { id: `${levelId}-t3`, type: 'rock_cut_tunnel', name: `${lvl.name} Summit Overhang`, segmentId: 'seg-main-05', sNorm: jitter(0.34, 0.18), lengthM: 40, clearanceHeightM: 5.9 },
+    ];
+  }
+  if (arch === 'permafrost-mud-bog') {
+    return [
+      { id: `${levelId}-b1`, type: 'timber_bridge', name: `${lvl.name} Corduroy Span I`, segmentId: 'seg-main-01', sNorm: jitter(0.50, 0.14), lengthM: 34 },
+      { id: `${levelId}-b2`, type: 'timber_bridge', name: `${lvl.name} Bog Causeway II`, segmentId: 'seg-main-03', sNorm: jitter(0.44, 0.16), lengthM: 32 },
+      { id: `${levelId}-t1`, type: 'rock_cut_tunnel', name: `${lvl.name} Frost Cut Gallery`, segmentId: 'seg-main-05', sNorm: jitter(0.34, 0.16), lengthM: 38, clearanceHeightM: 5.9 },
+    ];
+  }
+  return [
+    { id: `${levelId}-b1`, type: 'timber_bridge', name: `${lvl.name} Gorge Bailey Span`, segmentId: 'seg-main-01', sNorm: jitter(0.52, 0.14), lengthM: 28 },
+    { id: `${levelId}-t1`, type: 'rock_cut_tunnel', name: `${lvl.name} Rock-Cut Gallery`, segmentId: 'seg-main-02', sNorm: jitter(0.40, 0.18), lengthM: 42, clearanceHeightM: 5.9 },
+    { id: `${levelId}-t2`, type: 'rock_cut_tunnel', name: `${lvl.name} Cornice Half-Tunnel`, segmentId: 'seg-main-04', sNorm: jitter(0.36, 0.18), lengthM: 38, clearanceHeightM: 5.8 },
+  ];
+}
+
+export function buildProceduralWaterfallsForLevel(levelId: string): ProceduralWaterfallSpec[] | null {
+  const lvl = getExtremeMapById(levelId);
+  if (!lvl || !levelId.startsWith('exp-')) return null;
+  const arch = classifyRoadArchetype(levelId);
+  const wet = arch === 'waterfall-cloud-cut' || lvl.weather === 'rain' || lvl.weather === 'storm';
+  if (!wet && arch !== 'zigzag-hairpin') return [];
+  const seed = hashSeed(`${levelId}:wf`);
+  const j = (base: number, idx: number) => Math.round((base + (((seed + idx * 31) % 14) - 7) * 0.01) * 100) / 100;
+  const count = arch === 'waterfall-cloud-cut' ? 4 : 2;
+  const segs = ['seg-main-01', 'seg-main-02', 'seg-main-03', 'seg-main-04'];
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${levelId}-wf-${i + 1}`,
+    name: `${lvl.name} Cascade ${i + 1}`,
+    segmentId: segs[i % segs.length],
+    sNorm: j(0.38 + (i % 2) * 0.2, i),
+    heightM: 17 + ((seed + i * 7) % 10),
+    widthM: Math.round((3.0 + ((seed + i * 3) % 16) * 0.12) * 10) / 10,
+  }));
+}
+
+export function buildProceduralMudZonesForLevel(levelId: string): ProceduralMudSpec[] | null {
+  const lvl = getExtremeMapById(levelId);
+  if (!lvl || !levelId.startsWith('exp-')) return null;
+  const arch = classifyRoadArchetype(levelId);
+  const isSnow = lvl.season === 'winter' || /snow|ice|glacier|frost|blizz|umling|khunjerab|sela|atigun/.test(levelId);
+  const kind: 'mud_patch' | 'snow_rut' = isSnow ? 'snow_rut' : 'mud_patch';
+  const seed = hashSeed(`${levelId}:mud`);
+  const count = arch === 'permafrost-mud-bog' || arch === 'waterfall-cloud-cut' ? 4 : 2;
+  const segs = ['seg-main-01', 'seg-main-02', 'seg-main-03', 'seg-main-04'];
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${levelId}-mud-${i + 1}`,
+    kind,
+    name: `${lvl.name} ${isSnow ? 'Snow Rut' : 'Deep Mire'} ${i + 1}`,
+    segmentId: segs[i % segs.length],
+    sNorm: Math.round((0.32 + (((seed + i * 29) % 36) / 100)) * 100) / 100,
+    lengthM: arch === 'permafrost-mud-bog' ? 38 + (i % 2) * 6 : 28 + (i % 2) * 6,
+    maxDepthM: arch === 'permafrost-mud-bog' ? 0.34 : 0.26,
+    maxDragMultiplier: arch === 'permafrost-mud-bog' ? 2.18 : 1.92,
+  }));
+}
+
+export function buildProceduralHazardsForLevel(levelId: string): ProceduralHazardSpec[] | null {
+  const lvl = getExtremeMapById(levelId);
+  if (!lvl || !levelId.startsWith('exp-')) return null;
+  const arch = classifyRoadArchetype(levelId);
+  const seed = hashSeed(`${levelId}:hz`);
+  const s = (base: number, i: number) => Math.round((base + (((seed + i * 19) % 14) - 7) * 0.01) * 100) / 100;
+  const baseKinds: ProceduralHazardSpec['kind'][] =
+    arch === 'technical-steps'
+      ? ['boulder_chicane', 'cliff_washout_pinch', 'boulder_chicane', 'ridge_gale_saddle']
+      : arch === 'permafrost-mud-bog'
+        ? ['corduroy_mud_trap', 'corduroy_mud_trap', 'cliff_washout_pinch', 'ridge_gale_saddle']
+        : ['boulder_chicane', 'cliff_washout_pinch', 'corduroy_mud_trap', 'ridge_gale_saddle'];
+
+  return [
+    { id: `${levelId}-hz-1`, kind: baseKinds[0], name: `${lvl.name} Sector I`, segmentId: 'seg-main-01', sNorm: s(0.24, 1), lengthM: 46, severity: 1.25 },
+    { id: `${levelId}-hz-2`, kind: baseKinds[1], name: `${lvl.name} Sector II`, segmentId: 'seg-main-02', sNorm: s(0.32, 2), lengthM: 44, severity: 1.32 },
+    { id: `${levelId}-hz-3`, kind: baseKinds[2], name: `${lvl.name} Sector III`, segmentId: 'seg-main-03', sNorm: s(0.54, 3), lengthM: 44, severity: 1.28 },
+    { id: `${levelId}-hz-4`, kind: baseKinds[3], name: `${lvl.name} Summit Gale`, segmentId: 'seg-main-05', sNorm: s(0.62, 4), lengthM: 54, severity: 1.35 },
+    { id: `${levelId}-hz-5`, kind: 'boulder_chicane', name: `${lvl.name} Ridge Bypass`, segmentId: 'seg-alt-ridge', sNorm: s(0.50, 5), lengthM: 44, severity: 1.22 },
+  ];
+}
+
 export function getNextExtremeMap(currentId: string | null | undefined): LevelSpec {
   const idx = currentId ? EXTREME_INDEX_BY_ID.get(currentId) : undefined;
   if (typeof idx !== 'number') return EXTREME_MAPS_100[1] ?? EXTREME_MAPS_100[0];

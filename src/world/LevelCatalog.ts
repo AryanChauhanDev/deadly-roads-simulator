@@ -34,6 +34,11 @@ export function isLevelId(id: string | null | undefined): id is LevelId {
 
 export {
   EXTREME_MAPS_100,
+  buildProceduralHazardsForLevel,
+  buildProceduralMudZonesForLevel,
+  buildProceduralStructuresForLevel,
+  buildProceduralWaterfallsForLevel,
+  classifyRoadArchetype,
   getExtremeMapById,
   getExtremeMapNumber,
   getNextExtremeMap,

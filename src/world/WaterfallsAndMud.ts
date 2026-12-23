@@ -10,6 +10,10 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { LevelId, RoadSample, Vec3 } from '../schemas/index.ts';
+import {
+  buildProceduralMudZonesForLevel,
+  buildProceduralWaterfallsForLevel,
+} from './ExtremeMaps100.ts';
 import type { FloatingOriginManager } from './FloatingOriginManager.ts';
 import { innerSideSign } from './HeroRouteDetail.ts';
 import type { MountainHeightField } from './MountainHeightField.ts';
@@ -423,7 +427,7 @@ export class WaterfallsAndMudSystem {
     root: TransformNode,
     heightField: MountainHeightField | null,
   ): void {
-    const specs = LEVEL_WATERFALLS[levelId];
+    const specs = LEVEL_WATERFALLS[levelId] ?? buildProceduralWaterfallsForLevel(levelId);
     if (!specs || specs.length === 0) return;
 
     const ribbonPos: number[] = [];
@@ -615,7 +619,7 @@ export class WaterfallsAndMudSystem {
     origin: Vec3,
     root: TransformNode,
   ): void {
-    const specs = LEVEL_MUD_ZONES[levelId];
+    const specs = LEVEL_MUD_ZONES[levelId] ?? buildProceduralMudZonesForLevel(levelId);
     if (!specs || specs.length === 0) return;
 
     const patchMatrices: Matrix[] = [];

@@ -4,6 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   EXTREME_MAPS_100,
   LEVELS,
+  buildProceduralHazardsForLevel,
+  buildProceduralMudZonesForLevel,
+  buildProceduralStructuresForLevel,
+  buildProceduralWaterfallsForLevel,
+  classifyRoadArchetype,
   getExtremeMapById,
   getExtremeMapNumber,
   getLevelById,
@@ -53,6 +58,25 @@ describe('v0.9.25 100 Extreme Hard Maps & Auto-Win Next-Map Progression', () => 
       const expected = EXTREME_MAPS_100[(i + 1) % 100];
       expect(next.id).toBe(expected.id);
     }
+  });
+
+  it('assigns all 6 real-world road geometry archetypes & unique structures/falls/mud/hazards to maps 13–100', () => {
+    const archetypes = new Set<string>();
+    const structSigs = new Set<string>();
+    for (const m of EXTREME_MAPS_100.slice(12)) {
+      archetypes.add(classifyRoadArchetype(m.id));
+      const structs = buildProceduralStructuresForLevel(m.id);
+      const falls = buildProceduralWaterfallsForLevel(m.id);
+      const mud = buildProceduralMudZonesForLevel(m.id);
+      const hz = buildProceduralHazardsForLevel(m.id);
+      expect(structs && structs.length >= 3).toBe(true);
+      expect(falls).not.toBeNull();
+      expect(mud && mud.length >= 2).toBe(true);
+      expect(hz && hz.length === 5).toBe(true);
+      structSigs.add(structs!.map((s) => `${s.type}:${s.segmentId}:${s.sNorm}`).join('|'));
+    }
+    expect(archetypes.size).toBe(6);
+    expect(structSigs.size).toBeGreaterThan(25);
   });
 
   it('wires auto-advance countdown UI and 100-map selector cleanly', () => {

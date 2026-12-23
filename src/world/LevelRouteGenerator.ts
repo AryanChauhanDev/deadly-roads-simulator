@@ -6,6 +6,7 @@ import type {
   SurfaceType,
   Vec3,
 } from '../schemas/index.ts';
+import { classifyRoadArchetype } from './ExtremeMaps100.ts';
 import { loadHimalayanRouteGraph } from './RoadGraphSampler.ts';
 
 /**
@@ -182,15 +183,44 @@ export function generateLevelRoadGraph(level: LevelSpec): RoadGraphSpec {
   // gorge twist so hairpins bite sharper without clipping the corridor.
   const twistScale = r.switchbackCycles >= 5 ? 0.18 : 0.0;
   const twistPhase = rng() * Math.PI * 2;
+  const isExtraExp = level.id.startsWith('exp-');
+  const arch = classifyRoadArchetype(level.id);
+  const hairpinBoost = isExtraExp
+    ? arch === 'zigzag-hairpin'
+      ? 1.42
+      : arch === 'window-tunnel-gorge'
+        ? 0.82
+        : 1.0
+    : 1.0;
+  const extraZigFreq = isExtraExp
+    ? arch === 'zigzag-hairpin'
+      ? 1.55
+      : arch === 'cliffhanger-shelf'
+        ? 1.22
+        : 1.0
+    : 1.0;
   const spineX = (t: number): number => {
     const envelope = smoothstep(0, 0.07, t) * (1 - 0.6 * smoothstep(0.9, 1, t));
+    const coreWave =
+      Math.sin(t * Math.PI * 2 * r.switchbackCycles * extraZigFreq + phase) *
+      r.lateralAmplitudeM * hairpinBoost * envelope;
+    const sharpHarmonic =
+      isExtraExp && arch === 'zigzag-hairpin'
+        ? Math.sin(t * Math.PI * 2 * r.switchbackCycles * extraZigFreq * 3 + phase) * (r.lateralAmplitudeM * 0.22) * envelope
+        : 0;
     return (
-      Math.sin(t * Math.PI * 2 * r.switchbackCycles + phase) * r.lateralAmplitudeM * envelope +
+      coreWave +
+      sharpHarmonic +
       Math.sin(t * Math.PI * 2 * r.switchbackCycles * 2.7 + wigglePhase) * r.wiggleAmplitudeM * envelope +
       Math.cos(t * Math.PI * 2 * (r.switchbackCycles * 0.5 + 1.2) + twistPhase) * (r.lateralAmplitudeM * twistScale) * envelope
     );
   };
-  const climbProfile = SURFACE_CLIMB_PROFILES[r.surfaceSet] ?? NODE_CLIMB;
+  const climbProfile =
+    isExtraExp && arch === 'technical-steps'
+      ? ([0, 0.09, 0.34, 0.44, 0.82, 1] as const)
+      : isExtraExp && arch === 'permafrost-mud-bog'
+        ? ([0, 0.1, 0.22, 0.46, 0.72, 1] as const)
+        : (SURFACE_CLIMB_PROFILES[r.surfaceSet] ?? NODE_CLIMB);
   const climbAt = (t: number): number => {
     for (let i = 0; i < NODE_T.length - 1; i++) {
       if (t <= NODE_T[i + 1]) {

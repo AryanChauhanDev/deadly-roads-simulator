@@ -8,6 +8,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { LevelId, RoadSample, Vec3 } from '../schemas/index.ts';
+import { buildProceduralStructuresForLevel, getExtremeMapById } from './ExtremeMaps100.ts';
 import type { FloatingOriginManager } from './FloatingOriginManager.ts';
 import { innerSideSign } from './HeroRouteDetail.ts';
 import type { MountainHeightField } from './MountainHeightField.ts';
@@ -956,8 +957,14 @@ export class BridgesAndTunnelsSystem {
     const root = new TransformNode(`m11-bridges-and-tunnels-${levelId}`, scene);
     this.root = root;
 
-    const specs = LEVEL_STRUCTURES[levelId] ?? LEVEL_STRUCTURES['himalayan-pass'];
-    const rockTint = LEVEL_ROCK_TINT[levelId] ?? [1, 1, 1];
+    const specs =
+      LEVEL_STRUCTURES[levelId] ??
+      buildProceduralStructuresForLevel(levelId) ??
+      LEVEL_STRUCTURES['himalayan-pass'];
+    const rockTint =
+      LEVEL_ROCK_TINT[levelId] ??
+      getExtremeMapById(levelId)?.palette.rockTint ??
+      [1, 1, 1];
 
     for (const spec of specs) {
       if (!roadGraph.getSegment(spec.segmentId)) continue;
