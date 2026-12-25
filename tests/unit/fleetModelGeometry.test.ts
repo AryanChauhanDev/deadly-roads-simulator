@@ -115,7 +115,8 @@ describe.each(FLEET_CATALOG.map((v) => [v.id, v] as const))('%s model', (_id, v:
       expect(parts(glb, `wheel_a${i}_${s}`).map(materialOf)).toContain('white')));
   });
 
-  it.runIf(v.category === 'bus')('hangs curtains and cloth behind the glass', () => {
+  // Curtains are bus interior trim; other categories have none to check.
+  if (v.category === 'bus') it('hangs curtains and cloth behind the glass', () => {
     const maxX = (name: string) => Math.max(0, ...parts(glb, 'body').filter((m) => materialOf(m) === name)
       .flatMap(triangles).filter((t) => {
         const y = (t[0].y + t[1].y + t[2].y) / 3; // below the roof rack, above the floor
@@ -125,7 +126,7 @@ describe.each(FLEET_CATALOG.map((v) => [v.id, v] as const))('%s model', (_id, v:
     expect(maxX('interior')).toBeLessThan(maxX('glass'));
   });
 
-  it.runIf(v.category !== 'tractor')('keeps tyres inside the body width', () => {
+  it('keeps tyres inside the declared overall width', () => {
     const xs = v.axles.flatMap((_a, i) => ['L', 'R'].flatMap((s) =>
       parts(glb, `wheel_a${i}_${s}`).filter((m) => materialOf(m) === 'tyre').flatMap(triangles).flat().map((p) => Math.abs(p.x))));
     expect(Math.max(...xs)).toBeLessThanOrEqual(v.widthM / 2 + 0.03);
