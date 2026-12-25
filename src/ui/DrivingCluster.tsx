@@ -3,73 +3,7 @@ import type { VehicleTelemetry } from '../schemas/index.ts';
 import { nominalTyreBar } from '../physics/TyreSystem.ts';
 import { COOLANT_CRITICAL_C, COOLANT_WARN_C } from '../physics/EngineThermalModel.ts';
 
-/* Instrument dials and warning lamps. Every value shown comes from telemetry. */
-
-const SWEEP_DEG = 240;
-const START_DEG = -120; // 0 is straight up, clockwise
-
-function point(deg: number, r: number): [number, number] {
-  const a = (deg * Math.PI) / 180;
-  return [60 + r * Math.sin(a), 60 - r * Math.cos(a)];
-}
-
-function arc(from: number, to: number, r: number): string {
-  const [x1, y1] = point(from, r);
-  const [x2, y2] = point(to, r);
-  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
-}
-
-export const Dial: React.FC<{
-  label: string;
-  unit: string;
-  value: number;
-  max: number;
-  majorStep: number;
-  /** Scale numbers are divided by this (1000 for a tachometer). */
-  tickDivisor?: number;
-  redlineFrom?: number;
-  testId?: string;
-}> = ({ label, unit, value, max, majorStep, tickDivisor = 1, redlineFrom, testId }) => {
-  const frac = Math.max(0, Math.min(1, value / max));
-  const deg = START_DEG + SWEEP_DEG * frac;
-  const ticks: number[] = [];
-  for (let v = 0; v <= max + 1e-6; v += majorStep / 2) ticks.push(v);
-  const red = redlineFrom !== undefined && value >= redlineFrom;
-  return (
-    <div className={`dr-dial${red ? ' is-red' : ''}`} role="meter" aria-label={label}
-      aria-valuemin={0} aria-valuemax={Math.round(max)} aria-valuenow={Math.round(value)}>
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="58" className="dr-dial-face" />
-        <path d={arc(START_DEG, START_DEG + SWEEP_DEG, 52)} className="dr-dial-track" />
-        {redlineFrom !== undefined && (
-          <path d={arc(START_DEG + SWEEP_DEG * (redlineFrom / max), START_DEG + SWEEP_DEG, 52)} className="dr-dial-redline" />
-        )}
-        {frac > 0.004 && <path d={arc(START_DEG, deg, 52)} className="dr-dial-value" />}
-        {ticks.map((v, i) => {
-          const d = START_DEG + SWEEP_DEG * (v / max);
-          const major = i % 2 === 0;
-          const [x1, y1] = point(d, 49);
-          const [x2, y2] = point(d, major ? 43 : 46);
-          const [tx, ty] = point(d, 35);
-          return (
-            <g key={v}>
-              <line x1={x1} y1={y1} x2={x2} y2={y2} className={major ? 'dr-dial-tick is-major' : 'dr-dial-tick'} />
-              {major && <text x={tx} y={ty} className="dr-dial-num">{Math.round(v / tickDivisor)}</text>}
-            </g>
-          );
-        })}
-        <g className="dr-dial-needle" style={{ transform: `rotate(${deg.toFixed(1)}deg)` }}>
-          <line x1="60" y1="68" x2="60" y2="14" />
-        </g>
-        <circle cx="60" cy="60" r="4" className="dr-dial-hub" />
-      </svg>
-      <div className="dr-dial-readout">
-        <span className="dr-dial-digits dr-mono" data-testid={testId}>{Math.round(value)}</span>
-        <span className="dr-dial-unit">{unit}</span>
-      </div>
-    </div>
-  );
-};
+/* Warning lamps shared by the desktop and touch HUDs. Every state comes from telemetry. */
 
 export interface TelltaleInput {
   fuelPct: number;

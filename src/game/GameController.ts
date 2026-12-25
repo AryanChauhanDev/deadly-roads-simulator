@@ -1967,13 +1967,16 @@ export class GameController {
       // framing the entire vehicle right-of-center clear of the left menu rail
       // with full bumper margin inside 16:9 desktop viewports.
       if (!snap) this.menuCameraPhase += safeDt * 0.28;
-      const sway = Math.sin(this.menuCameraPhase) * 0.14;
+      // Slow cinematic arc from the three-quarter view towards the flank and back.
+      const arc = Math.sin(this.menuCameraPhase * 0.3) * 0.32;
       const frontDist = Math.max(7.8, Math.min(13.2, framedLengthM * 1.03));
-      const sideDist = Math.max(5.8, Math.min(10.0, framedLengthM * 0.77)) + sway;
+      const sideDist = Math.max(5.8, Math.min(10.0, framedLengthM * 0.77));
+      const radius = Math.hypot(frontDist, sideDist);
+      const angle = Math.atan2(sideDist, frontDist) + arc;
       const heroHeight = bundle.category === 'bus' ? 2.8 : 2.45;
       desiredPos.copyFrom(rootPos)
-        .addInPlace(hForward.scaleToRef(frontDist, this.camTmpD))
-        .addInPlace(hRight.scaleToRef(sideDist, this.camTmpD));
+        .addInPlace(hForward.scaleToRef(Math.cos(angle) * radius, this.camTmpD))
+        .addInPlace(hRight.scaleToRef(Math.sin(angle) * radius, this.camTmpD));
       desiredPos.y = rootPos.y + heroHeight;
 
       const originOffset = this.originManager.getOriginOffset();
@@ -1995,10 +1998,11 @@ export class GameController {
 
       desiredLook.set(
         rootPos.x + screenLeftX * rightFrameOffsetM,
-        rootPos.y + (bundle.category === 'bus' ? 1.55 : 1.35),
+        rootPos.y + (bundle.category === 'bus' ? 1.55 : 1.35) - (viewAspect < 1 ? toVehLen * 0.2 : 0),
         rootPos.z + screenLeftZ * rightFrameOffsetM,
       );
-      targetFov = 0.78;
+      // Field of view is vertical, so portrait screens need a wider one to hold the whole rig.
+      targetFov = viewAspect < 1 ? 1.15 : 0.78;
       posRate = 7;
       lookRate = 9;
       shakeModeAmp = 0;

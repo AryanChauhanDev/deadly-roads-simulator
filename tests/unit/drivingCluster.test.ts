@@ -1,8 +1,9 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Dial, Telltales } from '../../src/ui/DrivingCluster.tsx';
+import { Telltales } from '../../src/ui/DrivingCluster.tsx';
 import { MobileTouchControls } from '../../src/ui/MobileTouchControls.tsx';
+import { moveFocus } from '../../src/ui/useMenuNavigation.ts';
 import { nominalTyreBar } from '../../src/physics/TyreSystem.ts';
 
 const calm = {
@@ -12,13 +13,6 @@ const calm = {
 const lit = (html: string) => [...html.matchAll(/data-lamp="([a-z]+)" data-state="(warn|danger)"/g)].map((m) => `${m[1]}:${m[2]}`);
 
 describe('driving cluster', () => {
-  it('draws a dial that reports its real value and range', () => {
-    const html = renderToStaticMarkup(React.createElement(Dial, { label: 'Speed', unit: 'km/h', value: 47.4, max: 140, majorStep: 20, testId: 'hud-speed-value' }));
-    expect(html).toContain('aria-valuenow="47"');
-    expect(html).toContain('aria-valuemax="140"');
-    expect(html).toContain('data-testid="hud-speed-value">47<');
-  });
-
   it('lights no lamp on a healthy vehicle', () => {
     expect(lit(renderToStaticMarkup(React.createElement(Telltales, calm)))).toEqual([]);
   });
@@ -44,5 +38,20 @@ describe('driving cluster', () => {
     } as never));
     expect(lit(html)).toEqual(['tyre:danger', 'engine:danger']);
     expect(html).not.toContain('app-version-touch');
+  });
+});
+
+describe('menu navigation', () => {
+  it('walks only visible, enabled buttons and wraps around', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<button id="a">a</button><button disabled>x</button><div hidden><button>h</button></div><button id="b">b</button>';
+    document.body.appendChild(root);
+    moveFocus(root, 1);
+    expect(document.activeElement?.id).toBe('a');
+    moveFocus(root, 1);
+    expect(document.activeElement?.id).toBe('b');
+    moveFocus(root, 1);
+    expect(document.activeElement?.id).toBe('a');
+    root.remove();
   });
 });

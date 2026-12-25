@@ -102,3 +102,30 @@ unmeasured unless `PERFORMANCE_REPORT.md` says otherwise.
 - The second clone and `muse/*` branches were not inspected for this audit.
 - The latest commits and regenerated fleet were not re-verified by running them.
 - Whether all commits are pushed was not checked.
+
+## Owner review, 2026-12-25
+
+The previous HUD (dial cluster) and the previous home screen are **NOT ACCEPTED**. A second redesign of both
+is in `docs/evidence/redesign/`; it is **not yet reviewed by the owner** and no milestone is complete.
+
+### Environment and vehicle deficiencies (owned by the environment and asset milestones)
+
+- Mountains are low-detail smooth surfaces; cliff faces show stretched, streaked textures.
+- Road texture repeats; no ruts, water or deforming mud visible.
+- Vehicle, trailer and cargo geometry is basic; materials lack wear and dirt.
+- Lighting is flat and very dark in shade (the menu only brightens the finished image); weak atmosphere.
+
+### UI work still open
+
+- Startup intro, loading, garage, world map, settings and pause screens are not redesigned.
+- No side-by-side comparison with the reference game: no in-game HUD reference image was obtained.
+- No gameplay recordings. Not measured at 1440p 16:9, on a real phone or with a physical gamepad.
+- HUD Functions menu has no gamepad navigation. No Multiplayer entry (the feature does not exist).
+- "New Expedition" picks a route and mode; a save-resetting New Game and Load Game do not exist.
+- Menu music is a synthesized placeholder, not a composed score.
+
+### Skipped tests
+
+All 150 are `it.runIf` cases in `tests/unit/fleetModelGeometry.test.ts` that do not apply to the vehicle:
+100 (curtain check, buses only, 150 minus 50) and 50 (tyre-inside-body check, skipped for tractors).
+No test was disabled to get a pass.

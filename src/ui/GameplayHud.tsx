@@ -23,7 +23,7 @@ import { APP_VERSION } from '../version.ts';
 import { isRegionComplete } from '../game/regionTransition.ts';
 import { nominalTyreBar } from '../physics/TyreSystem.ts';
 import { Minimap } from './Minimap.tsx';
-import { Dial, Telltales, telltaleInput } from './DrivingCluster.tsx';
+import { Telltales, telltaleInput } from './DrivingCluster.tsx';
 import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import { playUiSound } from '../audio/UiAudioSystem.ts';
 import {
@@ -35,16 +35,13 @@ import {
   type HudPreferences,
 } from './hudPreferences.ts';
 import {
-  IconAudio,
   IconCamera,
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
   IconChevronUp,
-  IconGarage,
   IconHazard,
   IconMenu,
-  IconSettings,
 } from './Icons.tsx';
 
 export interface GameplayHudProps {
@@ -198,6 +195,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   const [lang] = useAppLanguage(language);
   const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
   const [keyBindings, setKeyBindings] = useState<KeyBindingMap>(loadKeyBindings);
+  const [fnOpen, setFnOpen] = useState(false);
 
   useEffect(() => {
     const syncPrefs = () => setHudPrefs(loadHudPreferences());
@@ -255,7 +253,6 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   const cliffDanger = cliffDist < 0.7;
   const cliffWarn = !cliffDanger && cliffDist < 1.5;
   const cliffStateClass = cliffDanger ? 'danger' : cliffWarn ? 'warn' : '';
-  const cliffBarPct = Math.max(0, Math.min(100, (cliffDist / 3.0) * 100));
 
   const redlineRpm = vehicleSpec?.redlineRpm ?? 2500;
   const speedDisplay = formatSpeedValue(vehicle.speedKmh, hudPrefs.speedUnit);
@@ -266,8 +263,6 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   const devMode = isDetailed || devInspectorOpen
     || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('dev'));
   const nominalBar = nominalTyreBar(vehicleSpec?.category ?? 'truck');
-  const speedMax = hudPrefs.speedUnit === 'mph' ? 90 : 140;
-  const InstrumentPanel = isCab ? 'details' : 'div';
 
   const visibleAlerts = recentAlerts.slice(-2).reverse();
 
@@ -299,253 +294,200 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   const doorsCap = getActionCapability('toggle_doors', vehicleSpec ?? null, vehicle.speedKmh);
   const isBus = vehicleSpec?.category === 'bus';
 
+  const maxGear = vehicleSpec?.forwardGearRatios.length ?? 6;
+  const gearStrip = [-1, 0, ...Array.from({ length: maxGear }, (_, i) => i + 1)];
+  const danger = cliffDanger || Math.abs(vehicle.rollDeg) > 25 || Math.abs(vehicle.pitchDeg) > 32;
+  const winchReady = Boolean(tacticalStatus?.winchActive || tacticalStatus?.winchAvailable);
+  const bars = [
+    ['gauge-fuel', t('hud.fuel', lang), vehicle.fuelPct, `${Math.round(vehicle.fuelPct)}%`, vehicle.fuelPct < 20],
+    ['gauge-body', 'Body', vehicle.damage.overallPct, `${Math.round(vehicle.damage.overallPct)}%`, vehicle.damage.overallPct < 45],
+    ['gauge-coolant', 'Engine', vehicle.coolantTempC === undefined ? null : ((vehicle.coolantTempC - 40) / 90) * 100, `${Math.round(vehicle.coolantTempC ?? 0)}°C`, (vehicle.coolantTempC ?? 0) > 105],
+    ['gauge-tyre', 'Tyres', worstTyre ? (worstTyre.pressureBar / (nominalBar * 1.125)) * 100 : null, worstTyre?.flat ? 'FLAT' : `${worstTyre?.pressureBar.toFixed(1)} bar`, Boolean(worstTyre?.leaking)],
+  ] as const;
+  const fnButton = (label: string) => (
+    <button type="button" className="dr-hud-round" data-testid="hud-functions-btn" aria-expanded={fnOpen}
+      onClick={() => { playUiSound('click'); setFnOpen((v) => !v); }}>{label}</button>
+  );
+
   return (
     <div
       className={`dr-hud-layer dr-hud-profile-${hudPrefs.profile} ${touchControlsActive ? 'dr-hud-touch-active' : ''} ${rootClass} ${isCab ? `dr-hud-cab dr-hud-cab-${vehicle.driveHand.toLowerCase()}` : ''}`}
       style={uiScaleStyle}
       data-testid="gameplay-hud"
     >
-      {/* Top Row: Compact Route Telemetry (left) + Streamlined Actions (right) */}
       <div className="dr-hud-top-row">
-        <div className="dr-hud-telemetry-bar" aria-label="Route and Hazard Telemetry">
-          <div className="dr-hud-metric dr-hud-metric-route">
-            <span className="dr-hud-metric-label">Route</span>
-            <span className="dr-hud-metric-value" data-testid="hud-mission-title">
-              {missionTitle}
+        <div className="dr-obj dr-hud-telemetry-bar" aria-label="Objective">
+          <span className="dr-obj-title" data-testid="hud-mission-title">{missionTitle}</span>
+          <span className="dr-obj-stop" data-testid="hud-next-stop">
+            <span className="dr-next-stop-name">{nextStopName ?? 'Corridor'}</span>
+            <span className="dr-next-stop-dist dr-mono"> · {formatDistanceByUnit(nextStopDistanceM, hudPrefs.speedUnit)}</span>
+          </span>
+          {(cliffDanger || cliffWarn) && (
+            <span className={`dr-obj-cliff ${cliffStateClass}`} data-testid="hud-cliff-bar">
+              {t('hud.cliffDist', lang)} {cliffFall ? 'OVER EDGE' : `${cliffDist.toFixed(2)} m`}
             </span>
-          </div>
-
-          <div className="dr-hud-divider" />
-
-          <div className="dr-hud-metric dr-hud-metric-stop">
-            <span className="dr-hud-metric-label">{t('hud.nextStop', lang)}</span>
-            <span className="dr-hud-metric-value dr-hud-stop-value" data-testid="hud-next-stop">
-              <span className="dr-next-stop-name">{nextStopName ?? 'Corridor'}</span>
-              <span className="dr-next-stop-dist dr-mono">
-                · {formatDistanceByUnit(nextStopDistanceM, hudPrefs.speedUnit)}
-              </span>
-            </span>
-          </div>
-
-          {!isMinimal && (
-            <>
-              <div className="dr-hud-divider dr-hud-secondary" />
-              <div className="dr-hud-metric dr-hud-secondary">
-                <span className="dr-hud-metric-label">
-                  Elevation
-                </span>
-                <span className="dr-hud-metric-value dr-mono" data-testid="hud-altitude">
-                  {Math.round(resolvedAltitudeM).toLocaleString()} m
-                </span>
-              </div>
-              <div className="dr-hud-metric dr-hud-secondary">
-                <span className="dr-hud-metric-label">{t('hud.grade', lang)}</span>
-                <span className="dr-hud-metric-value dr-mono" data-testid="hud-gradient">
-                  {gradientPct >= 0 ? `+${gradientPct.toFixed(1)}` : gradientPct.toFixed(1)}%
-                </span>
-              </div>
-              <div className="dr-hud-divider dr-hud-secondary" />
-              <div className="dr-hud-metric dr-hud-secondary">
-                <span className="dr-hud-metric-label">Conditions</span>
-                <span className="dr-hud-metric-value dr-mono" data-testid="hud-weather-time">
-                  {WEATHER_LABELS[weather.id]}
-                  {weather.temperatureC !== undefined ? ` ${weather.temperatureC.toFixed(0)}°C` : ''} · {formatClock24h(weather.timeOfDayHours)}
-                </span>
-              </div>
-            </>
           )}
-
-          <div className="dr-hud-divider" />
-
-          <div
-            className={`dr-cliff-box ${cliffStateClass}`}
-            data-testid="hud-cliff-bar"
-            aria-label="Cliff Edge Distance"
-          >
-            <div className="dr-cliff-header">
-              <span className="dr-cliff-label">{t('hud.cliffDist', lang)}</span>
-              <span className="dr-cliff-value dr-mono">
-                {cliffFall ? 'OVER EDGE' : `${cliffDist.toFixed(2)} m`}
-              </span>
-            </div>
-            <div
-              className="dr-cliff-track"
-              role="progressbar"
-              aria-label="Cliff edge distance"
-              aria-valuenow={Math.round(cliffBarPct)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div className="dr-cliff-fill" style={{ width: `${cliffBarPct}%` }} />
-            </div>
-          </div>
-
-          {hudPrefs.showFps && (
-            <>
-              <div className="dr-hud-divider" />
-              <div className="dr-hud-metric dr-hud-metric-telemetry">
-                <span className="dr-hud-metric-label">{devMode ? `Telemetry · ${APP_VERSION}` : 'Frame rate'}</span>
-                <span className="dr-hud-fps" data-testid="hud-fps-badge">
-                  {performance.frameGeneration?.active
-                    ? `${performance.frameGeneration.presentedFps.toFixed(performance.frameGeneration.presentedFps < 10 ? 1 : 0)} pres · ${performance.frameGeneration.renderedFps.toFixed(performance.frameGeneration.renderedFps < 10 ? 1 : 0)} ren`
-                    : `${performance.fps.toFixed(performance.fps < 10 ? 1 : 0)} FPS`}{devMode ? ` · ${backendLabel}` : ''}
-                  {isDetailed ? ` · ${performance.drawCalls} dc` : ''}
-                </span>
-              </div>
-            </>
+          {(hudPrefs.showFps || devMode) && (
+            <span className="dr-obj-fps dr-mono" data-testid="hud-fps-badge">
+              {performance.frameGeneration?.active
+                ? `${performance.frameGeneration.presentedFps.toFixed(0)} pres · ${performance.frameGeneration.renderedFps.toFixed(0)} ren`
+                : `${performance.fps.toFixed(0)} FPS`}
+              {devMode ? ` · ${backendLabel} · ${APP_VERSION} · ${performance.drawCalls} dc` : ''}
+            </span>
           )}
         </div>
 
-        <div className="dr-hud-quick-actions" aria-label="HUD Quick Actions">
+        <div className="dr-nav dr-hud-quick-actions" aria-label="Navigation">
+          {!isMinimal && minimap && (
+            <Minimap minimap={minimap} vehicleWorldPos={playerPose.worldPos} nextStopName={nextStopName} onClick={onOpenWorldMap} />
+          )}
+          <div className="dr-nav-buttons">
+            <button type="button" className="dr-hud-round" data-testid="hud-camera-btn" onClick={onCycleCamera} title={`Cycle Camera (${k('cycle_camera')})`}>
+              <IconCamera size={14} /> {CAMERA_LABELS[snapshot.cameraMode]}
+            </button>
+            {fnButton('Functions')}
+            <button type="button" className="dr-hud-round" data-testid="hud-menu-btn" onClick={onOpenMenu} title="Pause / Menu (Esc)" aria-label="Menu">
+              <IconMenu size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="dr-fn-panel" data-testid="hud-functions-panel" aria-label="Vehicle functions" hidden={!fnOpen}>
+        <div className="dr-fn-head">
+          <span>{vehicleSpec ? `${vehicleSpec.brand} ${vehicleSpec.name}` : vehicle.vehicleId}</span>
+          <span className="dr-mono" data-testid="hud-weather-time">
+            <span data-testid="hud-altitude">{Math.round(resolvedAltitudeM).toLocaleString()} m</span> · <span data-testid="hud-gradient">{gradientPct >= 0 ? '+' : ''}{gradientPct.toFixed(1)}%</span> · {WEATHER_LABELS[weather.id]}{weather.temperatureC !== undefined ? ` ${weather.temperatureC.toFixed(0)}°C` : ''} · {formatClock24h(weather.timeOfDayHours)}
+          </span>
+        </div>
+        <div className="dr-fn-grid">
           {onToggleQuickWinch && (
-            <button
-              type="button"
-              className={`dr-hud-icon-btn dr-winch-btn${tacticalStatus?.winchActive ? ' is-active' : tacticalStatus?.winchAvailable ? ' is-ready' : ''}`}
-              data-testid="btn-quick-winch"
-              disabled={!tacticalStatus?.winchActive && !tacticalStatus?.winchAvailable}
-              onClick={() => {
-                playUiSound('click');
-                onToggleQuickWinch();
-              }}
-              title="Quick Winch (Shift+W)"
-            >
-              <span>
-                {tacticalStatus?.winchActive
-                  ? `WINCH ${tacticalStatus.winchRemainingS.toFixed(1)}s`
+            <button type="button" className={`dr-fn${tacticalStatus?.winchActive ? ' on' : ''}`} data-testid="btn-quick-winch" disabled={!winchReady} title="Quick Winch (Shift+W)"
+              onClick={() => { playUiSound('click'); onToggleQuickWinch(); }}>
+              {tacticalStatus?.winchActive
+                  ? `Winch ${tacticalStatus.winchRemainingS.toFixed(1)}s`
                   : tacticalStatus?.winchCooldownS && tacticalStatus.winchCooldownS > 0
-                    ? `WINCH ${tacticalStatus.winchCooldownS.toFixed(0)}s`
+                    ? `Winch ${tacticalStatus.winchCooldownS.toFixed(0)}s`
                     : tacticalStatus?.winchAvailable
-                      ? `WINCH ${Math.round(tacticalStatus.winchAnchorDistM)}m`
-                      : 'WINCH'}
-              </span>
+                      ? `Winch · anchor ${Math.round(tacticalStatus.winchAnchorDistM)} m`
+                      : 'Winch · no anchor'}
             </button>
           )}
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-camera-btn"
-            onClick={onCycleCamera}
-            title={`Cycle Camera (${k('cycle_camera')})`}
-          >
-            <IconCamera size={14} />
-            <span>{CAMERA_LABELS[snapshot.cameraMode]}</span>
-          </button>
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-garage-btn"
-            onClick={() => {
-              playUiSound('click');
-              onOpenGarage();
-            }}
-            title="Fleet Garage"
-          >
-            <IconGarage size={14} />
-            <span>{t('menu.garage', lang)}</span>
-          </button>
-          {onOpenWorldMap && (
-            <button
-              type="button"
-              className="dr-hud-icon-btn"
-              data-testid="hud-map-btn"
-              onClick={() => {
-                playUiSound('click');
-                onOpenWorldMap();
-              }}
-              title="World Map (M)"
-            >
-              <span>{t('hud.openMap', lang)}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-settings-btn"
-            onClick={() => {
-              playUiSound('click');
-              onOpenSettings();
-            }}
-            title="Settings"
-          >
-            <IconSettings size={14} />
-            <span>{t('menu.settings', lang)}</span>
-          </button>
-          {onOpenPhotoMode && (
-            <button
-              type="button"
-              className="dr-hud-icon-btn"
-              data-testid="hud-photo-btn"
-              onClick={onOpenPhotoMode}
-              title={`Photo mode (${k('photo_mode')})`}
-            >
-              Photo
-            </button>
-          )}
-          <button
-            type="button"
-            className={`dr-hud-icon-btn ${audioMuted ? 'active' : ''}`}
-            data-testid="hud-mute-btn"
-            aria-pressed={audioMuted}
-            onClick={onToggleAudioMute}
-            title="Toggle Audio Mute"
-          >
-            <IconAudio muted={audioMuted} size={14} />
-            <span>{audioMuted ? 'Muted' : 'Audio'}</span>
-          </button>
-          {graphicsPreset && onCycleGraphicsPreset && (
-            <button
-              type="button"
-              className="dr-hud-icon-btn"
-              data-testid="hud-quality-btn"
-              onClick={onCycleGraphicsPreset}
-              title="Cycle graphics quality preset"
-            >
-              {graphicsPreset}
-            </button>
-          )}
-          <button
-            type="button"
-            className="dr-hud-icon-btn"
-            data-testid="hud-hide-btn"
-            onClick={onToggleHudHidden}
-            title={`Hide HUD (${k('toggle_hud')})`}
-          >
-            Hide
-          </button>
-          {devMode && (
-            <button
-            type="button"
-            className={`dr-hud-icon-btn ${devInspectorOpen ? 'active' : ''}`}
-            data-testid="hud-inspector-btn"
-            aria-pressed={devInspectorOpen}
-            onClick={onToggleDevInspector}
-            title={`Developer Inspector (${k('toggle_dev_inspector')})`}
-            >
-            QA
-          </button>
-          )}
-          {onOpenRecovery &&
-            (cliffDanger || Math.abs(vehicle.rollDeg) > 25 || Math.abs(vehicle.pitchDeg) > 32) && (
-              <button
-                type="button"
-                className="dr-hud-icon-btn"
-                data-testid="hud-recovery-btn"
-                onClick={onOpenRecovery}
-                title="Recovery Options (R)"
-              >
-                Rescue
-              </button>
-            )}
-          <button
-            type="button"
-            className="dr-hud-icon-btn dr-hud-menu-primary"
-            data-testid="hud-menu-btn"
-            onClick={onOpenMenu}
-            title="Pause / Menu (Esc)"
-          >
-            <IconMenu size={14} />
-            <span>Menu</span>
-          </button>
+<button
+                  type="button"
+                  className={`dr-pill ${vehicle.headlights ? 'on' : ''}`}
+                  data-testid="pill-lights"
+                  aria-pressed={vehicle.headlights}
+                  aria-label={`Headlights (${k('toggle_headlights')})`}
+                  title={`Headlights (${k('toggle_headlights')})`}
+                  onClick={onToggleHeadlights}
+                >
+                  Lights
+                </button>
+<button
+                  type="button"
+                  className={`dr-pill ${vehicle.wipersActive ? 'on' : ''}`}
+                  data-testid="pill-wipers"
+                  aria-pressed={vehicle.wipersActive}
+                  aria-label={`Wipers (${k('toggle_wipers')})`}
+                  title={`Wipers (${k('toggle_wipers')})`}
+                  onClick={onToggleWipers}
+                >
+                  Wipers
+                </button>
+{onSignalLeft && (
+<button
+                    type="button"
+                    className={`dr-pill ${vehicle.turnSignal === 'left' ? 'on' : ''}`}
+                    data-testid="pill-signal-left"
+                    aria-pressed={vehicle.turnSignal === 'left'}
+                    aria-label={`Left indicator (${k('signal_left')})`}
+                    title={`Left turn signal (${k('signal_left')})`}
+                    onClick={onSignalLeft}
+                  >
+                    <IconChevronLeft size={12} /> Left signal
+                  </button>
+)}
+{onSignalRight && (
+<button
+                    type="button"
+                    className={`dr-pill ${vehicle.turnSignal === 'right' ? 'on' : ''}`}
+                    data-testid="pill-signal-right"
+                    aria-pressed={vehicle.turnSignal === 'right'}
+                    aria-label={`Right indicator (${k('signal_right')})`}
+                    title={`Right turn signal (${k('signal_right')})`}
+                    onClick={onSignalRight}
+                  >
+                    Right signal <IconChevronRight size={12} />
+                  </button>
+)}
+{onToggleHazards && (
+<button
+                    type="button"
+                    className={`dr-pill ${vehicle.hazardLights ? 'danger-on' : ''}`}
+                    data-testid="pill-hazards"
+                    aria-pressed={vehicle.hazardLights}
+                    aria-label={`Hazard flashers (${k('toggle_hazards')})`}
+                    title={`Hazard flashers (${k('toggle_hazards')})`}
+                    onClick={onToggleHazards}
+                  >
+                    Hazards
+                  </button>
+)}
+<button
+                  type="button"
+                  className={`dr-pill ${vehicle.retarderActive ? 'on' : ''}`}
+                  data-testid="pill-retarder"
+                  aria-pressed={vehicle.retarderActive}
+                  aria-label={`Retarder (${k('toggle_retarder')})`}
+                  title={`Retarder (${k('toggle_retarder')})`}
+                  onClick={onToggleRetarder}
+                >
+                  Retarder
+                </button>
+{isBus && (
+<button
+                    type="button"
+                    className={`dr-pill ${vehicle.doorsOpen ? 'on' : ''}`}
+                    data-testid="pill-doors"
+                    aria-pressed={vehicle.doorsOpen}
+                    disabled={!doorsCap.available}
+                    aria-label={`Bus doors (${k('toggle_doors')})`}
+                    title={doorsCap.available ? `Toggle bus doors (${k('toggle_doors')})` : doorsCap.reason}
+                    onClick={onToggleDoors}
+                  >
+                    Doors
+                  </button>
+)}
+<button
+                  type="button"
+                  className="dr-pill on"
+                  data-testid="pill-drive-hand"
+                  aria-label={`Drive hand ${vehicle.driveHand}, toggle (${k('toggle_drive_hand')})`}
+                  title={`Toggle drive hand (${k('toggle_drive_hand')})`}
+                  onClick={onToggleDriveHand}
+                >
+                  Driver side: {vehicle.driveHand}
+                </button>
+<button type="button" className="dr-fn" data-testid="hud-garage-btn" title="Fleet Garage" onClick={() => { playUiSound('click'); setFnOpen(false); onOpenGarage(); }}>{t('menu.garage', lang)}</button>
+{onOpenWorldMap && (
+<button type="button" className="dr-fn" data-testid="hud-map-btn" title="World Map (M)" onClick={() => { playUiSound('click'); setFnOpen(false); onOpenWorldMap(); }}>{t('hud.openMap', lang)}</button>
+)}
+<button type="button" className="dr-fn" data-testid="hud-settings-btn" title="Settings" onClick={() => { playUiSound('click'); setFnOpen(false); onOpenSettings(); }}>{t('menu.settings', lang)}</button>
+{onOpenPhotoMode && (
+<button type="button" className="dr-fn" data-testid="hud-photo-btn" title={`Photo mode (${k('photo_mode')})`} onClick={() => { playUiSound('click'); setFnOpen(false); onOpenPhotoMode(); }}>Photo</button>
+)}
+<button type="button" className="dr-fn" data-testid="hud-mute-btn" title="Toggle Audio Mute" aria-pressed={audioMuted} onClick={() => { playUiSound('click'); setFnOpen(false); onToggleAudioMute(); }}>{audioMuted ? 'Sound off' : 'Sound on'}</button>
+{graphicsPreset && onCycleGraphicsPreset && (
+<button type="button" className="dr-fn" data-testid="hud-quality-btn" onClick={onCycleGraphicsPreset} title="Cycle graphics quality preset">Graphics: {graphicsPreset}</button>
+)}
+<button type="button" className="dr-fn" data-testid="hud-hide-btn" title={`Hide HUD (${k('toggle_hud')})`} onClick={() => { playUiSound('click'); setFnOpen(false); onToggleHudHidden(); }}>Hide HUD</button>
+{onOpenRecovery && (
+<button type="button" className="dr-fn" data-testid="hud-recovery-menu-btn" title="Recovery Options (R)" onClick={() => { playUiSound('click'); setFnOpen(false); onOpenRecovery(); }}>Recovery</button>
+)}
+{devMode && (
+<button type="button" className="dr-fn" data-testid="hud-inspector-btn" title={`Developer Inspector (${k('toggle_dev_inspector')})`} aria-pressed={devInspectorOpen} onClick={() => { playUiSound('click'); setFnOpen(false); onToggleDevInspector(); }}>Developer inspector</button>
+)}
         </div>
       </div>
 
@@ -647,18 +589,9 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
         )}
       </div>
 
-      {/* Middle Row: Left Mission / Radio Feed */}
       <div className="dr-hud-middle-row">
         <div className="dr-hud-left-feed">
-          {!isMinimal && minimap && (
-            <Minimap
-              minimap={minimap}
-              vehicleWorldPos={playerPose.worldPos}
-              nextStopName={nextStopName}
-              onClick={onOpenWorldMap}
-            />
-          )}
-          {gamepadConnected && !isMinimal && (
+          {gamepadConnected && devMode && (
             <div className="dr-gamepad-prompts" data-testid="hud-gamepad-prompts">
               <span className="dr-badge dr-badge-success">Gamepad</span>
               <span>Stick steer · RT gas · LT brake · B park · Y cam · LB/RB gear · D-pad lights/signals</span>
@@ -833,117 +766,66 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
               </div>
             </div>
           )}
-
-          {!isMinimal && visibleAlerts.length > 0 && (
-            <div className="dr-alert-list" aria-label="Dispatcher and Co-Driver Alerts" aria-live="polite">
-              {visibleAlerts.map((alert) => (
-                <div
-                  key={alert.id}
-                  className={`dr-alert-item ${alert.severity}`}
-                  data-testid="hud-alert-item"
-                >
-                  <div className="dr-alert-speaker">{alert.speaker}</div>
-                  <div>{alert.message}</div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Bottom Row: Desktop Instrument Cluster (hidden on coarse touch where MobileTouchControls renders the centered compact cluster) */}
       <div className="dr-hud-bottom-row">
-        <InstrumentPanel
-          key={isCab ? 'cab-controls' : 'driving-controls'}
-          className={isCab ? 'dr-cab-controls' : 'dr-driving-controls'}
-          data-testid={isCab ? 'cab-controls' : undefined}
-        >
-          {isCab && <summary className="dr-btn dr-cab-controls-toggle">Vehicle controls</summary>}
-          <div className="dr-cluster" aria-label="Vehicle Instrument Cluster">
-            <div className="dr-cluster-vehicle">
-              <span className="dr-cluster-vehicle-name">
-                {vehicleSpec ? `${vehicleSpec.brand} ${vehicleSpec.name}` : vehicle.vehicleId}
-              </span>
-              <span className="dr-cluster-vehicle-meta">
-                {vehicle.driveHand}
-                {vehicleSpec ? ` · ${vehicleSpec.drivetrain}` : ''}
-              </span>
+        <div className="dr-cond" aria-label="Vehicle condition">
+          <Telltales {...telltaleInput(vehicle, vehicleSpec?.category ?? 'truck')} />
+          {!isCab && bars.map(([id, label, pct, text, bad]) => pct === null ? null : (
+            <div className={`dr-cond-row${bad ? ' is-bad' : ''}`} data-testid={id} key={id}>
+              <span className="dr-cond-label">{label}</span>
+              <span className="dr-cond-bar"><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></span>
+              <span className="dr-cond-val dr-mono">{text}</span>
             </div>
+          ))}
+        </div>
 
-            <div className="dr-cluster-primary">
-              <Dial
-                label="Speed"
-                unit={speedUnitLabel}
-                value={Number(speedDisplay)}
-                max={speedMax}
-                majorStep={speedMax === 90 ? 15 : 20}
-                testId="hud-speed-value"
-              />
-              <div className="dr-gear-group">
-                {onGearDown && (
-                  <button
-                    type="button"
-                    className="dr-gear-step-btn"
-                    data-testid="hud-gear-down"
-                    aria-label={`Shift gear down (${k('gear_down')})`}
-                    title={`Shift down (${k('gear_down')})`}
-                    onClick={onGearDown}
-                  >
-                    <IconChevronDown size={12} />
-                  </button>
-                )}
-                <div className="dr-gear-box dr-mono" data-testid="hud-gear-value" title="Current Gear">
-                  {formatGear(vehicle.gear)}
-                </div>
-                {onGearUp && (
-                  <button
-                    type="button"
-                    className="dr-gear-step-btn"
-                    data-testid="hud-gear-up"
-                    aria-label={`Shift gear up (${k('gear_up')})`}
-                    title={`Shift up (${k('gear_up')})`}
-                    onClick={onGearUp}
-                  >
-                    <IconChevronUp size={12} />
-                  </button>
-                )}
+        {!isMinimal && visibleAlerts.length > 0 && (
+          <div className="dr-radio" aria-label="Dispatcher and Co-Driver Alerts" aria-live="polite">
+            {visibleAlerts.slice(0, 1).map((alert) => (
+              <div key={alert.id} className={`dr-radio-line ${alert.severity}`} data-testid="hud-alert-item">
+                <strong>{alert.speaker}</strong> {alert.message}
               </div>
-              <Dial
-                label="Engine RPM"
-                unit="rpm"
-                value={vehicle.rpm}
-                max={Math.ceil((redlineRpm + 300) / 500) * 500}
-                majorStep={500}
-                tickDivisor={100}
-                redlineFrom={redlineRpm * 0.92}
-                testId="hud-rpm-value"
-              />
-            </div>
+            ))}
+          </div>
+        )}
 
-            <Telltales {...telltaleInput(vehicle, vehicleSpec?.category ?? 'truck')} />
-
-            {!isMinimal && (
-              <div className="dr-cluster-gauges">
-                {([
-                  ['gauge-fuel', t('hud.fuel', lang), vehicle.fuelPct, `${Math.round(vehicle.fuelPct)}%`],
-                  ['gauge-coolant', 'Temp', vehicle.coolantTempC === undefined ? null : ((vehicle.coolantTempC - 40) / 90) * 100, `${Math.round(vehicle.coolantTempC ?? 0)}°C`],
-                  ['gauge-tyre', 'Tyre', worstTyre ? (worstTyre.pressureBar / (nominalBar * 1.125)) * 100 : null, worstTyre?.flat ? 'FLAT' : `${worstTyre?.pressureBar.toFixed(1)} bar`],
-                  ['gauge-brake', 'Brake', vehicle.brakeHeatPct, `${Math.round(vehicle.brakeHeatPct)}%`],
-                  ['gauge-air', t('hud.airPressure', lang), (vehicle.airPressurePsi / 130) * 100, `${Math.round(vehicle.airPressurePsi)}`],
-                  ['gauge-body', 'Body', vehicle.damage.overallPct, `${Math.round(vehicle.damage.overallPct)}%`],
-                ] as const).map(([id, label, pct, text]) => pct === null ? null : (
-                  <div className="dr-mini-gauge" data-testid={id} key={id}>
-                    <span className="dr-mini-gauge-label">{label}</span>
-                    <span className="dr-mini-gauge-val dr-mono">{text}</span>
-                    <span className="dr-mini-bar"><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></span>
-                  </div>
-                ))}
-              </div>
+        <div className="dr-drive" aria-label="Drive controls">
+          {winchReady && onToggleQuickWinch && (
+            <button type="button" className="dr-drive-context" onClick={onToggleQuickWinch}>{tacticalStatus?.winchActive
+                  ? `Winch ${tacticalStatus.winchRemainingS.toFixed(1)}s`
+                  : tacticalStatus?.winchCooldownS && tacticalStatus.winchCooldownS > 0
+                    ? `Winch ${tacticalStatus.winchCooldownS.toFixed(0)}s`
+                    : tacticalStatus?.winchAvailable
+                      ? `Winch · anchor ${Math.round(tacticalStatus.winchAnchorDistM)} m`
+                      : 'Winch · no anchor'}</button>
+          )}
+          {danger && onOpenRecovery && (
+            <button type="button" className="dr-drive-context is-danger" data-testid="hud-recovery-btn" onClick={onOpenRecovery} title="Recovery Options (R)">Rescue</button>
+          )}
+          <div className="dr-drive-readout">
+            <span className="dr-drive-speed dr-mono" data-testid="hud-speed-value">{speedDisplay}</span>
+            <span className="dr-drive-unit">{speedUnitLabel}</span>
+          </div>
+          <div className="dr-drive-rpm" role="meter" aria-label="Engine RPM" aria-valuemin={0} aria-valuemax={redlineRpm} aria-valuenow={Math.round(vehicle.rpm)} data-testid="hud-rpm-value">
+            <span className={vehicle.rpm > redlineRpm * 0.92 ? 'is-red' : ''} style={{ width: `${Math.max(0, Math.min(100, (vehicle.rpm / redlineRpm) * 100))}%` }} />
+          </div>
+          <div className="dr-gearbox">
+            {onGearDown && (
+              <button type="button" className="dr-gear-step-btn" data-testid="hud-gear-down" aria-label={`Shift gear down (${k('gear_down')})`} onClick={onGearDown}><IconChevronDown size={12} /></button>
             )}
-
-            {!isMinimal && (
-              <div className="dr-pill-grid" aria-label="Drivetrain and Cabin Controls">
-                <button
+            <ol className="dr-gear-strip" aria-label="Gear">
+              {gearStrip.map((g) => (
+                <li key={g} className={g === vehicle.gear ? 'is-current' : ''} data-testid={g === vehicle.gear ? 'hud-gear-value' : undefined}>{formatGear(g)}</li>
+              ))}
+            </ol>
+            {onGearUp && (
+              <button type="button" className="dr-gear-step-btn" data-testid="hud-gear-up" aria-label={`Shift gear up (${k('gear_up')})`} onClick={onGearUp}><IconChevronUp size={12} /></button>
+            )}
+          </div>
+          <div className="dr-drivetrain">
+<button
                   type="button"
                   className={`dr-pill ${vehicle.lowRange ? 'on' : ''}`}
                   data-testid="pill-low-range"
@@ -954,7 +836,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                 >
                   4L
                 </button>
-                <button
+<button
                   type="button"
                   className={`dr-pill ${vehicle.diffLock ? 'on' : ''}`}
                   data-testid="pill-diff-lock"
@@ -965,7 +847,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                 >
                   DIFF
                 </button>
-                <button
+<button
                   type="button"
                   className={`dr-pill ${vehicle.awdEngaged ? 'on' : ''}`}
                   data-testid="pill-awd"
@@ -977,18 +859,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                 >
                   AWD
                 </button>
-                <button
-                  type="button"
-                  className={`dr-pill ${vehicle.retarderActive ? 'on' : ''}`}
-                  data-testid="pill-retarder"
-                  aria-pressed={vehicle.retarderActive}
-                  aria-label={`Retarder (${k('toggle_retarder')})`}
-                  title={`Retarder (${k('toggle_retarder')})`}
-                  onClick={onToggleRetarder}
-                >
-                  RET
-                </button>
-                <button
+<button
                   type="button"
                   className={`dr-pill ${vehicle.handbrake ? 'danger-on' : ''}`}
                   data-testid="pill-handbrake"
@@ -999,95 +870,8 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                 >
                   PARK
                 </button>
-                <button
-                  type="button"
-                  className={`dr-pill ${vehicle.headlights ? 'on' : ''}`}
-                  data-testid="pill-lights"
-                  aria-pressed={vehicle.headlights}
-                  aria-label={`Headlights (${k('toggle_headlights')})`}
-                  title={`Headlights (${k('toggle_headlights')})`}
-                  onClick={onToggleHeadlights}
-                >
-                  LIGHTS
-                </button>
-                <button
-                  type="button"
-                  className={`dr-pill ${vehicle.wipersActive ? 'on' : ''}`}
-                  data-testid="pill-wipers"
-                  aria-pressed={vehicle.wipersActive}
-                  aria-label={`Wipers (${k('toggle_wipers')})`}
-                  title={`Wipers (${k('toggle_wipers')})`}
-                  onClick={onToggleWipers}
-                >
-                  WIPERS
-                </button>
-                {onSignalLeft && (
-                  <button
-                    type="button"
-                    className={`dr-pill ${vehicle.turnSignal === 'left' ? 'on' : ''}`}
-                    data-testid="pill-signal-left"
-                    aria-pressed={vehicle.turnSignal === 'left'}
-                    aria-label={`Left indicator (${k('signal_left')})`}
-                    title={`Left turn signal (${k('signal_left')})`}
-                    onClick={onSignalLeft}
-                  >
-                    <IconChevronLeft size={12} />
-                  </button>
-                )}
-                {onSignalRight && (
-                  <button
-                    type="button"
-                    className={`dr-pill ${vehicle.turnSignal === 'right' ? 'on' : ''}`}
-                    data-testid="pill-signal-right"
-                    aria-pressed={vehicle.turnSignal === 'right'}
-                    aria-label={`Right indicator (${k('signal_right')})`}
-                    title={`Right turn signal (${k('signal_right')})`}
-                    onClick={onSignalRight}
-                  >
-                    <IconChevronRight size={12} />
-                  </button>
-                )}
-                {onToggleHazards && (
-                  <button
-                    type="button"
-                    className={`dr-pill ${vehicle.hazardLights ? 'danger-on' : ''}`}
-                    data-testid="pill-hazards"
-                    aria-pressed={vehicle.hazardLights}
-                    aria-label={`Hazard flashers (${k('toggle_hazards')})`}
-                    title={`Hazard flashers (${k('toggle_hazards')})`}
-                    onClick={onToggleHazards}
-                  >
-                    HAZ
-                  </button>
-                )}
-                {isBus && (
-                  <button
-                    type="button"
-                    className={`dr-pill ${vehicle.doorsOpen ? 'on' : ''}`}
-                    data-testid="pill-doors"
-                    aria-pressed={vehicle.doorsOpen}
-                    disabled={!doorsCap.available}
-                    aria-label={`Bus doors (${k('toggle_doors')})`}
-                    title={doorsCap.available ? `Toggle bus doors (${k('toggle_doors')})` : doorsCap.reason}
-                    onClick={onToggleDoors}
-                  >
-                    DOORS
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="dr-pill on"
-                  data-testid="pill-drive-hand"
-                  aria-label={`Drive hand ${vehicle.driveHand}, toggle (${k('toggle_drive_hand')})`}
-                  title={`Toggle drive hand (${k('toggle_drive_hand')})`}
-                  onClick={onToggleDriveHand}
-                >
-                  {vehicle.driveHand}
-                </button>
-              </div>
-            )}
           </div>
-        </InstrumentPanel>
+        </div>
       </div>
     </div>
   );

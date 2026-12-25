@@ -267,7 +267,7 @@ export class UiAudioSystem {
 
 let sharedUiAudio: UiAudioSystem | null = null;
 
-function getSharedUiAudio(): UiAudioSystem {
+export function getSharedUiAudio(): UiAudioSystem {
   if (!sharedUiAudio) {
     sharedUiAudio = new UiAudioSystem();
   }

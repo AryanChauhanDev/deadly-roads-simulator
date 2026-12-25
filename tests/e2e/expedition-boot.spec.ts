@@ -15,6 +15,7 @@ test('dispatch reflects actual physics startup and opens cargo without an extra 
     await expect(cover.getByRole('figure')).toHaveAccessibleName('Main route elevation profile');
     await expect(page.getByTestId('btn-mission-cargo')).toHaveCount(0);
   } finally { release(); }
+  await page.getByTestId('menu-tab-drive').click();
   await page.getByTestId('btn-mission-cargo').click();
   await expect(page.getByTestId('gameplay-hud')).toBeVisible();
   await expect(page.getByTestId('hud-mission-title')).toHaveText('Baltal Supply Run');
@@ -36,5 +37,5 @@ test('renderer failure stops loading and offers a working retry', async ({ page 
   await expect(failure.getByRole('alert')).toContainText('Couldn’t start the expedition: renderer');
   await expect(page.getByTestId('loading-screen')).toHaveCount(0);
   await failure.getByRole('button', { name: 'Retry startup' }).click();
-  await expect(page.getByTestId('btn-mission-cargo')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('btn-continue')).toBeVisible({ timeout: 30_000 });
 });

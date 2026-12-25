@@ -135,3 +135,10 @@ Later the same day, after the mud panel fix (DR-016): typecheck PASS, 48 files /
 - `vitest run`: 53 files, 2036 passed, 150 skipped. `tsc --noEmit` clean, `npm run build` succeeded.
 - Browser (QA save, 1440x900 and emulated 375x812): cluster fits, park lamp lit, low range, diff lock, retarder, park, lights, wipers, indicators, hazards, drive hand and gear buttons changed state (up to 1 s later at low frame rate); AWD disabled on a 4x2.
 - Not checked: needles and lamps while driving, gamepad, a real phone, Playwright e2e.
+
+## 2026-12-25 · HUD and main menu redesign
+
+- `vitest run`: 53 files, 2036 passed, 150 skipped (not applicable cases, see the gap audit). Build succeeded.
+- Browser: HUD at 1280x720 and 2560x1080 (cab); menu at 1920x1080, 375x812 and 812x375; menu screens,
+  garage, settings, world map and guide open and close. Portrait framing still hides part of the rig behind the menu.
+- Playwright specs were updated for the new menu and Functions button but **not run**.

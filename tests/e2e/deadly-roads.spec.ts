@@ -120,7 +120,8 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
 
     // Wait for Main Menu to mount
     const cargoBtn = page.locator('[data-testid="btn-mission-cargo"]');
-    await expect(cargoBtn).toBeVisible({ timeout: 20_000 });
+    await page.locator('[data-testid="menu-tab-drive"]').click({ timeout: 20_000 });
+    await expect(cargoBtn).toBeVisible();
     await waitRenderFrames(page, 2);
 
     await page.screenshot({
@@ -304,6 +305,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
 
     // Open Menu and start Passenger Bus Mission with Himachal Sherpa 420 selected
     await page.locator('[data-testid="hud-menu-btn"]').click();
+    await page.locator('[data-testid="menu-tab-drive"]').click();
     await page.locator('[data-testid="btn-mission-passenger"]').click();
     await expect(page.locator('[data-testid="gameplay-hud"]')).toBeVisible();
 
@@ -329,6 +331,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     });
 
     // Open Dev Inspector (F9 / button) and trigger rockfall-bypass-zone on seg-main-02
+    await page.locator('[data-testid="hud-functions-btn"]').click();
     await page.locator('[data-testid="hud-inspector-btn"]').click();
     await expect(page.locator('[data-testid="dev-inspector-drawer"]')).toBeVisible();
 
