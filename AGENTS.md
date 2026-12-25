@@ -1,7 +1,7 @@
 # AGENTS.md — Studio Agent Rules & Engineering Charter
 
 **Project:** DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR  
-**Scope:** Engineering rules, architectural invariants, build/test commands, and module ownership boundaries for human engineers and coding agents operating in `/Users/aryanchauhan/teamwork_projects/deadly_roads`.
+**Scope:** Engineering rules, architectural invariants, build/test commands, and module ownership boundaries for human engineers and coding agents operating in `~/teamwork_projects/deadly_roads`.
 
 ---
 
@@ -96,3 +96,6 @@ Milestone state, test results and performance records: `docs/AI_HANDOFF.md`, `do
 - Pick the cheapest model that can do the task; use a stronger one only for hard debugging or architecture.
 - Inspect the diff and test output yourself before accepting a sub-agent's claim.
 - Record which agents ran, and why, in `docs/AI_HANDOFF.md`. Never report agents or token use that did not happen.
+
+Generated test reports, local paths and credentials are blocked by `scripts/check-leaks.mjs`.
+Enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`.
