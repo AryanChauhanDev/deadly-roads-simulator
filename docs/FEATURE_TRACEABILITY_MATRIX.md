@@ -883,3 +883,4 @@ The 45-discipline audit is in `AAA_QUALITY_GAP_AUDIT.md`.
 | Audio mute and playback | audio engines | Signal levels: all running graphs 0.000 when muted | Not listened to; volume slider not measured |
 
 | Section 61 and §31 (IDs P2-01..24) | see `IMPLEMENTATION_CHECKLIST.md` | per row | Tracked there |
+| Section 62 and §30 (IDs G62-01..31) | see `IMPLEMENTATION_CHECKLIST.md` | per row | Registered, not implemented |

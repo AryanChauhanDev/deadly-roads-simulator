@@ -29,6 +29,10 @@ Status 2026-12-25: 1.1 to 1.5 implemented and tested in desktop and phone emulat
 Not accepted: waiting for the owner's visual review. Open: save delete and naming, studio name, authored art,
 physical-device and listening checks (`IMPLEMENTATION_CHECKLIST.md`). Phase 2 has not started.
 
+Approved order 2026-12-25 (Section 62 message): finish Section 61 planning, register Section 62, fix the slow and
+skipped tests and road widths, then build the showcase on the existing `himalayan-pass` ID with versioned terrain
+and save migration. Section 62: foundation before vehicle modelling; mechanics with the physics phase.
+
 ## Phase 2: Himalayan showcase route
 
 | Work | IDs | Depends | Exit evidence |

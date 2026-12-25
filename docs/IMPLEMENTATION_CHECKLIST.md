@@ -85,3 +85,41 @@ Reconciliation notes:
 - **Width metadata:** `ExtremeMaps100.ts` blueprints list 2.8 m; generated roads are 4.4 m or wider for all 100 maps (measured 2026-12-25), matching the 4.2 m project rule.
 - **Uniqueness:** 100 distinct horizontal shapes from 12 base templates; Section 61 §18 does not accept seed variation alone.
 - **Earlier open items** (Phase 1 acceptance, save slot delete/naming, studio name, physical devices, listening check) remain open.
+
+## Section 62 — garage upgrades (registered 2026-12-25)
+
+Full text: `MASTER_REQUIREMENTS_SECTION_62.md`. Milestones: **Foundation** = data schema, compatibility, transactions, save migration, sockets (before vehicle modelling); **Modelling** = Section 60 phase 3 and the fleet pass; **Physics** = phase 4. None of it blocks Phase 2 map work. A row is done only when it meets §29.
+
+| ID | § | Requirement | Milestone | Status |
+| --- | --- | --- | --- | --- |
+| G62-01 | §1 | Research customization systems with sources | Now (research) | Not started |
+| G62-02 | §2 | Data-driven upgrade catalogue, 150+ meaningful variants (target ~200) | Vehicle modelling | Not started |
+| G62-03 | §3 | Engine and powertrain upgrades wired to simulation | Physics | Not started |
+| G62-04 | §4 | Suspension, axles, steering | Physics + modelling | Not started |
+| G62-05 | §5 | Tyres and wheels with 3D change | Physics + modelling | Not started |
+| G62-06 | §6 | Brakes and safety systems | Physics | Not started |
+| G62-07 | §7 | Exterior accessories on the model | Modelling | Not started |
+| G62-08 | §8 | Lighting and electrical | Modelling + physics | Not started |
+| G62-09 | §9 | Recovery equipment and physical winch | Physics | Not started |
+| G62-10 | §10 | Truck frame add-ons | Modelling + physics | Not started |
+| G62-11 | §11 | Bus customization and capacity | Modelling | Not started |
+| G62-12 | §12 | Interior and cockpit | Modelling | Not started |
+| G62-13 | §13 | Paint, liveries, decals | Modelling | Not audited |
+| G62-14 | §14 | Attachment sockets and fitment validation | Foundation | Not started |
+| G62-15 | §15 | Non-destructive live preview | Foundation | Not started |
+| G62-16 | §16 | Upgrade interface in the existing garage | Foundation | Partial (garage tabs exist) |
+| G62-17 | §17 | Stat comparison from real configuration | Foundation | Not started |
+| G62-18 | §18 | Transactional economy and inventory | Foundation | Not audited |
+| G62-19 | §19 | Repair and maintenance | Physics | Partial (condition system exists) |
+| G62-20 | §20 | Compatibility validation | Foundation | Not started |
+| G62-21 | §21 | Versioned persistence | Foundation | Not started |
+| G62-22 | §22 | Upgrade effects per surface and route | Physics | Not started |
+| G62-23 | §23 | K-650 and Trishul 217 validation first | Modelling | Not started |
+| G62-24 | §24 | Performance measures | Each step | Not started |
+| G62-25 | §25 | Tests and gameplay evidence | Each step | Not started |
+| G62-26 | §30 | Chassis configurations and advanced tuning | Physics | Not started |
+| G62-27 | §30 | Mechanical inspection, fault codes, service history | Physics | Not started |
+| G62-28 | §30 | Test-driving facility and dynamometer | After physics | Not started |
+| G62-29 | §30 | Livery editor, plates, installation animations, visual damage | Modelling | Not started |
+| G62-30 | §30 | Accessory effects on mass, drag, clearance, wading | Physics | Not started |
+| G62-31 | §30 | New, used and refurbished parts economy | Foundation | Not started |
