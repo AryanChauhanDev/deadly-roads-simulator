@@ -96,6 +96,7 @@ export interface GameplayHudProps {
   onCycleGraphicsPreset?: () => void;
   gamepadConnected?: boolean;
   language?: AppLanguage;
+  onHudNavigationChange?: (open: boolean) => void;
 }
 
 const CAMERA_LABELS: Record<CameraMode, string> = {
@@ -191,11 +192,28 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   onCycleGraphicsPreset,
   gamepadConnected = false,
   language,
+  onHudNavigationChange,
 }) => {
   const [lang] = useAppLanguage(language);
   const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
   const [keyBindings, setKeyBindings] = useState<KeyBindingMap>(loadKeyBindings);
   const [fnOpen, setFnOpen] = useState(false);
+
+  // Controller: X opens or closes the menu, B closes it. App.tsx moves focus inside the open dialog.
+  useEffect(() => {
+    const onPad = (e: Event) => {
+      const action = (e as CustomEvent<string>).detail;
+      if (action === 'functions') setFnOpen((v) => !v);
+      else if (action === 'back') setFnOpen(false);
+    };
+    window.addEventListener('dr-gamepad-menu-action', onPad);
+    return () => window.removeEventListener('dr-gamepad-menu-action', onPad);
+  }, []);
+  useEffect(() => {
+    onHudNavigationChange?.(fnOpen);
+    if (fnOpen) document.querySelector<HTMLButtonElement>('[data-testid="hud-functions-panel"] button')?.focus();
+    return () => onHudNavigationChange?.(false);
+  }, [fnOpen, onHudNavigationChange]);
 
   useEffect(() => {
     const syncPrefs = () => setHudPrefs(loadHudPreferences());
@@ -353,7 +371,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
         </div>
       </div>
 
-      <div className="dr-fn-panel" data-testid="hud-functions-panel" aria-label="Vehicle functions" hidden={!fnOpen}>
+      <div className="dr-fn-panel" data-testid="hud-functions-panel" aria-label="Vehicle functions" role={fnOpen ? 'dialog' : undefined} hidden={!fnOpen}>
         <div className="dr-fn-head">
           <span>{vehicleSpec ? `${vehicleSpec.brand} ${vehicleSpec.name}` : vehicle.vehicleId}</span>
           <span className="dr-mono" data-testid="hud-weather-time">

@@ -12,7 +12,7 @@ export function moveFocus(root: HTMLElement, step: 1 | -1): void {
   list[at < 0 ? 0 : (at + step + list.length) % list.length].focus();
 }
 
-/** Arrow keys and gamepad D-pad move focus, pad A presses it, Escape or pad B goes back. */
+/** Arrow keys move focus; Escape or pad B goes back. */
 export function useMenuNavigation(ref: RefObject<HTMLElement | null>, onBack: () => boolean): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -24,27 +24,15 @@ export function useMenuNavigation(ref: RefObject<HTMLElement | null>, onBack: ()
         e.stopImmediatePropagation();
       }
     };
-    window.addEventListener('keydown', onKey, true);
-    let held = new Set<number>();
-    let frame = 0;
-    const poll = () => {
-      const pad = navigator.getGamepads?.().find(Boolean);
-      const now = new Set<number>();
-      pad?.buttons.forEach((b, i) => b.pressed && now.add(i));
-      const pressed = (i: number) => now.has(i) && !held.has(i);
-      if (ref.current && document.hasFocus()) {
-        if (pressed(13)) moveFocus(ref.current, 1);
-        if (pressed(12)) moveFocus(ref.current, -1);
-        if (pressed(0)) (document.activeElement as HTMLElement | null)?.click();
-        if (pressed(1)) onBack();
-      }
-      held = now;
-      frame = requestAnimationFrame(poll);
+    // App.tsx already moves focus and presses buttons for the pad; only "back" is left to do here.
+    const onPad = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === 'back') onBack();
     };
-    frame = requestAnimationFrame(poll);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('dr-gamepad-menu-action', onPad);
     return () => {
       window.removeEventListener('keydown', onKey, true);
-      cancelAnimationFrame(frame);
+      window.removeEventListener('dr-gamepad-menu-action', onPad);
     };
   }, [ref, onBack]);
 }

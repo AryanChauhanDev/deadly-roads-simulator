@@ -28,7 +28,7 @@ export type DiscreteInputAction =
 
 export type InputContext = 'driving' | 'menu' | 'modal';
 
-export type MenuGamepadAction = 'resume' | 'back' | 'confirm' | 'up' | 'down' | 'left' | 'right';
+export type MenuGamepadAction = 'functions' | 'resume' | 'back' | 'confirm' | 'up' | 'down' | 'left' | 'right';
 
 export interface TouchInputState {
   throttle: number;
@@ -96,6 +96,8 @@ export class InputManager {
   private lastRawTiltAngle = 0;
   private tiltListening = false;
   private prevGamepadButtons: boolean[] = [];
+  private hudNavigation = false;
+  private readonly hudActions: MenuGamepadAction[] = [];
   private prevMenuGamepadButtons: boolean[] = [];
   private activeGamepadIndex: number | null = null;
   private inputContext: InputContext = 'driving';
@@ -356,7 +358,7 @@ export class InputManager {
       if (Math.abs(axisSteer) > Math.abs(steer)) steer = Math.max(-1, Math.min(1, axisSteer));
       throttle = Math.max(throttle, Math.max(0, Math.min(1, rt)));
       brake = Math.max(brake, Math.max(0, Math.min(1, lt)));
-      if (pad.buttons[0]?.pressed) horn = true;
+      if (pad.buttons[0]?.pressed && !this.hudNavigation) horn = true;
 
       const padEdge = (idx: number, action: DiscreteInputAction) => {
         const cur = Boolean(pad.buttons[idx]?.pressed);
@@ -364,15 +366,31 @@ export class InputManager {
         if (cur && !prev) this.pendingActions.push(action);
         this.prevGamepadButtons[idx] = cur;
       };
-      padEdge(1, 'toggle_handbrake');
+      // While the functions menu is open the face button and D-pad belong to it.
+      const uiEdge = (idx: number, action: MenuGamepadAction) => {
+        const cur = Boolean(pad.buttons[idx]?.pressed);
+        if (cur && !this.prevGamepadButtons[idx]) this.hudActions.push(action);
+        this.prevGamepadButtons[idx] = cur;
+      };
+      uiEdge(2, 'functions');
+      if (this.hudNavigation) {
+        uiEdge(0, 'confirm');
+        uiEdge(1, 'back');
+        uiEdge(12, 'up');
+        uiEdge(13, 'down');
+        uiEdge(14, 'left');
+        uiEdge(15, 'right');
+      } else {
+        padEdge(1, 'toggle_handbrake');
+        padEdge(12, 'toggle_headlights');
+        padEdge(13, 'toggle_wipers');
+        padEdge(14, 'signal_left');
+        padEdge(15, 'signal_right');
+      }
       padEdge(3, 'cycle_camera');
       padEdge(4, 'gear_down');
       padEdge(5, 'gear_up');
       padEdge(9, 'toggle_pause');
-      padEdge(12, 'toggle_headlights');
-      padEdge(13, 'toggle_wipers');
-      padEdge(14, 'signal_left');
-      padEdge(15, 'signal_right');
     }
 
     // Deterministic simultaneous gas + brake conflict arbitration (§24.8):
@@ -399,6 +417,15 @@ export class InputManager {
    * Poll edge-triggered gamepad menu/modal navigation when paused or in menu.
    * Driving inputs remain strictly zeroed while non-driving contexts own focus.
    */
+  public setHudNavigation(on: boolean): void {
+    this.hudNavigation = on;
+  }
+
+  /** Controller presses meant for the HUD while driving. */
+  public takeHudActions(): MenuGamepadAction[] {
+    return this.hudActions.splice(0, this.hudActions.length);
+  }
+
   public pollMenuGamepad(): MenuGamepadAction[] {
     if (this.inputContext === 'driving') return [];
     const pad = this.findConnectedGamepad();

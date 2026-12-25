@@ -1119,6 +1119,9 @@ export class GameController {
 
     // 1. Poll user / override input
     const polled = this.inputManager.poll(this.saveGame.accessibility);
+    for (const action of this.inputManager.takeHudActions()) {
+      window.dispatchEvent(new CustomEvent('dr-gamepad-menu-action', { detail: action }));
+    }
     const validatedActions = this.filterAndHandleActions(polled.actions);
     const effectiveInput = {
       throttle: this.inputOverride?.throttle ?? polled.throttle,
@@ -2747,6 +2750,10 @@ export class GameController {
       allowed.push(action);
     }
     return allowed;
+  }
+
+  public setHudNavigation(on: boolean): void {
+    this.inputManager.setHudNavigation(on);
   }
 
   public setModalInputLock(locked: boolean): void {

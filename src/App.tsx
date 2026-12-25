@@ -605,6 +605,7 @@ export const App: React.FC = () => {
   const handleCycleGraphicsPreset = useCallback(() => controllerRef.current?.cycleGraphicsPreset(), []);
   const handleOpenMenu = useCallback(() => controllerRef.current?.openMenu(), []);
   const handleOpenRecovery = useCallback(() => setRecoveryOpen(true), []);
+  const handleHudNavigation = useCallback((open: boolean) => controllerRef.current?.setHudNavigation(open), []);
   const handleToggleAudioMute = useCallback(() => controllerRef.current?.toggleAudioMute(), []);
   const handleToggleLowRange = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_low_range'), []);
   const handleToggleDiffLock = useCallback(() => controllerRef.current?.triggerDiscreteAction('toggle_diff_lock'), []);
@@ -679,6 +680,7 @@ export const App: React.FC = () => {
           {!uiState.inMenu && !uiState.photoMode && (
             <>
               <GameplayHud
+                  onHudNavigationChange={handleHudNavigation}
                 snapshot={uiState.debugSnapshot}
                 activeMission={uiState.activeMission}
                 activeLevel={uiState.activeLevel}
