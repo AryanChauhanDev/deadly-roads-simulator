@@ -447,7 +447,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     await expect(page.locator('[data-testid="settings-modal"]')).toBeVisible();
 
     await page.locator('[data-testid="settings-preset-High"]').click();
-    await page.locator('[data-testid="settings-tab-accessibility"]').click();
+    await page.locator('[data-testid="settings-tab-data"]').click();
     await page.locator('[data-testid="settings-save-now"]').click();
     await expect(page.locator('[data-testid="settings-modal"]')).toContainText(
       'Saved to IndexedDB',

@@ -3610,3 +3610,5 @@ body {
 .dr-gar-live { position: absolute; top: 8px; left: 8px; font-size: 10px; letter-spacing: 0.14em; color: var(--dr-color-text-secondary); text-shadow: 0 1px 3px #000; pointer-events: none; }
 @media (max-height: 520px) and (min-width: 600px) { .dr-gar.dr-gar[data-section] .dr-gar-stats, .dr-gar-live { display: none; }
   .dr-gar-card h3 { font-size: 15px; margin-bottom: 0; } .dr-gar-actions { margin-top: 4px; } .dr-gar-tile { flex-basis: 140px; } .dr-gar-tile span:not(.dr-gar-tile-paint):last-child { display: none; } }
+.dr-settings-about { margin: 0 0 4px; font-size: 13px; color: var(--dr-color-text-secondary); }
+@media (max-width: 640px) { .dr-settings-modal .dr-settings-shell { grid-template-rows: auto minmax(0, 1fr); } }

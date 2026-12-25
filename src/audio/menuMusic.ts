@@ -18,7 +18,8 @@ const MELODY_HZ: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
 ];
 
 /** Starts the loop and returns a stop function. Safe no-op without Web Audio. */
-export function startMenuMusic(isMuted: () => boolean): () => void {
+/** `level` is read every second: 0 silences, 1 is the mixed level. */
+export function startMenuMusic(level: () => number): () => void {
   const Ctor = typeof window === 'undefined' ? undefined : window.AudioContext;
   if (!Ctor) return () => undefined;
   const ctx = new Ctor();
@@ -64,7 +65,7 @@ export function startMenuMusic(isMuted: () => boolean): () => void {
 
   let step = 0;
   const tick = () => {
-    master.gain.setTargetAtTime(isMuted() ? 0 : 0.035, ctx.currentTime, 1.2);
+    master.gain.setTargetAtTime(0.035 * Math.max(0, Math.min(1.5, level())), ctx.currentTime, 1.2);
     // A suspended context has a frozen clock; queued notes would all sound at once on resume.
     if (ctx.state === 'running') {
       const beat = step % 8;

@@ -212,6 +212,7 @@ describe('hudPreferences — speed/distance units, storage & blocked-driving not
       noticeOpacity: 0.92,
       noticeFilter: 'all',
       noticeHaptics: false,
+      musicVolume: 1,
     });
     const loaded = loadHudPreferences();
     expect(loaded.profile).toBe('detailed');

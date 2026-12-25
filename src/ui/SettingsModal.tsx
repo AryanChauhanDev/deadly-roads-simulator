@@ -72,7 +72,17 @@ export interface SettingsModalProps {
   onLanguageChange?: (lang: AppLanguage) => void;
 }
 
-type SettingsCategory = 'graphics' | 'controls' | 'world' | 'accessibility';
+type SettingsCategory = 'graphics' | 'hud' | 'controls' | 'audio' | 'world' | 'accessibility' | 'data';
+
+const CATEGORIES: ReadonlyArray<{ id: SettingsCategory; label: string; about: string }> = [
+  { id: 'graphics', label: 'Graphics', about: 'Picture quality and frame rate on this device.' },
+  { id: 'hud', label: 'HUD & Warnings', about: 'What is shown while driving, and how large.' },
+  { id: 'controls', label: 'Controls & Remap', about: 'Touch, steering, gearbox, gamepad and keyboard.' },
+  { id: 'audio', label: 'Audio', about: 'Volume for the whole game and for the menu music.' },
+  { id: 'world', label: 'Simulation & World', about: 'How deep the vehicle simulation goes, plus weather and time of day.' },
+  { id: 'accessibility', label: 'Accessibility', about: 'Contrast, motion and colour. Interface size is under HUD & Warnings.' },
+  { id: 'data', label: 'Save Data & Help', about: 'Your local save, full screen and the survival guide.' },
+];
 
 const WEATHER_OPTIONS: ReadonlyArray<{ id: WeatherId; label: string }> = [
   { id: 'clear', label: 'Clear' },
@@ -278,7 +288,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div>
             <h2 className="dr-modal-title">SIMULATOR SETTINGS</h2>
             <div className="dr-settings-subtitle">
-              Graphics, HUD, controls remapping, environment, audio &amp; save data · {APP_VERSION}
+              Changes apply and are saved on this device as you make them · {APP_VERSION}
             </div>
           </div>
           <button
@@ -296,14 +306,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="dr-settings-shell">
           <nav className="dr-settings-nav" role="tablist" aria-label="Settings categories">
-            {(
-              [
-                { id: 'graphics', label: 'Graphics & HUD' },
-                { id: 'controls', label: 'Controls & Remap' },
-                { id: 'world', label: 'World & Audio' },
-                { id: 'accessibility', label: 'Access & Data' },
-              ] as const
-            ).map((item) => (
+            {CATEGORIES.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -322,6 +325,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </nav>
 
           <div className="dr-modal-body dr-settings-body">
+            <p className="dr-settings-about">{CATEGORIES.find((item) => item.id === category)?.about}</p>
             {category === 'graphics' && (
               <>
                 <section className="dr-card">
@@ -391,6 +395,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </section>
 
+              </>
+            )}
+
+            {category === 'hud' && (
+              <>
                 <section className="dr-card">
                   <div className="dr-menu-section-label">Display &amp; HUD Layout</div>
 
@@ -889,6 +898,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </>
             )}
 
+            {category === 'audio' && (
+              <>
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Volume</div>
+                  <div className="dr-row-between">
+                    <div style={{ flex: 1 }}>
+                      <div className="dr-row-between" style={{ marginBottom: 4 }}>
+                        <span className="dr-setting-label">Master Volume</span>
+                        <span className="dr-mono" style={{ fontSize: '0.82em' }}>
+                          {audioMuted ? 'MUTED' : `${Math.round(audioVolume * 100)}%`}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={audioVolume}
+                        className="dr-range"
+                        aria-label="Master Volume"
+                        data-testid="settings-volume-slider"
+                        onChange={(e) => onChangeAudioVolume(Number(e.target.value))}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className={`dr-btn dr-btn-sm ${audioMuted ? 'dr-btn-danger' : 'dr-btn-amber-outline'}`}
+                      data-testid="settings-mute-btn"
+                      onClick={onToggleAudioMute}
+                    >
+                      {audioMuted ? 'Unmute' : 'Mute'}
+                    </button>
+                  </div>
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Menu Music ({Math.round(hudPrefs.musicVolume * 100)}%)</div>
+                      <div className="dr-setting-desc">The home screen score, relative to the master volume</div>
+                    </div>
+                    <div style={{ width: 160 }}>
+                      <input type="range" min={0} max={1} step={0.05} value={hudPrefs.musicVolume} className="dr-range"
+                        aria-label="Menu Music Volume" data-testid="settings-music-volume"
+                        onChange={(e) => updateHudPrefs({ musicVolume: Number(e.target.value) })} />
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+
             {category === 'world' && (
               <>
                 <section className="dr-card">
@@ -964,68 +1021,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </section>
 
-                <section className="dr-card">
-                  <div className="dr-menu-section-label">Procedural Web Audio</div>
-                  <div className="dr-row-between">
-                    <div style={{ flex: 1 }}>
-                      <div className="dr-row-between" style={{ marginBottom: 4 }}>
-                        <span className="dr-setting-label">Master Volume</span>
-                        <span className="dr-mono" style={{ fontSize: '0.82em' }}>
-                          {audioMuted ? 'MUTED' : `${Math.round(audioVolume * 100)}%`}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={1}
-                        step={0.05}
-                        value={audioVolume}
-                        className="dr-range"
-                        aria-label="Master Volume"
-                        data-testid="settings-volume-slider"
-                        onChange={(e) => onChangeAudioVolume(Number(e.target.value))}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className={`dr-btn dr-btn-sm ${audioMuted ? 'dr-btn-danger' : 'dr-btn-amber-outline'}`}
-                      data-testid="settings-mute-btn"
-                      onClick={onToggleAudioMute}
-                    >
-                      {audioMuted ? 'Unmute' : 'Mute'}
-                    </button>
-                  </div>
-                </section>
               </>
             )}
 
             {category === 'accessibility' && (
               <>
-                <section className="dr-card">
-                  <div className="dr-menu-section-label">Survival Guide</div>
-
-                  {onOpenTutorial && (
-                    <div className="dr-toggle-row">
-                      <div>
-                        <div className="dr-setting-label">Quick-Start Survival Guide</div>
-                        <div className="dr-setting-desc">
-                          Cliff passing bays, heavy drivetrain gearing, contracts, and live controls reference
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="dr-btn dr-btn-amber-outline dr-btn-sm"
-                        data-testid="settings-open-tutorial"
-                        onClick={() => {
-                          playUiSound('click');
-                          onOpenTutorial();
-                        }}
-                      >
-                        Open Guide
-                      </button>
-                    </div>
-                  )}
-                </section>
 
                 <section className="dr-card">
                   <div className="dr-menu-section-label">Visual &amp; Motion Accessibility</div>
@@ -1111,8 +1111,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
                 </section>
 
+              </>
+            )}
+            {category === 'data' && (
+              <>
                 <section className="dr-card">
-                  <div className="dr-menu-section-label">Save Data (IndexedDB) &amp; iOS Fullscreen</div>
+                  <div className="dr-menu-section-label">Save Data (IndexedDB)</div>
                   <div className="dr-toggle-row">
                     <div>
                       <div className="dr-setting-label">Local Offline Save</div>
@@ -1171,8 +1175,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
                 </section>
+                <section className="dr-card">
+                  <div className="dr-menu-section-label">Survival Guide</div>
+
+                  {onOpenTutorial && (
+                    <div className="dr-toggle-row">
+                      <div>
+                        <div className="dr-setting-label">Quick-Start Survival Guide</div>
+                        <div className="dr-setting-desc">
+                          Cliff passing bays, heavy drivetrain gearing, contracts, and live controls reference
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="dr-btn dr-btn-amber-outline dr-btn-sm"
+                        data-testid="settings-open-tutorial"
+                        onClick={() => {
+                          playUiSound('click');
+                          onOpenTutorial();
+                        }}
+                      >
+                        Open Guide
+                      </button>
+                    </div>
+                  )}
+                </section>
               </>
             )}
+
           </div>
         </div>
 

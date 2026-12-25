@@ -28,6 +28,7 @@ import { APP_VERSION } from '../version.ts';
 import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import { getSharedUiAudio, playUiSound } from '../audio/UiAudioSystem.ts';
 import { startMenuMusic } from '../audio/menuMusic.ts';
+import { loadHudPreferences } from './hudPreferences.ts';
 import { useMenuNavigation } from './useMenuNavigation.ts';
 import { activeSlot } from '../storage/saveSlots.ts';
 import { SaveSlotsScreen } from './SaveSlotsScreen.tsx';
@@ -151,7 +152,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     return true;
   }, []);
   useMenuNavigation(rootRef, goBack);
-  useEffect(() => startMenuMusic(() => getSharedUiAudio().isMuted()), []);
+  useEffect(() => startMenuMusic(() => {
+    const ui = getSharedUiAudio();
+    // UI audio runs at 85% of the master volume; 0.64 is that value at the default master setting.
+    return ui.isMuted() ? 0 : (ui.getVolume() / 0.64) * loadHudPreferences().musicVolume;
+  }), []);
 
   const activeLevel =
     EXTREME_MAPS_100.find((l) => l.id === (activeLevelId ?? resolveSelectedLevel().id)) ?? LEVELS[0];

@@ -16,6 +16,7 @@ export interface HudPreferences {
   noticeOpacity: number;
   noticeFilter: NoticeFilter;
   noticeHaptics: boolean;
+  musicVolume: number;
 }
 
 export const HUD_PREFS_STORAGE_KEY = 'dr-hud-prefs-v1';
@@ -32,6 +33,7 @@ export const DEFAULT_HUD_PREFERENCES: HudPreferences = {
   noticeOpacity: 0.92,
   noticeFilter: 'all',
   noticeHaptics: false,
+  musicVolume: 1,
 };
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -70,6 +72,7 @@ export function loadHudPreferences(): HudPreferences {
         : DEFAULT_HUD_PREFERENCES.noticeOpacity,
       noticeFilter: p.noticeFilter === 'warnings' || p.noticeFilter === 'critical' ? p.noticeFilter : 'all',
       noticeHaptics: p.noticeHaptics === true,
+      musicVolume: typeof p.musicVolume === 'number' && Number.isFinite(p.musicVolume) ? clamp(p.musicVolume, 0, 1) : 1,
     };
   } catch {
     return { ...DEFAULT_HUD_PREFERENCES };
