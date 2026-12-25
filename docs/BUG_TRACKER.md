@@ -25,6 +25,9 @@ Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
 | DR-016 | Flat mud panels floated over the fleet truck and bus models, around the wheels | S2 | The donor vehicle's mud decals are not in `allMeshes`, so they were never hidden | Hidden with the rest of the donor | `glbDonorLeftovers` | Test, browser |
 | DR-017 | All 150 fleet models: front tyres buried in the cab, windscreens leaning forward, twin tyres sticking out, stone-like paint | S2 | No wheel arches; rotation sign; tyre widths; noisy panel texture | Generator rebuilt, models regenerated. Before/after: `evidence/dr017-fleet-*.jpg` | `fleetModelGeometry` | Test (365 failures before, 0 after), contact sheet, truck/bus/tractor in game |
 | DR-018 | Cinematic did not hold 60 FPS; effects were cut within seconds and Auto frame generation showed repeated frames | S2 | Loading stalls read as overload; restore attempts every 10 s; generated frames reused the old camera | Stalls ignored, supersampling shrinks first, restore backs off, frame generation is the last step | `performanceGovernor` | Test, browser on Apple M3 (`PERFORMANCE_REPORT.md`) |
+| DR-019 | Fleet bodies sat low on their wheels, so tyres sank into the arches | S2 | The model is authored at ride height, but the springs settle 35 % of rest length | Body and trailer drawn lifted by that design sag | `glbDonorLeftovers` | Test, browser (bus) |
+| DR-020 | Sleeper coach berths and curtains stuck out through the windows | S2 | Positioned wider than the body | Kept inside the glass | `fleetModelGeometry` | Test, browser |
+| DR-021 | Turning wheels looked parked | S3 | Rim vents and treads repeat, and alias at 60 frames per second | One off-centre mark per wheel; the rotation itself was correct | `fleetModelGeometry` | Test |
 
 ## Open
 

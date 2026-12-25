@@ -848,6 +848,10 @@ def _rim_outer(g, radius, width, x_face, rim_mat):
         g.merge(nut, _rx(a), (x_face - width * 0.02,
                               math.cos(a) * r_rim * 0.30,
                               math.sin(a) * r_rim * 0.30))
+    # one painted mark off-centre: repeating vents and treads alias at 60 FPS
+    # and look parked while turning
+    g.box("white", x_face + width * 0.012, r_rim * 0.62, 0, width * 0.05,
+          r_rim * 0.60, r_rim * 0.16)
     g.cyl(rim_mat, x_face + width * 0.02, 0, 0, r_rim * 0.34, width * 0.22,
           axis="x", seg=14)
     g.disc_x("dark", x_face + width * 0.135, 0, 0, r_rim * 0.17, seg=10,
@@ -1803,10 +1807,12 @@ def bus_body(g, arch, L, W, H, axles, rng):
         for s in (-1, 1):
             for i in range(5):  # berth pods with curtains
                 zz = L * 0.30 - i * L * 0.15
-                g.rbox("interior", s * W * 0.34, floor + 1.55, zz, W * 0.5, 0.85,
+                # outer face stays 0.14 m inside the body side
+                g.rbox("interior", s * (W * 0.5 - 0.14 - W * 0.17), floor + 1.55, zz, W * 0.34, 0.85,
                        L * 0.13, bev=0.06, tint=1.1)
-                g.panel("tarp", s * (W / 2 + 0.012), floor + 1.62, zz, 0.02, 0.55,
-                        L * 0.11, tint=0.9)
+                # a drawn-back curtain at one end of the berth, inside the glass
+                g.panel("tarp", s * (W / 2 - 0.09), floor + 1.62, zz + L * 0.045, 0.02, 0.55,
+                        L * 0.03, tint=0.9)
     if arch == "alpine-coach":
         g.rbox("dark", 0, body_top + 0.16, -L * 0.34, W * 0.82, 0.09, 1.7, bev=0.03)
         for s in (-1, 1):

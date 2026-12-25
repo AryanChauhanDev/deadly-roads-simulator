@@ -290,6 +290,10 @@ export async function buildGlbVehicleBundle(
       -spec.lengthM * 0.7,
     );
 
+    // Models are authored with the tyres on y = 0 at ride height. The springs
+    // settle 35 % of their rest length (fleetSpec.ts), which would otherwise
+    // lower the drawn body onto its wheels.
+    const designSagM = spec.axles.reduce((s, a) => s + a.suspensionRestLengthM, 0) / spec.axles.length * 0.35;
     /* ---- Attach loaded tractor cargo trolley (rear load) for all tractors ---- */
     let trailerRig: TractorTrailerRig | null = null;
     if (isTractor && donor.sharedMaterials) {
@@ -314,6 +318,8 @@ export async function buildGlbVehicleBundle(
         donor.sharedMaterials,
         glbBodyMinZ,
       );
+      // Its wheels share the tractor's ride height (see designSagM below).
+      trailerRig.root.position.y += designSagM;
       const totalSpanM = spec.lengthM * 0.5 + trailerRig.rearExtentM;
       donor.cameraAnchors.chase.position.set(
         0,
@@ -417,7 +423,7 @@ export async function buildGlbVehicleBundle(
 
     /* ---- Attach GLB body + wheels ---- */
     glb.root.parent = donor.bodyRoot;
-    glb.root.position.set(0, 0, 0);
+    glb.root.position.set(0, designSagM, 0);
     glb.root.rotationQuaternion = null;
     glb.root.rotation.set(0, 0, 0);
     glb.root.scaling.set(1, 1, 1);

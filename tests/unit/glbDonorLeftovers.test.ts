@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FLEET_CATALOG } from '../../src/fleet/catalog.ts';
@@ -44,6 +45,13 @@ describe('fleet model over its procedural donor', () => {
         const mud = bundle.chassisRoot.getChildMeshes().filter((m) => m.name.includes('-mud-'));
         expect(mud.length).toBeGreaterThan(0);
         expect(mud.filter((m) => m.isVisible).map((m) => m.name)).toEqual([]);
+        // The springs sag under the body's weight; the model is drawn at its
+        // authored ride height, so tyres stay where the arches were cut.
+        let body = bundle.allMeshes.find((m) => m.name.includes('-body-paint'))! as unknown as TransformNode;
+        while (body.parent !== bundle.bodyRoot) body = body.parent as TransformNode;
+        const axles = getVehicleSpecById(id).axles;
+        const sagM = axles.reduce((s, a) => s + a.suspensionRestLengthM, 0) / axles.length * 0.35;
+        expect(body.position.y).toBeCloseTo(sagM, 3);
         bundle.dispose();
       } finally {
         scene.dispose();

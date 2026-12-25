@@ -165,6 +165,7 @@ export class VehicleAnimationController {
         (wheel.side === 'left' ? -1 : 1) * suspOff * 0.65;
     }
 
+    this.bundle.trailerRig?.follow();
     // Spin hitched tractor trolley wheels directly from forward ground speed.
     if (this.bundle.trailerRig && this.bundle.trailerRig.wheelSpinPivots.length > 0) {
       const speedMps = telemetry.speedKmh / 3.6;

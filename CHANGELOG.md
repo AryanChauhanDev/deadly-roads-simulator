@@ -2,6 +2,8 @@
 
 ## Unreleased · `feat/region-decision-and-vehicle-condition`
 
+- Tractor trailers are larger and swing on their hitch, following the path you drive.
+- Buses and trucks ride at the right height, sleeper berths no longer poke through windows, and wheel rotation is visible.
 - All 150 trucks, buses and tractors rebuilt: wheel arches, tyres that clear the body, leaning windscreens, see-through glass with a driver, smooth paint.
 - Frame rate: loading stalls no longer strip graphics effects, resolution shrinks first, and frame generation is used only when nothing else is left.
 - Removed automatic travel to the next map. The player now chooses to continue, stay, view the destination or open the map, and travel happens only after confirmation and a successful save.

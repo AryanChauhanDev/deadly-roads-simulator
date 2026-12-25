@@ -1,6 +1,6 @@
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
@@ -22,6 +22,8 @@ export interface TractorTrailerRig {
   rearExtentM: number;
   tailLampMeshes: Mesh[];
   meshes: Mesh[];
+  /** Swings the trailer to trail its axle behind the hitch. Call after the tractor moves. */
+  follow(): void;
   setLightState(headlights: boolean, braking: boolean, reversing: boolean): void;
   dispose(): void;
 }
@@ -189,8 +191,8 @@ export function buildTractorTrailerRig(
 
   const rearAxle = spec.axles[spec.axles.length - 1];
   const rearRadius = rearAxle?.wheelRadiusM ?? 0.62;
-  const trailerWheelR = clamp(rearRadius * 0.58, 0.30, 0.44);
-  const trailerWheelW = clamp((rearAxle?.wheelWidthM ?? 0.36) * 0.72, 0.20, 0.30);
+  const trailerWheelR = clamp(rearRadius * 0.72, 0.44, 0.60);
+  const trailerWheelW = clamp((rearAxle?.wheelWidthM ?? 0.36) * 0.85, 0.28, 0.38);
 
   // All 50 catalog tractor GLBs overhang ~0.18 m behind -lengthM/2 (and
   // construction backhoes reach ~-L/2 - 1.75 m). Hitch behind the true rear tip
@@ -202,20 +204,25 @@ export function buildTractorTrailerRig(
       : fallbackHitchZ;
   const hitchY = clamp(rearRadius - 0.14, 0.36, 0.58);
 
-  const tongueLen = isConstruction ? 0.92 : 1.05;
+  const tongueLen = isConstruction ? 1.1 : 1.3;
   const bedL = isConstruction
-    ? clamp(spec.lengthM * 0.46, 2.25, 2.85)
-    : clamp(spec.lengthM * 0.72, 2.45, 3.65);
-  const bedW = clamp(spec.widthM * 0.92, 1.30, 2.20);
+    ? clamp(spec.lengthM * 0.75, 3.6, 4.4)
+    : clamp(spec.lengthM * 1.15, 4.2, 5.6);
+  const bedW = clamp(spec.widthM * 1.04, 1.85, 2.35);
   const bedCenterZ = hitchZ - tongueLen - bedL * 0.5;
   const bedFloorY = Math.max(trailerWheelR * 2 + 0.14, 0.84);
-  const sideH = cargoKind === 'logs' ? 0.28 : cargoKind === 'gravel' ? 0.68 : 0.62;
+  const sideH = cargoKind === 'logs' ? 0.34 : cargoKind === 'gravel' ? 0.9 : 0.82;
   const bedFrontZ = bedCenterZ + bedL * 0.5;
   const bedRearZ = bedCenterZ - bedL * 0.5;
   const rearExtentM = Math.max(spec.lengthM * 0.5, -bedRearZ + 0.12);
 
+  // `root` pivots on the hitch ball; `frame` puts the parts back in tractor space.
   const root = new TransformNode(`${prefix}-trailer-root`, scene);
   root.parent = parent;
+  root.position.set(0, hitchY, hitchZ);
+  const frame = new TransformNode(`${prefix}-trailer-frame`, scene);
+  frame.parent = root;
+  frame.position.set(0, -hitchY, -hitchZ);
   const meshes: Mesh[] = [];
   const wheelSpinPivots: TransformNode[] = [];
   const tailLampMeshes: Mesh[] = [];
@@ -485,7 +492,7 @@ export function buildTractorTrailerRig(
     }
   }
 
-  b.build(root, meshes);
+  b.build(frame, meshes);
 
   /* ---- Rear brake / tail lamps (separate material so brake state lights them) ---- */
   const lampBatch = new MeshBatch(scene, `${prefix}-trailer-lamps`);
@@ -494,12 +501,12 @@ export function buildTractorTrailerRig(
       pos: [side * (bedW * 0.30), bedFloorY - 0.14, bedRearZ - 0.025],
     }, 0.01);
   }
-  tailLampMeshes.push(...lampBatch.build(root, meshes));
+  tailLampMeshes.push(...lampBatch.build(frame, meshes));
 
   /* ---- Two rotating single-axle trolley wheels grounded flush at y = 0 ---- */
   for (const side of [-1, 1]) {
     const spinPivot = new TransformNode(`${prefix}-trailer-wheel-${side < 0 ? 'L' : 'R'}`, scene);
-    spinPivot.parent = root;
+    spinPivot.parent = frame;
     spinPivot.position.set(side * trackHalf, trailerWheelR, axleZ);
 
     const wBatch = new MeshBatch(scene, `${prefix}-tr-w-${side < 0 ? 'L' : 'R'}`);
@@ -524,8 +531,40 @@ export function buildTractorTrailerRig(
     wheelSpinPivots.push(spinPivot);
   }
 
+  /* ---- Towed-axle kinematics: the axle cannot slide sideways, so it trails
+     the hitch along a tractrix. Visual only: the trailer adds no mass or forces. ---- */
+  const drawbarM = hitchZ - axleZ;
+  const axle = new Vector3();
+  const hitch = new Vector3();
+  const pull = new Vector3();
+  const toLocal = new Matrix();
+  let towing = false;
+  const follow = () => {
+    parent.computeWorldMatrix(true);
+    root.computeWorldMatrix(true);
+    hitch.copyFrom(root.getAbsolutePosition());
+    hitch.subtractToRef(axle, pull);
+    const gap = pull.length();
+    // First frame, respawn, recovery or floating-origin shift: hang straight.
+    if (!towing || gap > drawbarM * 2 || gap < 0.05) {
+      Vector3.TransformNormalToRef(Vector3.Forward(), parent.getWorldMatrix(), pull);
+      towing = true;
+    }
+    pull.normalize();
+    parent.getWorldMatrix().invertToRef(toLocal);
+    const d = Vector3.TransformNormal(pull, toLocal).normalize();
+    const yaw = clamp(Math.atan2(d.x, d.z), -1.2, 1.2);
+    const pitch = clamp(-Math.asin(clamp(d.y, -1, 1)), -0.35, 0.35);
+    root.rotation.set(pitch, yaw, 0);
+    // Re-derive the axle from the clamped angles so reversing cannot wind it up.
+    d.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    Vector3.TransformNormalToRef(d, parent.getWorldMatrix(), pull);
+    pull.normalize().scaleToRef(-drawbarM, axle).addInPlace(hitch);
+  };
+
   let disposed = false;
   return {
+    follow,
     root,
     wheelSpinPivots,
     wheelRadiusM: trailerWheelR,

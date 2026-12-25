@@ -1,5 +1,10 @@
 # Test Results (actual runs only)
 
+## 2026-12-25 — ride height, wheel marks, towed trailer
+- `npx tsc --noEmit -p .` — PASS
+- `npx vitest run` — 2,031 passed, 150 skipped, 52 files
+- Browser (Apple M3): sleeper coach in orbit view; orchard tractor turning with its trailer (swung to 39°)
+
 ## 2026-12-25 — fleet rebuild and frame pacing
 - `npx tsc --noEmit -p .` — PASS
 - `npx vitest run` — 1,827 passed, 50 skipped, 51 files
