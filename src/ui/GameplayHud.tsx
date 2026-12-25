@@ -397,9 +397,10 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             <span className="dr-next-stop-name">{nextStopName ?? 'Corridor'}</span>
             <span className="dr-next-stop-dist dr-mono"> · {formatDistanceByUnit(nextStopDistanceM, hudPrefs.speedUnit)}</span>
           </span>
-          {(cliffDanger || cliffWarn) && (
+          {/* Once over the edge the critical notice says so; do not repeat it here. */}
+          {!cliffFall && (cliffDanger || cliffWarn) && (
             <span className={`dr-obj-cliff ${cliffStateClass}`} data-testid="hud-cliff-bar">
-              {t('hud.cliffDist', lang)} {cliffFall ? 'OVER EDGE' : `${cliffDist.toFixed(2)} m`}
+              {t('hud.cliffDist', lang)} {`${cliffDist.toFixed(2)} m`}
             </span>
           )}
           {(hudPrefs.showFps || debugTelemetry) && (
