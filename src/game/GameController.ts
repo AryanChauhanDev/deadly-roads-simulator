@@ -5,6 +5,7 @@ import { computeCameraShakeM } from './cameraShake.ts';
 import { resolveArrivalPose } from './regionTransition.ts';
 import { componentRepairCost, computeRepairCosts } from './repairCosts.ts';
 import { RescueDispatch } from '../ai/RescueDispatch.ts';
+import { GarageWorkshop, WORKSHOP_LAYER, DEFAULT_LAYER } from '../world/GarageWorkshop.ts';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -374,6 +375,8 @@ export class GameController {
   private showroomActive = false;
   private showroomView: keyof typeof SHOWROOM_YAW | 'turntable' | 'free' = 'turntable';
   private showroomPanelOpen = false;
+  private showroomZoom = 1;
+  private workshop: GarageWorkshop | null = null;
   private photoMode = false;
   private photoWasPaused = false;
   private photoCamera: PhotoCameraState = {
@@ -1968,23 +1971,33 @@ export class GameController {
       // Garage showroom: turntable or a fixed inspection angle around the whole vehicle+trailer.
       const view = this.showroomView;
       if (view === 'turntable') this.orbitYaw += safeDt * 0.16;
-      else if (view !== 'free') this.orbitYaw = Math.atan2(hForward.x, hForward.z) + SHOWROOM_YAW[view];
+      else if (view !== 'free') {
+        // Ease round to the chosen angle instead of cutting across the vehicle.
+        const delta = Math.atan2(hForward.x, hForward.z) + SHOWROOM_YAW[view] - this.orbitYaw;
+        this.orbitYaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (snap ? 1 : 1 - Math.exp(-4 * safeDt));
+      }
       const showroomAspect = this.canvas.clientHeight > 0 ? this.canvas.clientWidth / this.canvas.clientHeight : 1.6;
       const r = Math.max(9.5, Math.min(22, framedLengthM * 1.62))
-        * (view === 'wheels' ? 0.62 : 1) * (showroomAspect < 1 ? 1.45 : 1);
+        * (view === 'wheels' ? 0.66 : 1.05) * (showroomAspect < 1 ? 1.45 : 1) * this.showroomZoom;
       // Aim beside the vehicle so it sits clear of the side panel on wide screens.
       const shift = this.showroomPanelOpen && showroomAspect >= 1.2 ? r * 0.14 : 0;
       desiredPos.set(
         rootPos.x + hForward.x * rigCenterShiftM + Math.sin(this.orbitYaw) * r,
-        rootPos.y + (view === 'top' ? r * 0.95 : view === 'wheels' ? 1.3 : bundle.trailerRig ? 2.75 : 2.4),
+        rootPos.y + (view === 'top' ? r * 0.95 : view === 'wheels' ? 0.9 : bundle.trailerRig ? 2.9 : 2.1),
         rootPos.z + hForward.z * rigCenterShiftM + Math.cos(this.orbitYaw) * r,
       );
       desiredLook.set(
         rootPos.x + hForward.x * rigCenterShiftM - Math.cos(this.orbitYaw) * shift,
-        rootPos.y + (view === 'wheels' ? 0.7 : showroomAspect < 1 ? -0.4 : 0.9),
+        rootPos.y + (view === 'wheels' ? 0.35 : showroomAspect < 1 ? -0.4 : 0.3),
         rootPos.z + hForward.z * rigCenterShiftM + Math.sin(this.orbitYaw) * shift,
       );
-      targetFov = 0.86;
+      // The hall stands on the vehicle's own floor, so the camera is built in that frame: no tilted horizon.
+      const up = Vector3.TransformNormal(Vector3.Up(), root.getWorldMatrix()).normalize();
+      const tilt = Quaternion.FromUnitVectorsToRef(Vector3.Up(), up, new Quaternion());
+      desiredPos.subtractInPlace(rootPos).applyRotationQuaternionInPlace(tilt).addInPlace(rootPos);
+      desiredLook.subtractInPlace(rootPos).applyRotationQuaternionInPlace(tilt).addInPlace(rootPos);
+      this.camera.upVector.copyFrom(up);
+      targetFov = 0.64;
       posRate = 8;
       lookRate = 10;
       shakeModeAmp = 0;
@@ -2197,6 +2210,19 @@ export class GameController {
       this.camFov += (targetFov - this.camFov) * (1 - Math.exp(-3.5 * safeDt));
     }
     this.camera.fov = this.camFov;
+
+    if (this.showroomActive) {
+      this.workshop ??= new GarageWorkshop(this.camera.getScene());
+      this.workshop.show(
+        bundle.trailerRig ? [bundle.chassisRoot, bundle.trailerRig.root] : [bundle.chassisRoot],
+        Vector3.Dot(desiredPos.subtract(rootPos), this.camera.upVector),
+      );
+      this.camera.layerMask = WORKSHOP_LAYER;
+    } else if (this.camera.layerMask !== DEFAULT_LAYER) {
+      this.workshop?.hide();
+      this.camera.upVector.copyFromFloats(0, 1, 0);
+      this.camera.layerMask = DEFAULT_LAYER;
+    }
 
     const teleport = Vector3.DistanceSquared(this.camPosSmoothed, desiredPos) > 900;
     if (snap || !this.camSmoothedReady || rigid || teleport) {
@@ -2948,6 +2974,10 @@ export class GameController {
     this.showroomPanelOpen = panelOpen;
   }
 
+  zoomShowroom(factor: number): void {
+    this.showroomZoom = Math.min(1.5, Math.max(0.55, this.showroomZoom * factor));
+  }
+
   rotateShowroom(dxPx: number): void {
     this.showroomView = 'free';
     this.orbitYaw += dxPx * 0.008;
@@ -2981,6 +3011,7 @@ export class GameController {
 
   public setShowroomMode(active: boolean): void {
     this.showroomActive = active;
+    this.showroomZoom = 1;
     this.syncVehicleVisualMode();
     this.frameGen.resetHistory();
     this.camSmoothedReady = false;

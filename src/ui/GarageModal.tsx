@@ -38,6 +38,7 @@ export interface GarageModalProps {
   /** Camera angle on the live vehicle; `panelOpen` asks to frame it clear of the side panel. */
   onShowroomView?: (view: ShowroomView, panelOpen: boolean) => void;
   onShowroomRotate?: (dxPx: number) => void;
+  onShowroomZoom?: (factor: number) => void;
 }
 
 const PAINT_SWATCHES = ['#d97706', '#f59e0b', '#dc2626', '#2563eb', '#059669', '#e5e7eb', '#374151'];
@@ -84,6 +85,15 @@ const VIEWS: ReadonlyArray<{ id: ShowroomView; label: string }> = [
   { id: 'wheels', label: 'Wheels' },
   { id: 'top', label: 'Top' },
 ];
+// Line glyphs on a 24px grid: the angle each button looks from.
+const VIEW_GLYPHS: Partial<Record<ShowroomView, string>> = {
+  turntable: 'M4 12a8 4 0 1 0 16 0a8 4 0 1 0-16 0M17 5l3 3-4 1',
+  front: 'M6 6h12v10H6zM6 11h12M8 16v3M16 16v3',
+  side: 'M3 8h11v7H3zM14 10h4l3 3v2h-7M7 18a1.6 1.6 0 1 0 0-.1M17 18a1.6 1.6 0 1 0 0-.1',
+  rear: 'M6 5h12v11H6zM12 5v11M8 16v3M16 16v3',
+  wheels: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+  top: 'M8 3h8v18H8zM8 8h8M5 6v3M19 6v3M5 15v3M19 15v3',
+};
 const WHEELS = ['fl', 'fr', 'ml', 'mr', 'rl', 'rr'] as const;
 const health = (ratio: number) => (ratio > 0.85 ? 'good' : ratio > 0.5 ? 'worn' : 'bad');
 
@@ -116,13 +126,14 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   onClose,
   onShowroomView,
   onShowroomRotate,
+  onShowroomZoom,
 }) => {
   const [category, setCategory] = useState<CategoryTab>('all');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortMode>('power');
   const [section, setSection] = useState<Section>('vehicles');
   const [view, setView] = useState<ShowroomView>('turntable');
-  const dragX = useRef<number | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
   const [previewId, setPreviewId] = useState<string>(saveGame.selectedVehicleId);
   const listRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -371,23 +382,41 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         <div
           className="dr-gar-viewport"
           data-testid="garage-viewport"
-          onPointerDown={(e) => { dragX.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }}
-          onPointerMove={(e) => {
-            if (dragX.current === null) return;
-            onShowroomRotate?.(e.clientX - dragX.current);
-            dragX.current = e.clientX;
+          onPointerDown={(e) => {
+            pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            e.currentTarget.setPointerCapture?.(e.pointerId);
           }}
-          onPointerUp={() => { dragX.current = null; }}
-          onPointerCancel={() => { dragX.current = null; }}
+          onPointerMove={(e) => {
+            const last = pointers.current.get(e.pointerId);
+            if (!last) return;
+            const next = { x: e.clientX, y: e.clientY };
+            const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
+            if (other) {
+              const before = Math.hypot(last.x - other.x, last.y - other.y);
+              const after = Math.hypot(next.x - other.x, next.y - other.y);
+              if (before > 0 && after > 0) onShowroomZoom?.(before / after);
+            } else {
+              onShowroomRotate?.(next.x - last.x);
+            }
+            pointers.current.set(e.pointerId, next);
+          }}
+          onPointerUp={(e) => { pointers.current.delete(e.pointerId); }}
+          onPointerCancel={(e) => { pointers.current.delete(e.pointerId); }}
+          onWheel={(e) => onShowroomZoom?.(e.deltaY > 0 ? 1.08 : 1 / 1.08)}
         >
-          <span className="dr-gar-live">{view === 'turntable' ? 'LIVE 3D TURNTABLE' : 'LIVE 3D VIEW'} · drag to turn</span>
+          <span className="dr-gar-live">{view === 'turntable' ? 'LIVE 3D TURNTABLE' : 'LIVE 3D VIEW'} · drag to turn, scroll or pinch to zoom</span>
           <div className="dr-gar-views" role="group" aria-label="Camera angle" onPointerDown={(e) => e.stopPropagation()}>
             {VIEWS.map((item) => (
               <button key={item.id} type="button" aria-pressed={view === item.id} data-testid={`garage-view-${item.id}`}
-                className={view === item.id ? 'active' : ''} onClick={() => setView(item.id)}>
-                {item.label}
+                className={view === item.id ? 'active' : ''} onClick={() => setView(item.id)} title={`${item.label} view`}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d={VIEW_GLYPHS[item.id]} />
+                </svg>
+                <span>{item.label}</span>
               </button>
             ))}
+            <button type="button" aria-label="Zoom in" data-testid="garage-zoom-in" onClick={() => onShowroomZoom?.(1 / 1.15)}>+</button>
+            <button type="button" aria-label="Zoom out" data-testid="garage-zoom-out" onClick={() => onShowroomZoom?.(1.15)}>−</button>
           </div>
         </div>
 
@@ -519,6 +548,8 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                   onClick={() => handlePreview(veh.id)}
                   onFocus={() => { if (veh.id !== previewId) handlePreview(veh.id); }}>
                   <span className="dr-gar-tile-paint" style={{ background: veh.primaryColor }} aria-hidden="true" />
+                  <img className="dr-gar-thumb" src={`${import.meta.env.BASE_URL}fleet/thumbs/${veh.id}.webp`} alt="" loading="lazy"
+                    width={320} height={180} onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
                   <strong>{veh.name}</strong>
                   <span>{veh.brand}</span>
                   <span>{veh.id === saveGame.selectedVehicleId ? '● Active' : entry.capacityLabel}</span>

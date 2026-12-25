@@ -22,7 +22,9 @@ const list = FLEET_CATALOG.filter((v) => ids.some((id) => v.id.includes(id)));
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
 const scene = new Scene(engine);
-scene.clearColor = new Color4(0.62, 0.68, 0.74, 1);
+// ?bg=14171c renders on a flat colour with no ground (used for garage thumbnails).
+const bg = q.get('bg');
+scene.clearColor = bg ? Color4.FromHexString(`#${bg}ff`) : new Color4(0.62, 0.68, 0.74, 1);
 const sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
 sky.intensity = 0.9;
 sky.groundColor = new Color3(0.35, 0.32, 0.3);
@@ -32,8 +34,9 @@ const gm = new StandardMaterial('gm', scene);
 gm.diffuseColor = new Color3(0.16, 0.15, 0.14);
 gm.specularColor = Color3.Black();
 ground.material = gm;
+ground.setEnabled(!bg);
 
-const cols = Math.ceil(Math.sqrt(list.length * (innerWidth / innerHeight) * 0.62));
+const cols = list.length === 1 ? 1 : Math.ceil(Math.sqrt(list.length * (innerWidth / innerHeight) * 0.62));
 const rows = Math.ceil(list.length / cols);
 scene.activeCameras = [];
 await Promise.all(list.map(async (v, i) => {

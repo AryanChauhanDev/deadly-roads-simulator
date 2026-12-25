@@ -834,6 +834,7 @@ export const App: React.FC = () => {
             onClose={closeGarage}
             onShowroomView={(view, panelOpen) => ctrl?.setShowroomView(view, panelOpen)}
             onShowroomRotate={(dx) => ctrl?.rotateShowroom(dx)}
+            onShowroomZoom={(factor) => ctrl?.zoomShowroom(factor)}
           />
 
           {uiState.photoMode && (

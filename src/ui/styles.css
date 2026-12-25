@@ -3621,3 +3621,23 @@ body {
 .dr-exit div { display: flex; gap: 10px; margin-top: 8px; }
 @media (max-height: 520px) { .dr-modal-sm .dr-modal-header, .dr-modal-sm .dr-modal-footer { padding-block: 4px; } .dr-modal-sm .dr-modal-body { gap: 4px; padding-block: 4px; } .dr-modal-sm { max-height: 96vh; } .dr-modal-sm .dr-card { padding-block: 6px; } .dr-modal-sm .dr-modal-body > p { display: none; } }
 @media (max-width: 600px) and (orientation: portrait) { .dr-mm-list .dr-mm-item { padding-block: 2px; min-height: 36px; } .dr-mm-list { gap: 0; } }
+
+/* Garage: inspection control bar, vehicle thumbnails, type and transitions */
+.dr-gar-views { gap: 0; padding: 4px; flex-wrap: nowrap; background: rgba(10, 13, 16, 0.78); border: 1px solid rgba(244, 242, 235, 0.14); border-radius: 999px; backdrop-filter: blur(8px); }
+.dr-gar-views button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 46px; min-height: 40px; padding: 3px 8px; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; background: none; border: 0; border-radius: 999px; transition: background 0.16s, color 0.16s; }
+.dr-gar-views button:hover { color: var(--dr-color-text-primary); background: rgba(244, 242, 235, 0.1); }
+.dr-gar-views button.active { color: #14100a; background: var(--dr-color-accent-strong); }
+.dr-gar-views button[data-testid^='garage-zoom'] { font-size: 20px; line-height: 1; }
+.dr-gar-tile { flex-basis: 184px; padding-bottom: 10px; transition: transform 0.16s, border-color 0.16s, background 0.16s; }
+.dr-gar-tile:hover { transform: translateY(-2px); background: rgba(244, 242, 235, 0.11); }
+.dr-gar-thumb { align-self: stretch; width: calc(100% + 20px); max-width: none; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin: -4px -10px 6px; background: #171b21; }
+.dr-gar-card h3 { font-size: clamp(18px, 2vw, 28px); line-height: 1.1; letter-spacing: -0.01em; }
+.dr-gar-card, .dr-gar-panel { animation: dr-gar-in 0.28s ease-out; }
+@keyframes dr-gar-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .dr-gar-card, .dr-gar-panel { animation: none; } .dr-gar-tile, .dr-gar-tile:hover { transition: none; transform: none; } }
+@media (max-width: 860px) {
+  .dr-gar-views button { min-width: 40px; min-height: 40px; padding: 2px 4px; }
+  .dr-gar-views button span { display: none; }
+  .dr-gar-tile { flex-basis: 140px; }
+}
+@media (max-height: 520px) { .dr-gar-thumb { aspect-ratio: 32 / 11; } .dr-gar-views button span { display: none; } }
