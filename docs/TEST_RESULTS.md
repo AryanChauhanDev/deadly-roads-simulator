@@ -162,3 +162,11 @@ Later the same day, after the mud panel fix (DR-016): typecheck PASS, 48 files /
   menu at 1280x720, 1920x1080, 2560x1440, 375x812, 812x375; HUD at 1080p, 1440p, 2560x1080 with no overlap or clipping;
   garage and world map portrait layouts.
 - **Not run:** Playwright (no browser installed), physical phone, physical gamepad. No recordings captured.
+
+## 2026-12-25 — after the indoor garage
+
+- Vitest: 61 files, 2108 passed, 0 skipped. Typecheck and build passed; `npm audit` 0.
+- Playwright, full run (16.2 min): 8 passed, 1 failed, 1 skipped (desktop-only bus test on mobile).
+- Failed: desktop passenger bus mission and save persistence, 300 s timeout. Alone it passed in 4.8 min; the
+  same test on the pre-garage commit b3aed4d passed in 4.5 min (one sample each). Tracked as DR-135.
+- SwiftShader, built app, 1280x720, FPS before to after the workshop: menu 0.76 / 0.79, garage steady 2.56 / 7.82.

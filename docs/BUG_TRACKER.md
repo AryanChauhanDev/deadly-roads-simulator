@@ -63,7 +63,8 @@ Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
 | DR-131 | Showroom camera tilted with the road slope | S2 | Fixed 562a9ab |
 | DR-132 | A phone player's High preset was reset to Low on the next load | S2 | Fixed b3aed4d |
 | DR-133 | Garage visuals still read as low-poly: generated models, no authored textures, lamps emit no light | S2 | Open; owner review |
-| DR-134 | Mobile e2e "renderer failure retry" exceeded 30 s once | S3 | See `TEST_RESULTS.md` |
+| DR-134 | Mobile e2e "renderer failure retry" exceeded 30 s once | S3 | Passed in the 2026-12-25 full rerun; cause not identified |
+| DR-135 | Desktop e2e bus mission test runs at 4.5-4.8 min of its 5 min limit on software rendering and timed out once | S2 | Open; limit not raised |
 | DR-129 | Cockpit view p95 frame time about 33 ms on desktop and ultrawide while recording | S2 | `PERFORMANCE_REPORT.md`; see DR-111, DR-114 |
 | DR-130 | Recordings removed from tracking but still present in history since 092c0bf | S3 | Open; history rewrite needs owner approval. No personal data in them |
 | DR-122 | A long headless AI-traffic run logged 25 console errors that were never isolated | S3 | `TEST_RESULTS.md`, Milestone 4a. Not reproduced since |
