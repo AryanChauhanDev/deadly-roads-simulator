@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR — Extreme Himalayan off-road heavy-vehicle simulator",
+  "description": "DEADLY ROADS: WORLD TRUCK & BUS SIMULATOR \u2014 Extreme Himalayan off-road heavy-vehicle simulator",
   "scripts": {
     "postinstall": "node scripts/copy-havok-wasm.mjs",
     "dev": "vite",
@@ -32,5 +32,13 @@
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.12"
+    },
+    "jsdom": {
+      "parse5": "^8.1.1"
+    }
   }
 }
