@@ -3584,17 +3584,20 @@ body {
   .dr-mm-item { width: 100%; min-height: 44px; }
   .dr-mm-screen { align-self: stretch; background: rgba(5, 8, 10, 0.86); padding: 8px; }
 }
-@media (max-height: 500px) {
-  .dr-menu-overlay.dr-mm { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 8px 24px; padding-block: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
-  .dr-mm-brand { grid-column: 1; grid-row: 1; align-self: start; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .dr-menu-overlay.dr-mm { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px 24px; padding-block: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
+  .dr-mm-brand { grid-column: 1; grid-row: 1; }
   .dr-mm-brand h1 { font-size: 24px; } .dr-mm-brand svg { width: 30px; height: 30px; } .dr-mm-brand p { display: none; }
-  .dr-mm-list, .dr-mm-screen { grid-column: 2; grid-row: 1; align-self: stretch; }
-  .dr-mm-item { min-height: 36px; font-size: 15px; flex: none; } .dr-mm-item.is-primary { font-size: 19px; }
-  .dr-mm-foot { grid-column: 1 / -1; grid-row: 2; }
+  .dr-mm-list { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 2px 8px; }
+  .dr-mm-item { min-width: 0; min-height: 40px; padding-inline: 10px; font-size: 13px; letter-spacing: 0.08em; }
+  .dr-mm-item.is-primary { grid-column: 1 / -1; font-size: 19px; }
+  .dr-mm-minor { grid-column: 1 / -1; margin: 4px 0 0 13px; }
+  .dr-mm-screen { grid-column: 1; grid-row: 1 / 3; align-self: stretch; background: rgba(5, 8, 10, 0.88); padding: 6px 10px; }
+  .dr-mm-head h2 { font-size: 18px; }
+  .dr-mm-foot { grid-column: 1 / -1; grid-row: 3; }
   .dr-mm-meta { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .dr-mm-list, .dr-mm-screen { animation: none; } .dr-mm-item { transition: none; } }
 
 @media (min-width: 1900px) and (min-height: 1000px) { .dr-hud-layer .dr-obj, .dr-hud-layer .dr-nav, .dr-hud-layer .dr-cond, .dr-hud-layer .dr-drive { zoom: 1.3; } }
-.dr-menu-overlay.dr-mm { -webkit-backdrop-filter: brightness(1.55) saturate(1.1); backdrop-filter: brightness(1.55) saturate(1.1); }
 @media (max-height: 500px) { .dr-mm-screen { background: rgba(5, 8, 10, 0.82); padding: 6px 10px; } .dr-mm-head h2 { font-size: 18px; } }

@@ -141,6 +141,10 @@ export function getFleetVehicleById(id: string): FleetVehicle | null {
   return FLEET_BY_ID.get(id) ?? null;
 }
 
+/** Main menu lighting; gameplay keeps the level's own clock and exposure. */
+const MENU_TIME_OF_DAY_H = 15.5;
+const MENU_EXPOSURE = 1.7;
+
 export interface MinimapData {
   /** Sampled main-route polyline in world XZ. */
   routePoints: Array<{ x: number; z: number }>;
@@ -308,6 +312,8 @@ export class GameController {
   private lastRiders?: ReturnType<MissionManager['getState']>['riders'];
   private orbitYaw = 0.55;
   private menuCameraPhase = 0;
+  /** 0..1 progress of the opening camera move; plays once per session. */
+  private menuIntro = 0;
   private readonly camPosSmoothed = new Vector3();
   private readonly camLookSmoothed = new Vector3();
   private camSmoothedReady = false;
@@ -707,7 +713,7 @@ export class GameController {
         const ws = this.weatherSystem.getWeatherState();
         this.simSkyFollowPos.set(lp.x, lp.y, lp.z);
         this.skySystem.update({
-          timeOfDayHours: ws.timeOfDayHours,
+          timeOfDayHours: MENU_TIME_OF_DAY_H,
           weather: ws.weather,
           followLocalPos: this.simSkyFollowPos,
           presetProfile: this.presetManager.getProfile(),
@@ -1054,12 +1060,18 @@ export class GameController {
       const weatherState = this.weatherSystem.getWeatherState();
       this.simSkyFollowPos.set(localPos.x, localPos.y, localPos.z);
       this.skySystem.update({
-        timeOfDayHours: weatherState.timeOfDayHours,
+        timeOfDayHours: this.inMenu ? MENU_TIME_OF_DAY_H : weatherState.timeOfDayHours,
         weather: weatherState.weather,
         followLocalPos: this.simSkyFollowPos,
         presetProfile: this.presetManager.getProfile(),
         dtS: visualDt,
       });
+
+      const scene = this.camera?.getScene();
+      if (scene) {
+        scene.imageProcessingConfiguration.exposure =
+          this.presetManager.getProfile().exposure * (this.inMenu ? MENU_EXPOSURE : 1);
+      }
 
       this.waterfallsAndMud?.update(visualDt);
       this.tacticalHazards?.update(visualDt);
@@ -1969,15 +1981,22 @@ export class GameController {
       if (!snap) this.menuCameraPhase += safeDt * 0.28;
       // Slow cinematic arc from the three-quarter view towards the flank and back.
       const arc = Math.sin(this.menuCameraPhase * 0.3) * 0.32;
+      if (!snap) this.menuIntro = Math.min(1, this.menuIntro + safeDt / 6);
+      // Opening shot: start high and wide, then settle on the hero framing.
+      const introLeft = this.saveGame.accessibility.reducedCameraShake ? 0 : (1 - this.menuIntro) ** 3;
+      const viewAspect =
+        this.canvas.clientHeight > 0 ? this.canvas.clientWidth / this.canvas.clientHeight : 1.6;
+      const portrait = viewAspect < 1;
       const frontDist = Math.max(7.8, Math.min(13.2, framedLengthM * 1.03));
       const sideDist = Math.max(5.8, Math.min(10.0, framedLengthM * 0.77));
-      const radius = Math.hypot(frontDist, sideDist);
+      const radius = Math.hypot(frontDist, sideDist) * (portrait ? 1.2 : 1) * (1 + introLeft * 0.9);
       const angle = Math.atan2(sideDist, frontDist) + arc;
       const heroHeight = bundle.category === 'bus' ? 2.8 : 2.45;
+      // Aim at the middle of truck plus trailer, not at the cab, so neither end is cut off.
       desiredPos.copyFrom(rootPos)
-        .addInPlace(hForward.scaleToRef(Math.cos(angle) * radius, this.camTmpD))
+        .addInPlace(hForward.scaleToRef(rigCenterShiftM + Math.cos(angle) * radius, this.camTmpD))
         .addInPlace(hRight.scaleToRef(Math.sin(angle) * radius, this.camTmpD));
-      desiredPos.y = rootPos.y + heroHeight;
+      desiredPos.y = rootPos.y + heroHeight + introLeft * 5;
 
       const originOffset = this.originManager.getOriginOffset();
       const heroGroundY =
@@ -1987,22 +2006,23 @@ export class GameController {
         ) - originOffset.y;
       desiredPos.y = Math.max(desiredPos.y, heroGroundY + 1.35);
 
-      const toVehX = rootPos.x - desiredPos.x;
-      const toVehZ = rootPos.z - desiredPos.z;
+      const centerX = rootPos.x + hForward.x * rigCenterShiftM;
+      const centerZ = rootPos.z + hForward.z * rigCenterShiftM;
+      const toVehX = centerX - desiredPos.x;
+      const toVehZ = centerZ - desiredPos.z;
       const toVehLen = Math.max(1e-4, Math.hypot(toVehX, toVehZ));
       const screenLeftX = -toVehZ / toVehLen;
       const screenLeftZ = toVehX / toVehLen;
-      const viewAspect =
-        this.canvas.clientHeight > 0 ? this.canvas.clientWidth / this.canvas.clientHeight : 1.6;
-      const rightFrameOffsetM = viewAspect >= 1.2 ? toVehLen * 0.18 : toVehLen * 0.04;
+      const rightFrameOffsetM = toVehLen * (viewAspect >= 1.9 ? 0.26 : viewAspect >= 1.2 ? 0.18 : 0.02);
 
       desiredLook.set(
-        rootPos.x + screenLeftX * rightFrameOffsetM,
-        rootPos.y + (bundle.category === 'bus' ? 1.55 : 1.35) - (viewAspect < 1 ? toVehLen * 0.2 : 0),
-        rootPos.z + screenLeftZ * rightFrameOffsetM,
+        centerX + screenLeftX * rightFrameOffsetM,
+        // Portrait: aim below the rig so it sits in the clear band above the menu.
+        rootPos.y + (bundle.category === 'bus' ? 1.55 : 1.35) - (portrait ? toVehLen * 0.34 : 0),
+        centerZ + screenLeftZ * rightFrameOffsetM,
       );
       // Field of view is vertical, so portrait screens need a wider one to hold the whole rig.
-      targetFov = viewAspect < 1 ? 1.15 : 0.78;
+      targetFov = portrait ? 1.15 : 0.78;
       posRate = 7;
       lookRate = 9;
       shakeModeAmp = 0;
