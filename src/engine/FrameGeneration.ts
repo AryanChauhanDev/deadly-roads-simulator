@@ -259,6 +259,12 @@ export interface FrameGenerationFrameInput {
   presentedIntervalMs: number;
   nowMs: number;
   /**
+   * True while the governor can still lower resolution or effects. Auto then
+   * keeps rendering every frame for real: a generated frame moves nothing but
+   * the camera, so it is the last resort and never the first response.
+   */
+  canReduceQuality?: boolean;
+  /**
    * Optional per-frame camera yaw delta (radians). When `|yawDeltaRad|`
    * exceeds `FRAME_GEN_MAX_YAW_DELTA_RAD`, a real frame is rendered so sharp
    * steering stays razor-sharp and jitter-free.
@@ -319,6 +325,15 @@ export class FrameGenerationController {
     return this.active && !this.probing && !this.suspended;
   }
 
+  /** New quality settings: Auto starts native again and re-decides. */
+  public reevaluate(): void {
+    this.active = false;
+    this.probing = false;
+    this.lowFpsSustainS = 0;
+    this.rearmCooldownS = 0;
+    this.resetHistory();
+  }
+
   /** Drop warp history: next presented frame must be real. */
   public resetHistory(): void {
     this.historyValid = false;
@@ -355,7 +370,9 @@ export class FrameGenerationController {
       // Auto, currently native: measure rendered (= presented) FPS.
       this.updateNativeMeasurement(intervalMs);
       const nativeFps = 1000 / this.nativeEmaMs;
-      if (nativeFps < FRAME_GEN_AUTO_ENGAGE_FPS && this.rearmCooldownS <= 0) {
+      if (input.canReduceQuality) {
+        this.lowFpsSustainS = 0;
+      } else if (nativeFps < FRAME_GEN_AUTO_ENGAGE_FPS && this.rearmCooldownS <= 0) {
         this.lowFpsSustainS += dtS;
       } else if (nativeFps >= FRAME_GEN_AUTO_ENGAGE_FPS + 2) {
         this.lowFpsSustainS = 0;

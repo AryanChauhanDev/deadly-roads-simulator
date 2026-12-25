@@ -33,7 +33,6 @@ export interface DynamicResolutionState {
 
 const DYNAMIC_RESOLUTION_WARMUP_FRAMES = 3;
 const DYNAMIC_RESOLUTION_DOWNSCALE_COOLDOWN_S = 0.8;
-const DYNAMIC_RESOLUTION_UPSCALE_COOLDOWN_S = 2.5;
 /**
  * Sharpness floor (2026-12-19 blur fix): the old governor could crush
  * Medium on a Retina Mac to hardwareScaling 2.5 = 0.4 effective pixels per
@@ -47,8 +46,26 @@ export function sharpnessFloorMaxScaling(baseline: number): number {
   const absoluteCap = b <= 1 ? 1.25 : 1.67;
   return Math.max(b, Math.min(b * 1.35, absoluteCap));
 }
-/** Sustained overload before resolution may step (post/mirror/shadow ladder goes first). */
-const LADDER_FIRST_DELAY_S = 3.2;
+/** Overload must last this long before anything is cut: a hitch is not a trend. */
+const OVERLOAD_CONFIRM_S = 0.4;
+/**
+ * Longer frames are stalls (shader compiles, chunk loads), not render cost.
+ * They used to read as overload, and every step taken in answer compiled more
+ * shaders, so Cinematic lost all its effects within seconds of loading.
+ */
+const STALL_FRAME_MS = 100;
+/** This many stalls in a row means the machine really is that slow. */
+const STALL_RUN_IS_LOAD = 8;
+/** Time after a stall or a quality change during which load is not judged. */
+const SETTLE_S = 1.2;
+/**
+ * At a vsync cap the frame interval cannot show how much headroom there is,
+ * so quality can only be restored by trying. A try that brings the overload
+ * back within this window failed, and doubles the wait before the next one.
+ */
+const RECOVERY_VERDICT_S = 8;
+const RECOVERY_WAIT_MIN_S = 10;
+const RECOVERY_WAIT_MAX_S = 240;
 
 export class PerformanceGovernor {
   private readonly engine: AbstractEngine;
@@ -89,13 +106,22 @@ export class PerformanceGovernor {
   private dynamicEmaFrameMs = 1000 / 60;
   private dynamicWarmupFrames = 0;
   private dynamicCooldownS = 0;
-  /** Fired (throttled) while EMA stays >30% over budget: step post ladder down. */
-  public onSustainedOverload: (() => void) | null = null;
-  /** Fired (throttled) while EMA is comfortably under budget: step ladder up. */
-  public onSustainedHeadroom: (() => void) | null = null;
-  private overloadCooldownS = 0;
+  /**
+   * Fired while EMA stays over budget: step the effect ladder down. Return
+   * false when no step was left, so resolution goes next.
+   */
+  public onSustainedOverload: (() => boolean | void) | null = null;
+  /**
+   * Fired while EMA stays under budget: step the ladder up. Return false when
+   * no effect was left to restore, so resolution recovers instead.
+   */
+  public onSustainedHeadroom: (() => boolean | void) | null = null;
+  private settleS = 0;
+  private stallRun = 0;
   private headroomS = 0;
   private overloadSustainedS = 0;
+  private recoveryWaitS = RECOVERY_WAIT_MIN_S;
+  private sinceRecoveryS = Infinity;
 
   constructor(engine: AbstractEngine, scene: Scene, backend: RendererBackend) {
     this.engine = engine;
@@ -217,6 +243,16 @@ export class PerformanceGovernor {
     this.dynamicEmaFrameMs = this.dynamicTargetFrameMs;
     this.dynamicWarmupFrames = DYNAMIC_RESOLUTION_WARMUP_FRAMES;
     this.dynamicCooldownS = 0;
+    this.overloadSustainedS = 0;
+    this.headroomS = 0;
+    this.settleS = SETTLE_S;
+    this.recoveryWaitS = RECOVERY_WAIT_MIN_S;
+    this.sinceRecoveryS = Infinity;
+  }
+
+  /** True once resolution already sits at the sharpness floor. */
+  public isResolutionExhausted(): boolean {
+    return this.engine.getHardwareScalingLevel() >= this.dynamicMaxScaling - 1e-3;
   }
 
   /**
@@ -269,67 +305,85 @@ export class PerformanceGovernor {
       return;
     }
 
-    // EMA over ~24 frames; frameMs is the rAF interval, so at a vsync cap
-    // it cannot drop below the target — the upscale threshold therefore sits
-    // just above target, with a wide hysteresis band (1.12 vs 1.02) and longer
-    // cooldown than downscaling to prevent resolution oscillation.
-    this.dynamicEmaFrameMs += (frameMs - this.dynamicEmaFrameMs) * 0.12;
-    this.dynamicCooldownS = Math.max(0, this.dynamicCooldownS - frameMs / 1000);
+    // EMA over ~24 frames; a single stall counts as three slow frames at most.
+    const dtS = frameMs / 1000;
+    const target = this.dynamicTargetFrameMs;
+    this.sinceRecoveryS += dtS;
+    this.stallRun = frameMs > STALL_FRAME_MS ? this.stallRun + 1 : 0;
+    if (this.stallRun > 0 && this.stallRun < STALL_RUN_IS_LOAD) {
+      return;
+    }
+    this.dynamicEmaFrameMs += (Math.min(frameMs, target * 3) - this.dynamicEmaFrameMs) * 0.12;
+    this.dynamicCooldownS = Math.max(0, this.dynamicCooldownS - dtS);
+    if (this.settleS > 0) {
+      this.settleS -= dtS;
+      return;
+    }
 
-    this.overloadCooldownS = Math.max(0, this.overloadCooldownS - frameMs / 1000);
-    if (this.dynamicEmaFrameMs > this.dynamicTargetFrameMs * 1.15) {
-      this.headroomS = 0;
-      this.overloadSustainedS += frameMs / 1000;
-      if (this.overloadCooldownS <= 0 && this.onSustainedOverload) {
-        this.onSustainedOverload();
-        this.overloadCooldownS = 0.8;
-      }
-    } else if (this.dynamicEmaFrameMs < this.dynamicTargetFrameMs * 1.02) {
+    if (this.dynamicEmaFrameMs > target * 1.07) {
+      this.overloadSustainedS += dtS;
+    } else if (this.dynamicEmaFrameMs < target * 1.03) {
       this.overloadSustainedS = 0;
-      this.headroomS += frameMs / 1000;
-      if (this.headroomS > 10 && this.onSustainedHeadroom) {
-        this.onSustainedHeadroom();
-        this.headroomS = 0;
-      }
+      this.headroomS += dtS;
     } else {
-      this.headroomS = 0;
-      this.overloadSustainedS = Math.max(0, this.overloadSustainedS - frameMs / 1000);
+      this.overloadSustainedS = Math.max(0, this.overloadSustainedS - dtS);
     }
 
     if (this.dynamicWarmupFrames > 0) {
       this.dynamicWarmupFrames--;
       return;
     }
-    if (this.dynamicCooldownS > 0) return;
 
     const current = this.engine.getHardwareScalingLevel();
-    const downscaleThreshold = this.dynamicTargetFrameMs * 1.12;
-    const upscaleThreshold = this.dynamicTargetFrameMs * 1.02;
-
-    const severe = this.dynamicEmaFrameMs > this.dynamicTargetFrameMs * 2.2;
-    if (
-      this.dynamicEmaFrameMs > downscaleThreshold &&
-      current < this.dynamicMaxScaling &&
-      (severe || this.overloadSustainedS >= LADDER_FIRST_DELAY_S)
-    ) {
-      // Ladder-first: mirror rate -> SSAO/cascades -> bloom/foliage/casters ->
-      // mirrors off get 3.2 s to rescue frame time before a single resolution
-      // step; severe overload (>2.2x budget) may step immediately, but only
-      // gently and never past the sharpness floor above.
-      const step = severe ? 1.12 : this.dynamicEmaFrameMs > this.dynamicTargetFrameMs * 1.25 ? 1.08 : 1.05;
-      const next = Math.min(this.dynamicMaxScaling, current * step);
-      this.dynamicLastAppliedScaling = next;
-      this.engine.setHardwareScalingLevel(next);
-      this.dynamicCooldownS = DYNAMIC_RESOLUTION_DOWNSCALE_COOLDOWN_S;
+    if (this.overloadSustainedS >= OVERLOAD_CONFIRM_S) {
+      this.headroomS = 0;
+      if (this.sinceRecoveryS < RECOVERY_VERDICT_S) {
+        this.recoveryWaitS = Math.min(RECOVERY_WAIT_MAX_S, this.recoveryWaitS * 2);
+        this.sinceRecoveryS = Infinity;
+      }
+      // Rendering more pixels than the CSS size is the cheapest thing to give
+      // up, so supersampled presets shrink first and keep their effects.
+      // Presets at 1:1 step effects first; resolution follows once those are
+      // spent, or at once under severe load.
+      const load = this.dynamicEmaFrameMs / target;
+      const canShrink = !this.isResolutionExhausted();
+      const supersampling = this.dynamicBaselineScaling < 1 && canShrink;
+      const ladderStepped =
+        !supersampling && this.onSustainedOverload !== null && this.onSustainedOverload() !== false;
+      if (ladderStepped) {
+        this.settleS = SETTLE_S;
+        this.overloadSustainedS = 0;
+      }
+      if (canShrink && this.dynamicCooldownS <= 0 && (!ladderStepped || load > 2.2)) {
+        // Cost follows pixel count, i.e. the square of the scaling level.
+        const step = Math.min(1.25, Math.max(1.05, Math.sqrt(load)));
+        this.applyScaling(Math.min(this.dynamicMaxScaling, current * step));
+        this.settleS = SETTLE_S;
+        this.overloadSustainedS = 0;
+        this.dynamicCooldownS = DYNAMIC_RESOLUTION_DOWNSCALE_COOLDOWN_S;
+      }
     } else if (
-      this.dynamicEmaFrameMs < upscaleThreshold &&
-      current > this.dynamicBaselineScaling
+      this.sinceRecoveryS >= RECOVERY_VERDICT_S &&
+      this.sinceRecoveryS < Infinity &&
+      this.dynamicEmaFrameMs <= target * 1.03
     ) {
-      const next = Math.max(this.dynamicBaselineScaling, current / 1.08);
-      this.dynamicLastAppliedScaling = next;
-      this.engine.setHardwareScalingLevel(next);
-      this.dynamicCooldownS = DYNAMIC_RESOLUTION_UPSCALE_COOLDOWN_S;
+      this.recoveryWaitS = RECOVERY_WAIT_MIN_S; // the last restore held
+      this.sinceRecoveryS = Infinity;
+    } else if (this.headroomS >= this.recoveryWaitS) {
+      this.headroomS = 0;
+      if (this.onSustainedHeadroom && this.onSustainedHeadroom() !== false) {
+        this.settleS = SETTLE_S;
+        this.sinceRecoveryS = 0;
+      } else if (current > this.dynamicBaselineScaling) {
+        this.applyScaling(Math.max(this.dynamicBaselineScaling, current / 1.12));
+        this.sinceRecoveryS = 0;
+      }
     }
+  }
+
+  private applyScaling(level: number): void {
+    this.dynamicLastAppliedScaling = level;
+    this.engine.setHardwareScalingLevel(level);
   }
 
   public getTelemetry(): PerformanceTelemetry {

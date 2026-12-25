@@ -610,10 +610,12 @@ export class GameController {
       // mirrors off (resolution scaling in parallel) so a persisted laggy
       // preset rescues itself in seconds; headroom steps back up slowly.
       this.perfGovernor.onSustainedOverload = () => {
-        this.presetManager.setAdaptiveLevel(this.presetManager.getAdaptiveLevel() + 1);
+        const before = this.presetManager.getAdaptiveLevel();
+        return this.presetManager.setAdaptiveLevel(before + 1) !== before;
       };
       this.perfGovernor.onSustainedHeadroom = () => {
-        this.presetManager.setAdaptiveLevel(this.presetManager.getAdaptiveLevel() - 1);
+        const before = this.presetManager.getAdaptiveLevel();
+        return this.presetManager.setAdaptiveLevel(before - 1) !== before;
       };
       this.perfGovernor.setPacingTargetMs(
         this.saveGame.mobileFpsMode === 30 ? 1000 / 30 : 1000 / 60,
@@ -1600,21 +1602,66 @@ export class GameController {
       eligible,
       presentedIntervalMs: frameMs,
       nowMs,
+      canReduceQuality:
+        this.presetManager.getAdaptiveLevel() < 4 || !this.perfGovernor.isResolutionExhausted(),
     });
     const fgActive = this.frameGen.isActive();
+    // Auto engages only once every quality step is spent. The governor then
+    // holds still: a 33.3 ms budget would hand quality back and pin the game
+    // at 30 real FPS for good. A player who picks "On" does get that budget.
+    const holdQuality = fgActive && this.frameGen.getMode() === 'auto';
     if (fgActive !== this.frameGenWasActive) {
       this.frameGenWasActive = fgActive;
-      // While generating, real renders get a 33.3 ms budget: dynamic
-      // resolution stops chasing native 60 (frame generation covers the
-      // gap) and can recover sharpness. Native again when it disengages.
       this.perfGovernor.setDynamicResolutionTargetMs(
-        fgActive || this.saveGame.mobileFpsMode === 30 ? 1000 / 30 : 1000 / 60,
+        (fgActive && !holdQuality) || this.saveGame.mobileFpsMode === 30 ? 1000 / 30 : 1000 / 60,
       );
       if (!fgActive) presenter?.detach();
     }
 
+    // Smoothly interpolate vehicle visual pose + camera once per render frame
+    // from the 120 Hz physics buffer, then restore the exact Havok chassis pose
+    // immediately after scene.render() so physics stays 100% deterministic.
+    const root = this.vehicleBundle?.chassisRoot ?? null;
+    const applySmoothPose =
+      !this.paused &&
+      !this.inMenu &&
+      !this.photoMode &&
+      !this.showroomActive &&
+      root !== null &&
+      root.rotationQuaternion !== null &&
+      this.poseSmoother.isInitialized();
+
+    let cameraDtS = frameMs / 1000;
+    const renderWithSmoothedPose = (draw: () => void): void => {
+      if (!applySmoothPose || !root || !root.rotationQuaternion) {
+        if (!this.paused && !this.inMenu) {
+          this.updateCamera(cameraDtS, false);
+        }
+        draw();
+        return;
+      }
+      this.savedPhysPos.copyFrom(root.position);
+      this.savedPhysRot.copyFrom(root.rotationQuaternion);
+      this.poseSmoother.sampleInterpolated(interpolationAlpha, this.interpPos, this.interpRot);
+      root.position.copyFrom(this.interpPos);
+      root.rotationQuaternion.copyFrom(this.interpRot);
+      root.computeWorldMatrix(true);
+      try {
+        this.updateCamera(cameraDtS, false);
+        draw();
+      } finally {
+        root.position.copyFrom(this.savedPhysPos);
+        root.rotationQuaternion.copyFrom(this.savedPhysRot);
+        root.computeWorldMatrix(true);
+      }
+    };
+
     if (kind === 'generated' && presenter && this.frameGenLastRealPose) {
-      const currentPose = presenter.captureCameraPose();
+      // Advance the camera first: without this the generated frame repeats the
+      // last one, and "60 presented" looks like the 30 it really is.
+      let currentPose = this.frameGenLastRealPose;
+      renderWithSmoothedPose(() => { currentPose = presenter.captureCameraPose(); });
+      cameraDtS = 0; // already advanced, should this fall through to a real render
       if (isWarpSafe(this.frameGenLastRealPose, currentPose)) {
         // Cab-family cameras carry large camera-locked geometry (dash,
         // wheel) that must not swim: soften the warp there.
@@ -1640,43 +1687,6 @@ export class GameController {
 
     this.updateShadowAndStaticRegistry(this.msSinceRealRender / 1000);
     this.msSinceRealRender = 0;
-    // Smoothly interpolate vehicle visual pose + camera once per render frame
-    // from the 120 Hz physics buffer, then restore the exact Havok chassis pose
-    // immediately after scene.render() so physics stays 100% deterministic.
-    const root = this.vehicleBundle?.chassisRoot ?? null;
-    const applySmoothPose =
-      !this.paused &&
-      !this.inMenu &&
-      !this.photoMode &&
-      !this.showroomActive &&
-      root !== null &&
-      root.rotationQuaternion !== null &&
-      this.poseSmoother.isInitialized();
-
-    const renderWithSmoothedPose = (draw: () => void): void => {
-      if (!applySmoothPose || !root || !root.rotationQuaternion) {
-        if (!this.paused && !this.inMenu) {
-          this.updateCamera(frameMs / 1000, false);
-        }
-        draw();
-        return;
-      }
-      this.savedPhysPos.copyFrom(root.position);
-      this.savedPhysRot.copyFrom(root.rotationQuaternion);
-      this.poseSmoother.sampleInterpolated(interpolationAlpha, this.interpPos, this.interpRot);
-      root.position.copyFrom(this.interpPos);
-      root.rotationQuaternion.copyFrom(this.interpRot);
-      root.computeWorldMatrix(true);
-      try {
-        this.updateCamera(frameMs / 1000, false);
-        draw();
-      } finally {
-        root.position.copyFrom(this.savedPhysPos);
-        root.rotationQuaternion.copyFrom(this.savedPhysRot);
-        root.computeWorldMatrix(true);
-      }
-    };
-
     if (fgActive && presenter) {
       const renderedIntervalMs = Math.max(frameMs, nowMs - this.frameGenLastRealAtMs);
       this.frameGenLastRealAtMs = nowMs;
@@ -1687,7 +1697,7 @@ export class GameController {
         frameMs,
         physicsMs,
         this.chunkStreamer.activeChunkCount,
-        renderedIntervalMs,
+        holdQuality ? -1 : renderedIntervalMs,
       );
       if (presenter.beginRealFrame()) {
         renderWithSmoothedPose(() => {
@@ -3173,16 +3183,13 @@ export class GameController {
       });
       this.chunkStreamer.setVegetationDensity(profile.vegetationDensity, false);
       this.weatherSystem?.setParticleMultiplier(profile.particleMultiplier);
+      this.frameGen.reevaluate();
       this.perfGovernor?.setDynamicResolutionEnabled(true, {
-        targetFrameMs:
-          this.frameGen.isActive() || this.saveGame.mobileFpsMode === 30
-            ? 1000 / 30
-            : 1000 / 60,
+        targetFrameMs: this.saveGame.mobileFpsMode === 30 ? 1000 / 30 : 1000 / 60,
       });
       this.frameGenPresenter?.setSamples(
         profile.fxaaEnabled || profile.pipelineSamples > 1 ? 1 : 4,
       );
-      this.frameGen.resetHistory();
 
       // Split shadow-map rebuild onto the next tick so two shader-compile storms
       // never stall the main thread inside a single frame.
@@ -3214,7 +3221,8 @@ export class GameController {
     this.saveGame.mobileFpsMode = mode;
     this.fixedLoop.setMobileFpsMode(mode);
     this.perfGovernor?.setPacingTargetMs(mode === 30 ? 1000 / 30 : 1000 / 60);
-    this.frameGen.resetHistory();
+    this.perfGovernor?.setDynamicResolutionTargetMs(mode === 30 ? 1000 / 30 : 1000 / 60);
+    this.frameGen.reevaluate();
     this.saveInBackground();
     this.emitUiState();
   }
