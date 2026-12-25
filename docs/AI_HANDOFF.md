@@ -129,3 +129,11 @@ Honest hardware caveats: Physical Mac & iPhone 17 GPU FPS, real iOS Safari thumb
   5. 12 distinct hardcore maps (`sach-pass`, `yungas-death-road`, `spiti-gorge`, `karakoram-glacier` peak 4,080 m, `siberia-mud-bog` added with full bridges/tunnels/waterfalls/mud).
   6. English-only tutorials & UI (Hindi toggle/strings removed).
 - **Verified:** `tsc --noEmit` 0 errors, `35/35` unit/integration suites (`1,300/1,300` PASS), `4/4` Playwright E2E PASS, `150/150` GLBs valid, `0` console/page errors across 12 fresh screenshots, `src/physics/*` untouched.
+
+## 2026-12-25 — Section 61 research
+
+Four read-only Claude Sonnet web-research agents (medium effort): off-road and environment titles, transport titles,
+mobile titles, hardest maps. Their output is in the Section 61 research docs; it was spot-checked for structure,
+not fact by fact. Not yet done: `REAL_WORLD_GEOGRAPHY_RESEARCH.md`, `WORLD_MAP_MASTER_PLAN.md`,
+`MAP_UNIQUENESS_MATRIX.md`, climate and season specs, environment asset registry, map quality audit.
+No Phase 2 code was written; it waits for owner authorisation.

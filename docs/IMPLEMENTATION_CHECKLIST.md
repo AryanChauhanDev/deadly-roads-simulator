@@ -45,3 +45,43 @@ Nothing here is accepted until the owner says so.
 - [ ] 60 FPS on named hardware  - [ ] Dependabot alerts on main (fixed on the feature branch, needs merge)  - [ ] Purge of old commit on GitHub
 
 ## Phase 8 — Native platforms and multiplayer (needs approval)
+
+## Section 61 — Phase 2 world (reconciled 2026-12-25)
+
+Full text: `MASTER_REQUIREMENTS_SECTION_61.md`. Acceptance for every row: its verification passes and the owner accepts the result.
+Implementation beyond research and baseline waits for explicit owner authorisation (Section 61 preamble).
+
+| ID | § | Requirement | Milestone | Depends | Verification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| P2-01 | §2,§5 | 50+ verified game research entries and docs | P2 research | - | sources per entry; review | In progress |
+| P2-02 | §3,§4 | Hardest-map research and difficulty matrix | P2 research | P2-01 | sources; no invented values | In progress |
+| P2-03 | §6 | Geography research and dataset licences | P2 research | - | licence text linked | Not started |
+| P2-04 | §7,§8 | Himalayan showcase route (truck and bus variants) | P2 build | owner authorisation; P2-02 | route metrics; drive test; review | Not started |
+| P2-05 | §9 | Mountain terrain geometry, erosion, LOD, streaming | P2 build | P2-04 | render/collision consistency tests | Partial (procedural height field exists; not audited) |
+| P2-06 | §10 | Road engineering validated against vehicle swept path | P2 build | P2-04 | swept-path tests for K-650 and Trishul 217 | Partial (widths enforced; swept path untested) |
+| P2-07 | §11 | Terrain physics interfaces (friction, sink, tracks, edge collapse) | P2 interfaces; Phase 4 physics | P2-05 | unit tests; physics audit | Partial (see VEHICLE_PHYSICS_SPEC.md) |
+| P2-08 | §12 | Environment rendering and asset registry | P2 build | P2-05 | comparable before/after captures | Partial |
+| P2-09 | §13,§14 | Weather profiles and seasons with gameplay effects | P2 interfaces; Phase 5 | P2-07 | transition and grip tests | Partial |
+| P2-10 | §15 | Hazards and recovery (winch, repair, reroute) | P2 interfaces; Phase 5 | P2-07 | recovery tests | Partial |
+| P2-11 | §16 | Living regional world | Phase 5 | P2-04 | review | Partial |
+| P2-12 | §17 | Truck and bus validation on showcase | P2 verify | P2-04 | drive scripts; recordings | Not started |
+| P2-13 | §18,§19 | 100 genuinely different maps; similarity audit | Phase 6 | P2 acceptance | audit; manual review | Not met: 100 route shapes, 12 templates |
+| P2-14 | §20,§21 | Browser feasibility and platform architecture | P2 baseline | - | measured limits in ENGINE_EVALUATION.md | Partial |
+| P2-15 | §22,§23 | Performance budgets and controlled benchmarks | P2 baseline, then each step | - | rendered FPS, p95/p99, draws, memory | Partial (chase/cockpit samples only) |
+| P2-16 | §24,§25 | Regression tests and real visual evidence | continuous | - | suite results; captures | Partial |
+| P2-17 | §26 | IP and asset provenance | continuous | - | ASSET_LICENSES.md | In place; extend per asset |
+| P2-18 | §31 | Persistent ruts, moisture, mud, road wear and repairs | Phase 4/5 | P2-07 | save/reload tests | Not started (tyre tracks are visual, not persistent) |
+| P2-19 | §31 | Dynamic rivers, drainage, dust, banking validation | Phase 4/5 | P2-05 | unit tests | Not started / partial |
+| P2-20 | §31 | Traffic rerouting, forecasts, road condition reports | Phase 5 | P2-10 | mission tests | Not started |
+| P2-21 | §31 | Regional and spatial audio (tunnel, valley) | Phase 5 | P2-04 | listening review | Not started |
+| P2-22 | §31 | Deterministic versioned world generation and save compatibility | P2 build | - | same-seed test; old-save test | Partial (seeded; not versioned) |
+| P2-23 | §31 | Map authoring and validation tools; route connectivity | P2 build | P2-04 | tool run in tests | Not started |
+| P2-24 | §31 | Offline play, long-duration stability, leak detection | Phase 7 | - | soak test with heap samples | Not started |
+
+Reconciliation notes:
+
+- **Overlap, not conflict:** Section 61 pulls physics, weather and season *interfaces* into Phase 2; full systems stay in Phases 4 and 5 of the Section 60 order.
+- **Map identity:** the catalogue already has `himalayan-pass` (authored route) and many Himalayan variants. "Himalayan Death Pass" is to be built on the existing ID, not added as map 101, so saves stay valid (owner to confirm).
+- **Width metadata:** `ExtremeMaps100.ts` blueprints list 2.8 m; generated roads are 4.4 m or wider for all 100 maps (measured 2026-12-25), matching the 4.2 m project rule.
+- **Uniqueness:** 100 distinct horizontal shapes from 12 base templates; Section 61 §18 does not accept seed variation alone.
+- **Earlier open items** (Phase 1 acceptance, save slot delete/naming, studio name, physical devices, listening check) remain open.
