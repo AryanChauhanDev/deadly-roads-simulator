@@ -143,3 +143,10 @@ Warnings (Section 60.1): left stack done. Portrait phone is still not compact: t
 cover the truck. No controller vibration (only the browser vibrate call). Critical off-cliff notice not captured
 in a screenshot. Environment: angular mountains, cone-shaped trees and flat rock textures are far from the
 showcase quality Phase 2 requires.
+
+## 2026-12-25 — garage
+
+Workshop, level camera, soft shadows and thumbnails are in. Gap to AAA remains large: generated low-poly
+vehicles and props, canvas-painted textures, one shadowed light, no SSAO or screen-space reflections specific
+to the showroom. Browser budget allows more; authored assets are the limiting factor. Not claimed as AAA.
+

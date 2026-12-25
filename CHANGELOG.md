@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: Phase 1 correction pass (pending owner review)
+- Phone driving view cleared: no rotate banner, controls moved off the truck and road.
+- Garage rebuilt as Vehicles, Inspect, Customise, Upgrades and Condition, with view buttons and drag to turn.
+- Settings split into seven categories; menu music volume added and master volume now applies to it.
+- Studio card, Exit game, and Recovery & Rescue from the pause menu.
+- Over-cliff warning is shown once, with the Rescue button clear of the text.
+- Dev toolchain uses patched glob and parse5.
+
 ## Unreleased: UI milestone, second pass (pending owner review)
 - New Game / Load Game in four save slots; existing save stays in slot 1.
 - Startup intro, loading scene, full-screen garage, world map and settings, portrait and landscape fixes.

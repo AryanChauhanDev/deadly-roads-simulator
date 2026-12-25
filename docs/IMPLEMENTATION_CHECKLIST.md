@@ -3,18 +3,25 @@
 `[x]` built and checked, not yet owner-accepted · `[ ]` open. Per-requirement detail: FEATURE_TRACEABILITY_MATRIX.md.
 Nothing here is accepted until the owner says so.
 
-## Phase 1 — UI/UX (in progress)
-- [x] Startup intro, loading scene, home screen, New/Load Game slots, pause label
-- [x] Garage, world map, settings: full-screen restyle
-- [ ] Garage and settings content restructured, not only restyled; save delete/naming
-- [x] Compact HUD, gamepad functions menu
-- [x] Left-side warning system (Section 60.1)
-- [ ] Portrait phone HUD: rotate banner and speed panel cover the truck
-- [ ] Reference comparison (owner screenshots needed)
-- [ ] Menu music reviewed by ear
-- [x] Desktop and mobile gameplay recordings (evidence/recordings, before the warning change)
-- [ ] Physical phone and gamepad checks
+## Phase 1 — UI/UX (in progress, NOT accepted)
+- [x] Studio card and animated logo, startup, loading scene, home screen, New/Load Game slots, pause menu
+- [x] Exit flow (save, then close), Recovery & Rescue from pause
+- [x] World map full screen
+- [x] Garage restructured: Vehicles, Inspect, Customise, Upgrades, Condition
+- [x] Settings restructured: seven categories, menu music volume, persisted
+- [x] Compact HUD, gamepad functions menu, left-side warnings (Section 60.1)
+- [x] Portrait and landscape phone HUD clear of vehicle and road (emulation only)
+- [x] Off-cliff warning, Rescue action and fall recovery checked in the browser
+- [x] Desktop, ultrawide, portrait and landscape recordings, chase and cockpit (local, not in Git)
+- [x] SnowRunner reference notes (UI_REFERENCE_SNOWRUNNER.md); several screens not observed
 - [x] Playwright suite, desktop and mobile emulation
+- [x] Indoor workshop: level camera, PBR surfaces, soft shadows, reflections, vehicle thumbnails, inspection controls
+- [ ] Garage visual quality accepted by the owner (hero truck Garuda K-650, hero bus Trishul 217)
+- [ ] Authored vehicle and prop models and textures (needs an artist or licensed assets)
+- [ ] Save slot delete and naming
+- [ ] Studio name (placeholder "Deadly Roads Studio")
+- [ ] Menu music and game audio reviewed by ear (signal level measured only)
+- [ ] Physical phone and gamepad checks
 - [ ] Owner visual acceptance
 
 ## Phase 2 — Himalayan showcase map
@@ -35,6 +42,6 @@ Nothing here is accepted until the owner says so.
 - [ ] 100 maps verified one by one (60.4, 60.5)  - [ ] World map progression (60.14)  - [ ] Fleet quality pass
 
 ## Phase 7 — Performance, security, regression
-- [ ] 60 FPS on named hardware  - [ ] Dependabot alerts on main  - [ ] Purge of old commit on GitHub
+- [ ] 60 FPS on named hardware  - [ ] Dependabot alerts on main (fixed on the feature branch, needs merge)  - [ ] Purge of old commit on GitHub
 
 ## Phase 8 — Native platforms and multiplayer (needs approval)

@@ -25,6 +25,10 @@ A phase ends only when its exit evidence exists. Status for each row lives in th
 
 Screens for systems that do not exist yet (winch rope, trailer status, diagnostics, multiplayer) show only real data and wait for their system.
 
+Status 2026-12-25: 1.1 to 1.5 implemented and tested in desktop and phone emulation; indoor garage added.
+Not accepted: waiting for the owner's visual review. Open: save delete and naming, studio name, authored art,
+physical-device and listening checks (`IMPLEMENTATION_CHECKLIST.md`). Phase 2 has not started.
+
 ## Phase 2: Himalayan showcase route
 
 | Work | IDs | Depends | Exit evidence |

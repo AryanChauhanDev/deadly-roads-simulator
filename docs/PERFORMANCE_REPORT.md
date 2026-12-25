@@ -1,5 +1,39 @@
 # Performance Report
 
+## 2026-12-25 — garage showroom, before and after the workshop
+
+Apple M3, headless Chromium (Metal), dev server, 5 s per sample, side view. Draw calls counted at the WebGL2
+API; heap is JS only (GPU memory not measurable here). Phone rows are emulation. The first desktop "before"
+sample includes shader compilation and is not representative.
+
+| Viewport | Before: FPS / draws / heap MB | After: FPS / draws / heap MB |
+| --- | --- | --- |
+| 1280x720 | 20.2 / 381 / 203 | 59.9 / 252 / 217 |
+| 1720x720 | 43.0 / 381 / 166 | 59.7 / 252 / 174 |
+| 390x844 | 37.8 / 177 / 196 | 59.3 / 178 / 236 |
+| 844x390 | 52.3 / 175 / 222 | 59.6 / 179 / 175 |
+
+Shadows and reflections are rendered once per vehicle.
+
+## 2026-12-25 — chase and cockpit, second recording
+
+Same machine, video capture running, 6 s per sample: 1280x720 chase 51.1, cockpit 39.9 (p95 66.7 ms);
+1720x720 chase 44.0, cockpit 29.9 (p95 83.4 ms); 844x390 and 390x844 about 60. The first run the same day
+gave 58.7 / 54.3 and 58.1 / 47.4 on the desktop sizes, so these samples are noisy; desktop cockpit does not
+hold 60 FPS (DR-111, DR-129). Bottleneck not profiled in this pass.
+
+## 2026-12-25 — short chase and cockpit samples during recording
+
+Apple M3, headless Chromium with Metal, dev server, video capture running, 6 s per sample. Mobile rows are
+emulated viewports on the same Mac, not phones. Not a certification run.
+
+| Viewport | Chase FPS / p95 ms | Cockpit FPS / p95 ms |
+| --- | --- | --- |
+| 1280x720 | 58.7 / 16.8 | 54.3 / 33.3 |
+| 1720x720 | 58.1 / 16.8 | 47.4 / 33.4 |
+| 844x390 | 60.1 / 16.7 | 60.2 / 16.7 |
+| 390x844 | 60.1 / 16.7 | 60.1 / 16.8 |
+
 Canonical history: `../PERFORMANCE_BENCHMARKS.md`. SwiftShader = CPU
 rasterization; never present it as GPU FPS.
 

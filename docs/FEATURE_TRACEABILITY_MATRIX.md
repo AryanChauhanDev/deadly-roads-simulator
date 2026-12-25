@@ -866,3 +866,19 @@ Source: Master 21; addendum 3. Default code/evidence: src/ui/.
 | Security and privacy | Local saves only; no formal review |
 
 The 45-discipline audit is in `AAA_QUALITY_GAP_AUDIT.md`.
+
+## Phase 1 second correction pass (2026-12-25, not owner-accepted)
+
+| Requirement | Implementation | Evidence | Open |
+| --- | --- | --- | --- |
+| Mobile HUD clear | `MobileTouchControls.tsx`, `styles.css`, `GameController.ts` | evidence/phase1/mobile-*-driving.jpg | Physical phone |
+| Garage restructure | `GarageModal.tsx` | garage-*.jpg | Workshop bay |
+| Settings restructure | `SettingsModal.tsx` | settings screenshots, e2e save-persistence | None known |
+| Exit, recovery from pause, studio card | `ExitDialog.tsx`, `MainMenu.tsx`, `StartupIntro.tsx` | exitDialog test, screen-*.jpg | Studio name |
+| Off-cliff warning and recovery | `HudNotices.tsx`, `GameplayHud.tsx` | warning-*.jpg, hudNotifications tests | Screen reader test |
+| Audio playback | `menuMusic.ts`, game audio | AnalyserNode: menu peak 0.154, driving peak 0.369 | Not listened to |
+| UI reference | UI_REFERENCE_SNOWRUNNER.md | public video and articles | Customise, map, recovery screens |
+| Indoor 3D workshop | `GarageWorkshop.ts`, `GameController.ts` | garageWorkshop tests; evidence/garage/before and after | Implemented, tested; NOT owner-accepted |
+| Vehicle thumbnails | `tools/fleet/makeThumbs.mjs`, `public/fleet/thumbs` | 152 files from the real models | Re-run after model changes |
+| Audio mute and playback | audio engines | Signal levels: all running graphs 0.000 when muted | Not listened to; volume slider not measured |
+

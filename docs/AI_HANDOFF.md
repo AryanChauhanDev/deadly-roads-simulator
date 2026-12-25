@@ -8,6 +8,8 @@ Canonical long-form docs live at repo root (`../ARCHITECTURE.md`,
 links there instead of duplicating them.
 
 ## Latest session: 2026-12-25, `feat/region-decision-and-vehicle-condition`
+- Phase 1 correction pass (mobile HUD, garage, settings, exit and recovery flow, cliff warning, dependency overrides). Phase 1 is NOT accepted; open items in `IMPLEMENTATION_CHECKLIST.md`.
+- Model routing: main session did the work; two read-only web-fetch agents (Haiku) read SnowRunner reference pages.
 - Later the same day: fleet models rebuilt (DR-017) and frame pacing fixed (DR-018). 1,827 tests pass, build passes. Open: DR-111 to DR-113, and a clean GPU run of the final governor (plugged in, pane visible, nobody driving).
 - The tractor trailer is a visual towed axle (`follow()` in `TractorTrailerBuilder.ts`): no mass, forces or collision, and it snaps straight on a floating-origin shift. Coupled trailer physics is open.
 - Model viewer: `/tools/fleet/viewer.html?ids=truck-20,bus-01` on the dev server. Render profiler: `tools/fleet/perfProbe.js`.

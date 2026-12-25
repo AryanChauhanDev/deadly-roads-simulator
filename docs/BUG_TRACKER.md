@@ -54,4 +54,16 @@ Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
 | DR-119 | Terrain chunk bakes run on the main thread and can stall the frame | S2 | `KNOWN_ISSUES.md`, `ENGINEERING_AUDIT.md`; not measured in isolation |
 | DR-120 | `DEVELOPMENT_STATUS.md` and `AI_HANDOFF.md` mention a Hindi interface that the code no longer has | S3 | `ENGINEERING_AUDIT.md` |
 | DR-121 | Normal driving HUD showed developer items (inspector button, FPS badge, version, renderer name) | S2 | Fixed: they appear only in developer mode (`?dev`, Detailed HUD profile or F9); FPS readout is off by default and stays available in Settings |
+| DR-123 | Mobile portrait and landscape driving view covered by rotate banner and speed panel | S2 | Fixed 3a2e637; emulation only |
+| DR-124 | Menu music ignored the master volume | S3 | Fixed ca33ac6 |
+| DR-125 | `.test.tsx` files were never run by Vitest | S2 | Fixed bbbf083; they pass |
+| DR-126 | Short landscape recovery dialog cut off the Tow option; portrait menu title covered the truck | S3 | Fixed bbbf083 |
+| DR-127 | Over-cliff state shown twice and the Rescue button squeezed its text on phones | S3 | Fixed 0214a27 |
+| DR-128 | Garage turntable was staged on the mountain road | S3 | Fixed 562a9ab |
+| DR-131 | Showroom camera tilted with the road slope | S2 | Fixed 562a9ab |
+| DR-132 | A phone player's High preset was reset to Low on the next load | S2 | Fixed b3aed4d |
+| DR-133 | Garage visuals still read as low-poly: generated models, no authored textures, lamps emit no light | S2 | Open; owner review |
+| DR-134 | Mobile e2e "renderer failure retry" exceeded 30 s once | S3 | See `TEST_RESULTS.md` |
+| DR-129 | Cockpit view p95 frame time about 33 ms on desktop and ultrawide while recording | S2 | `PERFORMANCE_REPORT.md`; see DR-111, DR-114 |
+| DR-130 | Recordings removed from tracking but still present in history since 092c0bf | S3 | Open; history rewrite needs owner approval. No personal data in them |
 | DR-122 | A long headless AI-traffic run logged 25 console errors that were never isolated | S3 | `TEST_RESULTS.md`, Milestone 4a. Not reproduced since |
