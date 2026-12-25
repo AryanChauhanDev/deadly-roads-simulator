@@ -143,6 +143,7 @@ export function getFleetVehicleById(id: string): FleetVehicle | null {
 
 /** Main menu lighting; gameplay keeps the level's own clock and exposure. */
 const MENU_TIME_OF_DAY_H = 15.5;
+const PORTRAIT_LOOK_DROP_M = 4.5;
 const MENU_EXPOSURE = 1.7;
 
 export interface MinimapData {
@@ -2177,6 +2178,8 @@ export class GameController {
     // road edge stay framed (Babylon FOV is vertical by default).
     const aspect = this.canvas.clientHeight > 0 ? this.canvas.clientWidth / this.canvas.clientHeight : 1.6;
     if (aspect < 1.2) targetFov *= 1.12;
+    // Portrait: the lower third holds the touch controls, so aim lower to lift the vehicle above them.
+    if (aspect < 1 && this.cameraMode === 'chase') desiredLook.y -= PORTRAIT_LOOK_DROP_M;
     if (snap || !this.camSmoothedReady) {
       this.camFov = targetFov;
     } else {

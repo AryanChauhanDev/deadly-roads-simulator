@@ -1584,34 +1584,6 @@ body {
 }
 .dr-touch-top-btn:active { background: var(--dr-color-surface-raised-hover); border-color: var(--dr-color-accent); }
 
-.dr-rotate-hint {
-  pointer-events: auto;
-  align-self: center;
-  margin-bottom: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: var(--dr-radius-md);
-  border: var(--dr-border-width) solid var(--dr-color-border-accent);
-  background: rgba(16, 23, 25, 0.92);
-  color: var(--dr-color-accent-strong);
-  font-size: 12px;
-  font-weight: 600;
-}
-.dr-rotate-dismiss {
-  pointer-events: auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 4px 12px;
-  border-radius: var(--dr-radius-sm);
-  border: var(--dr-border-width) solid var(--dr-color-border-accent);
-  background: var(--dr-color-accent-subtle);
-  color: var(--dr-color-accent-strong);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
 
 .dr-touch-vehicle-drawer {
   pointer-events: auto;
@@ -3650,3 +3622,9 @@ body {
 .dr-hud-touch-active .dr-note { font-size: 11px; }
 .dr-hud-touch-active .dr-note:nth-child(n + 3) { display: none; }
 .dr-hud-touch-active .dr-note-action { min-height: 32px; }
+/* Touch speed readout sits under the top-right buttons, away from the vehicle and road. */
+.dr-touch-layer .dr-touch-bar .dr-touch-center-cluster { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+  right: max(12px, env(safe-area-inset-right)); min-width: 0; width: auto; max-width: 150px; padding: 4px 8px; gap: 2px;
+  background: var(--hud-ink); }
+.dr-touch-center-cluster .dr-lamp[data-state='off'] { display: none; }
+.dr-touch-center-cluster .dr-telltales { justify-content: flex-end; }

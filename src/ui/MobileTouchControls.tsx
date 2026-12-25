@@ -26,7 +26,6 @@ import {
   IconHorn,
   IconParkBrake,
   IconPause,
-  IconRotateDevice,
   IconSliders,
   IconTouchWheelGraphic,
   IconWipers,
@@ -315,7 +314,6 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   const [hudPrefs, setHudPrefs] = useState<HudPreferences>(loadHudPreferences);
   const [analogSteer, setAnalogSteer] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [rotateHintDismissed, setRotateHintDismissed] = useState(false);
   const [portrait, setPortrait] = useState(
     () => typeof window !== 'undefined' && window.innerHeight > window.innerWidth,
   );
@@ -1015,20 +1013,6 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
       </div>
 
       {/* Dismissible Portrait Orientation Guidance */}
-      {portrait && !rotateHintDismissed && (
-        <div className="dr-rotate-hint" data-testid="rotate-hint" role="status">
-          <IconRotateDevice size={16} />
-          <span>Rotate to landscape for wider road view</span>
-          <button
-            type="button"
-            className="dr-rotate-dismiss"
-            aria-label="Dismiss rotate suggestion"
-            onClick={() => setRotateHintDismissed(true)}
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {/* Expandable In-Motion Vehicle Functions Drawer (never blocks pedals or clears held touch) */}
       {drawerOpen && (

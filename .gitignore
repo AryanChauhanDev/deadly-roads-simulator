@@ -25,3 +25,8 @@ coverage/
 
 # local test reports
 .vitest/
+
+# Generated gameplay recordings stay local
+*.mp4
+*.webm
+docs/evidence/recordings/
