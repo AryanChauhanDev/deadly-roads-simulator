@@ -97,12 +97,13 @@ function estimateDriverPosition(
     baseZ = rearAxleZ + clamp((frontAxleZ - rearAxleZ) * 0.20, 0.22, 0.72);
     baseY = clamp(Math.min(rearRadius + 0.42, spec.heightM * 0.42), 0.78, 1.24);
     xOffset = 0;
-  } else if (/cabover|pickup/.test(archetype)) {
+  } else if (/cabover/.test(archetype)) {
     baseZ = frontAxleZ + 0.15;
     baseY = clamp(spec.heightM * 0.36, 1.05, 1.45);
     xOffset = clamp(spec.widthM * 0.25, 0.34, 0.66);
-  } else if (/bonnet|army|logging|crane/.test(archetype)) {
-    baseZ = frontAxleZ - 1.05;
+  } else if (/bonnet|army|logging|crane|pickup/.test(archetype)) {
+    // Bonneted cabs start 0.3 m behind the front axle (generate_fleet.py `cab`).
+    baseZ = frontAxleZ - 1.25;
     baseY = clamp(spec.heightM * 0.36, 1.05, 1.45);
     xOffset = clamp(spec.widthM * 0.25, 0.34, 0.66);
   } else {
