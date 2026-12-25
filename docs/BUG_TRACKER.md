@@ -35,7 +35,7 @@ Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
 | --- | --- | --- | --- |
 | DR-101 | Paid winch and tow reposition the vehicle | S2 | Conflicts with "never fake vehicle recovery". Needs a cable or crane force |
 | DR-102 | Yaw is set directly, not produced by tyre forces | S2 | Havok did not respond to yaw torque; cause unknown |
-| DR-103 | Touch HUD does not show engine temperature or tyre pressure | S2 | The desktop cluster is hidden on touch; matters in Realistic |
+| DR-103 | Touch HUD does not show engine temperature or tyre pressure | S2 | Partly fixed: touch cluster now has the warning lamps (engine heat, tyre, fuel, brake, air, damage, park); numeric values still desktop only. Checked in an emulated 375 px viewport, not on a phone |
 | DR-104 | Repairing a wrecked truck in Realistic costs about 11,000 credits, while a contract pays about 2,000 | S3 | Single parts can be repaired; balance needs a playtest |
 | DR-105 | Fuel use ignores engine load | S3 | Uses throttle and RPM |
 | DR-106 | 6 `npm audit` advisories (4 moderate, 2 high) in development dependencies | S3 | Through `vite-plugin-pwa` and `jsdom` |
@@ -47,3 +47,11 @@ Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
 | DR-112 | Changing effect level freezes the picture for 0.3 to 1 s while shaders compile | S2 | Compile once during loading |
 | DR-113 | Truck and bus models average 412 and 446 KB, over the 400 KB target; all 150 total 57 MB (was 47 MB) | S3 | Arch lips, tyre blocks and window frames |
 | DR-114 | A 150 s drive on Cinematic gives 41 real FPS in chase and 27 in cab view, even with all effects stepped down | S1 | `PERFORMANCE_REPORT.md`, Gate 0. Cause not yet profiled |
+| DR-115 | Border Checkpoint Pass rendered 30 FPS (60 shown with generated frames) just after loading | S2 | One reading, `PERFORMANCE_REPORT.md`. Cause not profiled |
+| DR-116 | With frame generation on, the shown FPS (60) can be double the real rendered FPS (30), so a headline figure can mislead | S2 | `PERFORMANCE_REPORT.md`; reconcile the HUD badge with presented and rendered frames (Section 59 item 8) |
+| DR-117 | Tractor trailer is visual only: no mass, forces or collision, and it snaps straight on a floating-origin shift | S2 | `TractorTrailerBuilder.ts` `follow()`, `AI_HANDOFF.md`. Owner asked for its own movement |
+| DR-118 | Owner reported non-rotating tyres and a bus sitting low at the front and high at the rear; fixes (DR-019, DR-021) have no recorded owner confirmation or per-manoeuvre check | S2 | Verify per Section 38 manoeuvre list |
+| DR-119 | Terrain chunk bakes run on the main thread and can stall the frame | S2 | `KNOWN_ISSUES.md`, `ENGINEERING_AUDIT.md`; not measured in isolation |
+| DR-120 | `DEVELOPMENT_STATUS.md` and `AI_HANDOFF.md` mention a Hindi interface that the code no longer has | S3 | `ENGINEERING_AUDIT.md` |
+| DR-121 | Normal driving HUD showed developer items (inspector button, FPS badge, version, renderer name) | S2 | Fixed: they appear only in developer mode (`?dev`, Detailed HUD profile or F9); FPS readout is off by default and stays available in Settings |
+| DR-122 | A long headless AI-traffic run logged 25 console errors that were never isolated | S3 | `TEST_RESULTS.md`, Milestone 4a. Not reproduced since |

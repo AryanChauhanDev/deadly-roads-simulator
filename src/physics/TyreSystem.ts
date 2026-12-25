@@ -47,6 +47,11 @@ const SHARPNESS: Record<SurfaceType, number> = {
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const freshTyre = (): TyreState => ({ gas: 1, wear: 0, carcass: 0, leaking: false });
 
+/** Cold gauge pressure a healthy tyre of this vehicle class carries. */
+export function nominalTyreBar(category: string): number {
+  return category === 'tractor' ? 1.8 : 8;
+}
+
 export class TyreSystem {
   private readonly staticLoadN: number;
   private readonly nominalBar: number;
@@ -57,7 +62,7 @@ export class TyreSystem {
   constructor(spec: VehicleSpec) {
     const wheels = spec.axles.length * 2;
     this.staticLoadN = (spec.curbWeightKg * GRAVITY) / wheels;
-    this.nominalBar = spec.category === 'tractor' ? 1.8 : 8;
+    this.nominalBar = nominalTyreBar(spec.category);
     this.states = Array.from({ length: wheels }, freshTyre);
   }
 

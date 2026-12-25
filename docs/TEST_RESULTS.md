@@ -129,3 +129,9 @@ See docs/graphics-overhaul/MILESTONE7_REPORT.md. Typecheck clean, 97/97 tests, b
 Later the same day, after the mud panel fix (DR-016): typecheck PASS, 48 files / 1,409 tests PASS, build PASS; Munsiyari 552 Flatbed checked in the browser.
 
 360 degree orbit camera: typecheck PASS, 49 files / 1,415 tests PASS; spin and top view checked in the browser.
+
+## 2026-12-25 · Driving cluster redesign
+
+- `vitest run`: 53 files, 2036 passed, 150 skipped. `tsc --noEmit` clean, `npm run build` succeeded.
+- Browser (QA save, 1440x900 and emulated 375x812): cluster fits, park lamp lit, low range, diff lock, retarder, park, lights, wipers, indicators, hazards, drive hand and gear buttons changed state (up to 1 s later at low frame rate); AWD disabled on a 4x2.
+- Not checked: needles and lamps while driving, gamepad, a real phone, Playwright e2e.

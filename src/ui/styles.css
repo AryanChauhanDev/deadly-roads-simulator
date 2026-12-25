@@ -949,7 +949,7 @@ body {
 
 /* Desktop Instrument Cluster (bottom-right) */
 .dr-hud-bottom-row { display: flex; align-items: flex-end; justify-content: flex-end; }
-.dr-driving-controls { width: min(296px, 100%); }
+.dr-driving-controls { width: min(372px, 100%); }
 .dr-hud-cab-rhd .dr-hud-bottom-row { justify-content: flex-start; }
 .dr-cab-controls { pointer-events: auto; max-width: 100%; }
 .dr-cab-controls-toggle {
@@ -962,7 +962,7 @@ body {
 .dr-cab-controls-toggle::-webkit-details-marker { display: none; }
 .dr-cab-controls-toggle::after { content: " +"; }
 .dr-cab-controls[open] .dr-cab-controls-toggle::after { content: " −"; }
-.dr-cab-controls[open] .dr-cluster { margin-top: 6px; width: min(296px, calc(100vw - 24px)); }
+.dr-cab-controls[open] .dr-cluster { margin-top: 6px; width: min(372px, calc(100vw - 24px)); }
 
 .dr-cluster {
   pointer-events: auto;
@@ -3459,3 +3459,41 @@ body {
     max-height: 58dvh;
   }
 }
+
+/* ---- Driving cluster: dials, lamps, bars ---- */
+.dr-cluster { width: 372px; border-radius: 18px; border: 1px solid var(--dr-color-border-subtle);
+  background: linear-gradient(180deg, rgba(34, 45, 49, 0.92), rgba(10, 16, 18, 0.95));
+  box-shadow: var(--dr-shadow-panel), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+.dr-cluster .dr-cluster-primary { justify-content: space-between; gap: 6px; }
+.dr-cluster .dr-gear-group { flex-direction: column-reverse; gap: 4px; }
+.dr-dial { position: relative; width: 150px; height: 150px; flex: none; }
+.dr-dial svg { width: 100%; height: 100%; overflow: visible; }
+.dr-dial-face { fill: rgba(6, 10, 12, 0.85); stroke: rgba(244, 242, 235, 0.18); stroke-width: 1.5; }
+.dr-dial-track, .dr-dial-redline, .dr-dial-value { fill: none; stroke-width: 4; }
+.dr-dial-track { stroke: rgba(244, 242, 235, 0.1); }
+.dr-dial-redline { stroke: rgba(255, 130, 118, 0.55); }
+.dr-dial-value { stroke: var(--dr-color-accent); }
+.dr-dial.is-red .dr-dial-value { stroke: var(--dr-color-danger); }
+.dr-dial-tick { stroke: rgba(244, 242, 235, 0.35); stroke-width: 0.8; }
+.dr-dial-tick.is-major { stroke: var(--dr-color-text-primary); stroke-width: 1.5; }
+.dr-dial-num { fill: var(--dr-color-text-secondary); font: 600 8px var(--dr-font-mono); text-anchor: middle; dominant-baseline: central; }
+.dr-dial-needle { transform-origin: 60px 60px; transition: transform 140ms linear; }
+.dr-dial-needle line { stroke: var(--dr-color-danger); stroke-width: 2; stroke-linecap: round; }
+.dr-dial-hub { fill: var(--dr-color-text-primary); }
+.dr-dial-readout { position: absolute; inset: auto 0 16px 0; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.dr-dial-digits { font-size: 24px; font-weight: 700; color: var(--dr-color-text-primary); }
+.dr-dial-unit { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dr-color-text-muted); }
+.dr-telltales { display: flex; justify-content: space-between; padding: 6px 4px; border-block: 1px solid var(--dr-color-border-subtle); }
+.dr-lamp { display: grid; place-items: center; width: 30px; height: 26px; border-radius: 6px; color: rgba(244, 242, 235, 0.22); transition: color var(--dr-motion-base), background var(--dr-motion-base); }
+.dr-lamp svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dr-lamp.is-warn { color: var(--dr-color-warning); background: rgba(240, 182, 89, 0.16); }
+.dr-lamp.is-danger { color: var(--dr-color-danger); background: var(--dr-color-danger-subtle); }
+.dr-cluster .dr-cluster-gauges { grid-template-columns: repeat(3, 1fr); gap: 2px 12px; }
+.dr-cluster .dr-mini-gauge:nth-child(n) { padding: 4px 0; border-left: 0; }
+.dr-mini-bar { display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: rgba(244, 242, 235, 0.14); overflow: hidden; }
+.dr-mini-bar span { display: block; height: 100%; background: var(--dr-color-alpine); }
+@media (max-height: 640px) { .dr-dial { width: 116px; height: 116px; } .dr-cluster, .dr-driving-controls { width: min(310px, 100%); } .dr-dial-digits { font-size: 19px; } }
+@media (prefers-reduced-motion: reduce) { .dr-dial-needle, .dr-lamp { transition: none; } }
+.dr-touch-status-dots + .dr-telltales { padding: 3px 0 0; border-bottom: 0; gap: 1px; }
+.dr-touch-status-dots + .dr-telltales .dr-lamp { width: 20px; height: 18px; }
+.dr-touch-status-dots + .dr-telltales .dr-lamp svg { width: 13px; height: 13px; }

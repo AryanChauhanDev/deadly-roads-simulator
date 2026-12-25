@@ -19,7 +19,7 @@ export const DEFAULT_HUD_PREFERENCES: HudPreferences = {
   schemaVersion: 1,
   profile: 'standard',
   speedUnit: 'kmh',
-  showFps: true,
+  showFps: false,
   touchScale: 1.0,
   touchOpacity: 0.92,
   brakePriority: true,

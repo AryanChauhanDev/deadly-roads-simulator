@@ -21,8 +21,9 @@ import {
 } from '../engine/InputActionRegistry.ts';
 import { APP_VERSION } from '../version.ts';
 import { isRegionComplete } from '../game/regionTransition.ts';
-import { COOLANT_CRITICAL_C, COOLANT_WARN_C } from '../physics/EngineThermalModel.ts';
+import { nominalTyreBar } from '../physics/TyreSystem.ts';
 import { Minimap } from './Minimap.tsx';
+import { Dial, Telltales, telltaleInput } from './DrivingCluster.tsx';
 import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import { playUiSound } from '../audio/UiAudioSystem.ts';
 import {
@@ -257,12 +258,15 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   const cliffBarPct = Math.max(0, Math.min(100, (cliffDist / 3.0) * 100));
 
   const redlineRpm = vehicleSpec?.redlineRpm ?? 2500;
-  const rpmPct = Math.max(0, Math.min(100, (vehicle.rpm / redlineRpm) * 100));
   const speedDisplay = formatSpeedValue(vehicle.speedKmh, hudPrefs.speedUnit);
   const speedUnitLabel = hudPrefs.speedUnit === 'mph' ? 'mph' : 'km/h';
   const isCab = snapshot.cameraMode === 'cab';
   const isMinimal = hudPrefs.profile === 'minimal';
   const isDetailed = hudPrefs.profile === 'detailed';
+  const devMode = isDetailed || devInspectorOpen
+    || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('dev'));
+  const nominalBar = nominalTyreBar(vehicleSpec?.category ?? 'truck');
+  const speedMax = hudPrefs.speedUnit === 'mph' ? 90 : 140;
   const InstrumentPanel = isCab ? 'details' : 'div';
 
   const visibleAlerts = recentAlerts.slice(-2).reverse();
@@ -380,11 +384,11 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             <>
               <div className="dr-hud-divider" />
               <div className="dr-hud-metric dr-hud-metric-telemetry">
-                <span className="dr-hud-metric-label">Telemetry · {APP_VERSION}</span>
+                <span className="dr-hud-metric-label">{devMode ? `Telemetry · ${APP_VERSION}` : 'Frame rate'}</span>
                 <span className="dr-hud-fps" data-testid="hud-fps-badge">
                   {performance.frameGeneration?.active
                     ? `${performance.frameGeneration.presentedFps.toFixed(performance.frameGeneration.presentedFps < 10 ? 1 : 0)} pres · ${performance.frameGeneration.renderedFps.toFixed(performance.frameGeneration.renderedFps < 10 ? 1 : 0)} ren`
-                    : `${performance.fps.toFixed(performance.fps < 10 ? 1 : 0)} FPS`} · {backendLabel}
+                    : `${performance.fps.toFixed(performance.fps < 10 ? 1 : 0)} FPS`}{devMode ? ` · ${backendLabel}` : ''}
                   {isDetailed ? ` · ${performance.drawCalls} dc` : ''}
                 </span>
               </div>
@@ -508,16 +512,18 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
           >
             Hide
           </button>
-          <button
+          {devMode && (
+            <button
             type="button"
             className={`dr-hud-icon-btn ${devInspectorOpen ? 'active' : ''}`}
             data-testid="hud-inspector-btn"
             aria-pressed={devInspectorOpen}
             onClick={onToggleDevInspector}
             title={`Developer Inspector (${k('toggle_dev_inspector')})`}
-          >
+            >
             QA
           </button>
+          )}
           {onOpenRecovery &&
             (cliffDanger || Math.abs(vehicle.rollDeg) > 25 || Math.abs(vehicle.pitchDeg) > 32) && (
               <button
@@ -865,33 +871,14 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             </div>
 
             <div className="dr-cluster-primary">
-              <div className="dr-speed-block">
-                <span className="dr-speed-num dr-mono" data-testid="hud-speed-value">
-                  {speedDisplay}
-                </span>
-                <span className="dr-speed-unit">{speedUnitLabel}</span>
-              </div>
-
-              <div className="dr-rpm-wrap">
-                <div className="dr-rpm-head">
-                  <span>RPM</span>
-                  <span className="dr-mono">{Math.round(vehicle.rpm)}</span>
-                </div>
-                <div
-                  className="dr-rpm-track"
-                  role="progressbar"
-                  aria-label="Engine RPM"
-                  aria-valuenow={Math.round(vehicle.rpm)}
-                  aria-valuemin={0}
-                  aria-valuemax={redlineRpm}
-                >
-                  <div
-                    className={`dr-rpm-fill${rpmPct > 88 ? ' is-redline' : ''}`}
-                    style={{ width: `${rpmPct}%` }}
-                  />
-                </div>
-              </div>
-
+              <Dial
+                label="Speed"
+                unit={speedUnitLabel}
+                value={Number(speedDisplay)}
+                max={speedMax}
+                majorStep={speedMax === 90 ? 15 : 20}
+                testId="hud-speed-value"
+              />
               <div className="dr-gear-group">
                 {onGearDown && (
                   <button
@@ -921,76 +908,36 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   </button>
                 )}
               </div>
+              <Dial
+                label="Engine RPM"
+                unit="rpm"
+                value={vehicle.rpm}
+                max={Math.ceil((redlineRpm + 300) / 500) * 500}
+                majorStep={500}
+                tickDivisor={100}
+                redlineFrom={redlineRpm * 0.92}
+                testId="hud-rpm-value"
+              />
             </div>
+
+            <Telltales {...telltaleInput(vehicle, vehicleSpec?.category ?? 'truck')} />
 
             {!isMinimal && (
               <div className="dr-cluster-gauges">
-                <div className="dr-mini-gauge">
-                  <span className="dr-mini-gauge-label">{t('hud.fuel', lang)}</span>
-                  <span
-                    className={`dr-mini-gauge-val dr-mono${vehicle.fuelPct < 15 ? ' is-danger' : ''}`}
-                  >
-                    {Math.round(vehicle.fuelPct)}%
-                  </span>
-                </div>
-                <div className="dr-mini-gauge">
-                  <span className="dr-mini-gauge-label">
-                    Brake
-                  </span>
-                  <span
-                    className={`dr-mini-gauge-val dr-mono${
-                      vehicle.brakeHeatPct > 80 ? ' is-danger' : vehicle.brakeHeatPct > 55 ? ' is-warn' : ''
-                    }`}
-                  >
-                    {Math.round(vehicle.brakeHeatPct)}%
-                  </span>
-                </div>
-                <div className="dr-mini-gauge">
-                  <span className="dr-mini-gauge-label">{t('hud.airPressure', lang)}</span>
-                  <span
-                    className={`dr-mini-gauge-val dr-mono${vehicle.airPressurePsi < 65 ? ' is-danger' : ''}`}
-                  >
-                    {Math.round(vehicle.airPressurePsi)}
-                  </span>
-                </div>
-                {vehicle.coolantTempC !== undefined && (
-                  <div className="dr-mini-gauge" data-testid="gauge-coolant">
-                    <span className="dr-mini-gauge-label">Engine</span>
-                    <span
-                      className={`dr-mini-gauge-val dr-mono${
-                        vehicle.coolantTempC > COOLANT_CRITICAL_C
-                          ? ' is-danger'
-                          : vehicle.coolantTempC > COOLANT_WARN_C
-                            ? ' is-warn'
-                            : ''
-                      }`}
-                    >
-                      {Math.round(vehicle.coolantTempC)}°C
-                    </span>
+                {([
+                  ['gauge-fuel', t('hud.fuel', lang), vehicle.fuelPct, `${Math.round(vehicle.fuelPct)}%`],
+                  ['gauge-coolant', 'Temp', vehicle.coolantTempC === undefined ? null : ((vehicle.coolantTempC - 40) / 90) * 100, `${Math.round(vehicle.coolantTempC ?? 0)}°C`],
+                  ['gauge-tyre', 'Tyre', worstTyre ? (worstTyre.pressureBar / (nominalBar * 1.125)) * 100 : null, worstTyre?.flat ? 'FLAT' : `${worstTyre?.pressureBar.toFixed(1)} bar`],
+                  ['gauge-brake', 'Brake', vehicle.brakeHeatPct, `${Math.round(vehicle.brakeHeatPct)}%`],
+                  ['gauge-air', t('hud.airPressure', lang), (vehicle.airPressurePsi / 130) * 100, `${Math.round(vehicle.airPressurePsi)}`],
+                  ['gauge-body', 'Body', vehicle.damage.overallPct, `${Math.round(vehicle.damage.overallPct)}%`],
+                ] as const).map(([id, label, pct, text]) => pct === null ? null : (
+                  <div className="dr-mini-gauge" data-testid={id} key={id}>
+                    <span className="dr-mini-gauge-label">{label}</span>
+                    <span className="dr-mini-gauge-val dr-mono">{text}</span>
+                    <span className="dr-mini-bar"><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></span>
                   </div>
-                )}
-                {worstTyre && (
-                  <div
-                    className="dr-mini-gauge"
-                    data-testid="gauge-tyre"
-                    title={`Lowest tyre: ${worstTyre.pressureBar.toFixed(1)} bar, ${Math.round(worstTyre.tempC)}°C, ${Math.round(worstTyre.wear * 100)}% worn`}
-                  >
-                    <span className="dr-mini-gauge-label">Tyre</span>
-                    <span
-                      className={`dr-mini-gauge-val dr-mono${worstTyre.leaking ? ' is-danger' : ''}`}
-                    >
-                      {worstTyre.flat ? 'FLAT' : `${worstTyre.pressureBar.toFixed(1)} bar`}
-                    </span>
-                  </div>
-                )}
-                <div className="dr-mini-gauge">
-                  <span className="dr-mini-gauge-label">Body</span>
-                  <span
-                    className={`dr-mini-gauge-val dr-mono${vehicle.damage.overallPct < 45 ? ' is-danger' : ''}`}
-                  >
-                    {Math.round(vehicle.damage.overallPct)}%
-                  </span>
-                </div>
+                ))}
               </div>
             )}
 

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { TouchInputState } from '../engine/InputManager.ts';
 import type { CameraMode, TurnSignalState, VehicleSpec } from '../schemas/index.ts';
-import { APP_VERSION } from '../version.ts';
+import { Telltales, type TelltaleInput } from './DrivingCluster.tsx';
 import {
   createTouchLayoutPreset,
   formatSpeedValue,
@@ -188,6 +188,7 @@ export interface MobileTouchControlsProps {
   awdEngaged?: boolean;
   retarderActive?: boolean;
   doorsOpen?: boolean;
+  telltales?: TelltaleInput;
   tiltSteeringEnabled?: boolean;
   vehicleSpec?: VehicleSpec | null;
   cameraMode: CameraMode;
@@ -279,6 +280,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
   awdEngaged = false,
   retarderActive = false,
   doorsOpen = false,
+  telltales,
   tiltSteeringEnabled = false,
   vehicleSpec = null,
   cameraMode,
@@ -1193,10 +1195,8 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = React.mem
             {diffLock && <span className="dr-touch-dot is-on">DIFF</span>}
             {headlightsActive && <span className="dr-touch-dot is-on">LGT</span>}
             {doorsOpen && <span className="dr-touch-dot is-warn">DOOR</span>}
-            <span className="dr-touch-ver" data-testid="app-version-touch">
-              {APP_VERSION}
-            </span>
           </div>
+          {telltales && <Telltales {...telltales} />}
         </div>
 
         {effectiveLeftHanded ? steeringCluster : pedalCluster}

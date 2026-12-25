@@ -2,6 +2,7 @@
 
 ## Unreleased · `feat/region-decision-and-vehicle-condition`
 
+- New driving cluster: speed and RPM dials, warning lamps and gauge bars; lamps on the touch layout too. Developer readouts appear only in developer mode, and the FPS readout is off by default.
 - Tractor trailers are larger and swing on their hitch, following the path you drive.
 - Buses and trucks ride at the right height, sleeper berths no longer poke through windows, and wheel rotation is visible.
 - All 150 trucks, buses and tractors rebuilt: wheel arches, tyres that clear the body, leaning windscreens, see-through glass with a driver, smooth paint.

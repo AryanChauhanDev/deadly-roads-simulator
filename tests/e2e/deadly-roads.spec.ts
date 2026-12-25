@@ -115,7 +115,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     const errors = attachErrorCollector(page);
     const projectName = testInfo.project.name;
 
-    await page.goto('/');
+    await page.goto('/?dev');
     await waitForEngineReady(page);
 
     // Wait for Main Menu to mount
@@ -290,7 +290,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     ensureArtifactsDir();
     const errors = attachErrorCollector(page);
 
-    await page.goto('/');
+    await page.goto('/?dev');
     await waitForEngineReady(page);
 
     // Open Garage from Main Menu and switch to Himachal Sherpa 420 Bus via Fleet Garage UI

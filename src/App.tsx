@@ -51,6 +51,7 @@ import {
   useAppLanguage,
   type WorldMapWaypoint,
 } from './ui/index.ts';
+import { telltaleInput } from './ui/DrivingCluster.tsx';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -746,6 +747,7 @@ export const App: React.FC = () => {
                   awdEngaged={uiState.debugSnapshot.vehicle.awdEngaged}
                   retarderActive={uiState.debugSnapshot.vehicle.retarderActive}
                   doorsOpen={uiState.debugSnapshot.vehicle.doorsOpen}
+                  telltales={telltaleInput(uiState.debugSnapshot.vehicle, uiState.activeVehicle.category)}
                   tiltSteeringEnabled={uiState.saveGame.accessibility.tiltSteeringEnabled}
                   vehicleSpec={uiState.activeVehicle}
                   cameraMode={uiState.debugSnapshot.cameraMode}
