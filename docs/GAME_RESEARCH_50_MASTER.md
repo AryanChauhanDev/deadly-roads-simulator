@@ -2,6 +2,8 @@
 
 Compiled 2026-12-25 by read-only web research agents. Nothing was played or measured; store and search text can be wrong, and entries marked UNVERIFIED stay unverified. Requirement P2-01.
 
+Forty claims were re-checked in `GAME_RESEARCH_VERIFICATION.md` (38 confirmed, 0 wrong, 2 unverified); where it differs from an entry below, it is newer.
+
 Count: 1-15 and 46-50 (below), 16-25 (below), 26-45 in `MOBILE_SIMULATION_RESEARCH.md`. 3R replaces Spintires, whose availability is unverified. 46-50 are environment benchmarks, not truck or bus simulators.
 
 ## Off-road and environment benchmarks: research reference

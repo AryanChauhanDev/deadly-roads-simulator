@@ -36,7 +36,7 @@ describe('v0.9.25 100 Extreme Hard Maps & Auto-Win Next-Map Progression', () => 
       expect(isLevelId(m.id)).toBe(true);
       expect(getLevelById(m.id).id).toBe(m.id);
       expect(getExtremeMapById(m.id)?.id).toBe(m.id);
-      expect(m.route.widthMinM).toBeGreaterThanOrEqual(2.8);
+      expect(m.route.widthMinM).toBeGreaterThanOrEqual(4.4);
       expect(m.route.widthMaxM).toBeLessThanOrEqual(6.0);
     }
 

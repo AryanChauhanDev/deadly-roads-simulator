@@ -58,14 +58,14 @@ Implementation beyond research and baseline waits for explicit owner authorisati
 | P2-03 | §6 | Geography research and dataset licences | P2 research | - | licence text linked | Not started |
 | P2-04 | §7,§8 | Himalayan showcase route (truck and bus variants) | P2 build | owner authorisation; P2-02 | route metrics; drive test; review | Not started |
 | P2-05 | §9 | Mountain terrain geometry, erosion, LOD, streaming | P2 build | P2-04 | render/collision consistency tests | Partial (procedural height field exists; not audited) |
-| P2-06 | §10 | Road engineering validated against vehicle swept path | P2 build | P2-04 | swept-path tests for K-650 and Trishul 217 | Partial (widths enforced; swept path untested) |
+| P2-06 | §10 | Road engineering validated against vehicle swept path | P2 build | P2-04 | swept-path tests for K-650 and Trishul 217 | Partial: measured, failures found (DR-136) |
 | P2-07 | §11 | Terrain physics interfaces (friction, sink, tracks, edge collapse) | P2 interfaces; Phase 4 physics | P2-05 | unit tests; physics audit | Partial (see VEHICLE_PHYSICS_SPEC.md) |
 | P2-08 | §12 | Environment rendering and asset registry | P2 build | P2-05 | comparable before/after captures | Partial |
 | P2-09 | §13,§14 | Weather profiles and seasons with gameplay effects | P2 interfaces; Phase 5 | P2-07 | transition and grip tests | Partial |
 | P2-10 | §15 | Hazards and recovery (winch, repair, reroute) | P2 interfaces; Phase 5 | P2-07 | recovery tests | Partial |
 | P2-11 | §16 | Living regional world | Phase 5 | P2-04 | review | Partial |
 | P2-12 | §17 | Truck and bus validation on showcase | P2 verify | P2-04 | drive scripts; recordings | Not started |
-| P2-13 | §18,§19 | 100 genuinely different maps; similarity audit | Phase 6 | P2 acceptance | audit; manual review | Not met: 100 route shapes, 12 templates |
+| P2-13 | §18,§19 | 100 genuinely different maps; similarity audit | Phase 6 | P2 acceptance | audit; manual review | Audited (`MAP_UNIQUENESS_MATRIX.md`); not met |
 | P2-14 | §20,§21 | Browser feasibility and platform architecture | P2 baseline | - | measured limits in ENGINE_EVALUATION.md | Partial |
 | P2-15 | §22,§23 | Performance budgets and controlled benchmarks | P2 baseline, then each step | - | rendered FPS, p95/p99, draws, memory | Partial (chase/cockpit samples only) |
 | P2-16 | §24,§25 | Regression tests and real visual evidence | continuous | - | suite results; captures | Partial |
@@ -123,3 +123,5 @@ Full text: `MASTER_REQUIREMENTS_SECTION_62.md`. Milestones: **Foundation** = dat
 | G62-29 | §30 | Livery editor, plates, installation animations, visual damage | Modelling | Not started |
 | G62-30 | §30 | Accessory effects on mass, drag, clearance, wading | Physics | Not started |
 | G62-31 | §30 | New, used and refurbished parts economy | Foundation | Not started |
+
+Skipped browser test (2026-12-25): the passenger bus, rockfall, cliff fall and reload test is written for `desktop-chromium` only. On mobile those paths are not covered in the browser; reload of a setting is (`save-persistence.spec.ts`).
