@@ -228,7 +228,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         <IconRidgeMark />
         <div>
           <h1>Deadly <span>Roads</span></h1>
-          <p>World Truck &amp; Bus Simulator</p>
+          <p>{isPausedInGame ? 'Paused' : <>World Truck &amp; Bus Simulator</>}</p>
         </div>
       </header>
 

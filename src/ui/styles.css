@@ -3587,7 +3587,7 @@ body {
 @media (max-height: 500px) and (orientation: landscape) {
   .dr-menu-overlay.dr-mm { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px 24px; padding-block: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
   .dr-mm-brand { grid-column: 1; grid-row: 1; }
-  .dr-mm-brand h1 { font-size: 24px; } .dr-mm-brand svg { width: 30px; height: 30px; } .dr-mm-brand p { display: none; }
+  .dr-mm-brand h1 { font-size: 24px; } .dr-mm-brand svg { width: 30px; height: 30px; } .dr-mm-brand p { font-size: 9px; margin-top: 3px; }
   .dr-mm-list { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 2px 8px; }
   .dr-mm-item { min-width: 0; min-height: 40px; padding-inline: 10px; font-size: 13px; letter-spacing: 0.08em; }
   .dr-mm-item.is-primary { grid-column: 1 / -1; font-size: 19px; }
@@ -3619,3 +3619,14 @@ body {
 .dr-showroom-overlay .dr-fleet-item { border-width: 0 0 1px; border-radius: 0; background: transparent; }
 .dr-showroom-overlay .dr-fleet-item.highlighted { background: linear-gradient(90deg, rgba(213, 178, 120, 0.25), transparent); }
 .dr-showroom-overlay .dr-showroom-stage-caption { border: 0; background: transparent; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .dr-showroom-overlay .dr-showroom-stage { grid-template-columns: minmax(0, 1fr); }
+  .dr-showroom-overlay :is(.dr-showroom-rail, .dr-showroom-viewport-spacer, .dr-showroom-footer-actions, .dr-fleet-list) { min-width: 0; max-width: 100%; }
+  .dr-showroom-overlay .dr-showroom-rail { width: 100%; box-sizing: border-box; background: rgba(5, 8, 10, 0.9); }
+  .dr-showroom-overlay .dr-fleet-tabs { overflow-x: auto; }
+  .dr-modal-backdrop > .dr-m13-modal { padding-inline: 12px; overflow-y: auto; }
+  .dr-m13-modal .dr-modal-title { font-size: 17px; }
+  .dr-m13-modal :is(.dr-map-shell, .dr-map-main) { display: flex; flex-direction: column; flex: none; height: auto; min-height: 0; overflow: visible; }
+  .dr-m13-modal :is(.dr-map-viewport) { flex: none; height: 46vh; min-height: 0; }
+  .dr-m13-modal :is(.dr-map-toolbar, .dr-map-hint-bar, .dr-map-elevation, .dr-map-sidebar) { flex: none; width: 100%; box-sizing: border-box; overflow: visible; }
+}
