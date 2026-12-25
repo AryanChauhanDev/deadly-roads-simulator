@@ -129,3 +129,13 @@ is in `docs/evidence/redesign/`; it is **not yet reviewed by the owner** and no 
 All 150 are `it.runIf` cases in `tests/unit/fleetModelGeometry.test.ts` that do not apply to the vehicle:
 100 (curtain check, buses only, 150 minus 50) and 50 (tyre-inside-body check, skipped for tractors).
 No test was disabled to get a pass.
+
+## UI status after the second pass (2026-12-25, awaiting owner review; not accepted)
+
+Done: lit and fully framed menu shot, portrait and short-landscape layouts, startup intro, loading scene,
+full-screen garage/map/settings, save slots, gamepad functions menu, extended menu score.
+
+Open: visual comparison with the reference game (no reference screenshots received); recordings; Playwright run;
+real device and gamepad checks; music not reviewed by ear; no save deletion or slot naming; settings/garage
+content is the old component layout restyled, not restructured; garage turntable can pass behind a roadside post;
+a grey triangular prop shows under the parked tipper.

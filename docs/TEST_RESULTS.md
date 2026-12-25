@@ -142,3 +142,13 @@ Later the same day, after the mud panel fix (DR-016): typecheck PASS, 48 files /
 - Browser: HUD at 1280x720 and 2560x1080 (cab); menu at 1920x1080, 375x812 and 812x375; menu screens,
   garage, settings, world map and guide open and close. Portrait framing still hides part of the rig behind the menu.
 - Playwright specs were updated for the new menu and Functions button but **not run**.
+
+## 2026-12-25 · UI milestone, second pass
+
+- `vitest run`: 56 files, 2045 passed, 150 skipped. Type check and build succeeded.
+- Skips verified against the fleet (50 trucks, 50 buses, 50 tractors): curtain check runs only for buses (100 skipped),
+  tyres-inside-body check does not apply to tractors (50 skipped). Tractors have no equivalent wheel placement check.
+- Browser (desktop app pane): new game and slot reload round trip; functions menu driven by a simulated gamepad;
+  menu at 1280x720, 1920x1080, 2560x1440, 375x812, 812x375; HUD at 1080p, 1440p, 2560x1080 with no overlap or clipping;
+  garage and world map portrait layouts.
+- **Not run:** Playwright (no browser installed), physical phone, physical gamepad. No recordings captured.

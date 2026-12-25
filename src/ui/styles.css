@@ -3630,3 +3630,4 @@ body {
   .dr-m13-modal :is(.dr-map-viewport) { flex: none; height: 46vh; min-height: 0; }
   .dr-m13-modal :is(.dr-map-toolbar, .dr-map-hint-bar, .dr-map-elevation, .dr-map-sidebar) { flex: none; width: 100%; box-sizing: border-box; overflow: visible; }
 }
+@media (min-width: 2400px) and (min-height: 1300px) { .dr-mm-brand, .dr-mm-list, .dr-mm-screen, .dr-mm-foot { zoom: 1.45; } }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: UI milestone, second pass (pending owner review)
+- New Game / Load Game in four save slots; existing save stays in slot 1.
+- Startup intro, loading scene, full-screen garage, world map and settings, portrait and landscape fixes.
+- Gamepad control of the functions menu; fixed menus skipping two items per D-pad press.
+- Leak check on commit and in CI.
+
 ## Unreleased · `feat/region-decision-and-vehicle-condition`
 
 - New driving cluster: speed and RPM dials, warning lamps and gauge bars; lamps on the touch layout too. Developer readouts appear only in developer mode, and the FPS readout is off by default.
