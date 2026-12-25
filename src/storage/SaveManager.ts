@@ -11,6 +11,19 @@ import { detectInitialPreset, isMobileDevice, probeRendererName } from '../engin
 export const PRIMARY_SAVE_KEY = 'primary-save';
 const BACKUP_INTERVAL_MS = 5 * 60_000;
 
+/** True once per phone, and marks it as handled. */
+function firstMobileLoad(): boolean {
+  try {
+    if (typeof navigator === 'undefined'
+      || !isMobileDevice({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints })
+      || window.localStorage.getItem('dr-mobile-preset-v1') === '1') return false;
+    window.localStorage.setItem('dr-mobile-preset-v1', '1');
+    return true;
+  } catch {
+    return false; // storage unavailable
+  }
+}
+
 export class SaveManager {
   private readonly store: IndexedDbStore;
   private readonly saveKey: string;
@@ -45,19 +58,14 @@ export class SaveManager {
       }
     }
     if (migrated) {
-      // One-time mobile rescue: saves created before mobile detection may
-      // persist High/Ultra/Cinematic on a phone = very low FPS. Downgrade
-      // once to Low; later manual preset choices are respected.
-      try {
-        if (typeof navigator !== 'undefined' && isMobileDevice({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints })
-          && ['High','Ultra','Cinematic'].includes(migrated.selectedPreset)
-          && window.localStorage.getItem('dr-mobile-preset-v1') !== '1') {
-          migrated.selectedPreset = 'Low';
-          window.localStorage.setItem('dr-mobile-preset-v1','1');
-        }
-      } catch { /* storage unavailable */ }
+      // One-time mobile rescue: saves created before mobile detection may persist High/Ultra/Cinematic on a
+      // phone (very low FPS). Only the first load may downgrade; later choices are the player's.
+      if (firstMobileLoad() && ['High', 'Ultra', 'Cinematic'].includes(migrated.selectedPreset)) {
+        migrated.selectedPreset = 'Low';
+      }
       return migrated;
     }
+    firstMobileLoad(); // a new save starts on the detected tier, so there is nothing to rescue later
     const fresh = createDefaultSaveGame();
     // First run: integrated-GPU/Safari starts at the smooth tier, not High.
     if (typeof navigator !== 'undefined') {
