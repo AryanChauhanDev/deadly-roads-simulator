@@ -144,6 +144,8 @@ export function getFleetVehicleById(id: string): FleetVehicle | null {
 /** Main menu lighting; gameplay keeps the level's own clock and exposure. */
 const MENU_TIME_OF_DAY_H = 15.5;
 const PORTRAIT_LOOK_DROP_M = 4.5;
+/** Camera bearing from the vehicle's heading for each fixed garage angle. */
+const SHOWROOM_YAW = { front: 0.25, side: Math.PI / 2, rear: Math.PI - 0.25, wheels: 1.25, top: 0.9 };
 const MENU_EXPOSURE = 1.7;
 
 export interface MinimapData {
@@ -370,6 +372,8 @@ export class GameController {
   private spawnedVehicleId = '';
   private previewVehicleId: string | null = null;
   private showroomActive = false;
+  private showroomView: keyof typeof SHOWROOM_YAW | 'turntable' | 'free' = 'turntable';
+  private showroomPanelOpen = false;
   private photoMode = false;
   private photoWasPaused = false;
   private photoCamera: PhotoCameraState = {
@@ -1961,18 +1965,24 @@ export class GameController {
       lookRate = 14;
       shakeModeAmp = 0;
     } else if (this.showroomActive) {
-      // Garage showroom turntable centered on the full vehicle+trailer combo.
-      this.orbitYaw += safeDt * 0.16;
-      const r = Math.max(9.5, Math.min(22, framedLengthM * 1.62));
+      // Garage showroom: turntable or a fixed inspection angle around the whole vehicle+trailer.
+      const view = this.showroomView;
+      if (view === 'turntable') this.orbitYaw += safeDt * 0.16;
+      else if (view !== 'free') this.orbitYaw = Math.atan2(hForward.x, hForward.z) + SHOWROOM_YAW[view];
+      const showroomAspect = this.canvas.clientHeight > 0 ? this.canvas.clientWidth / this.canvas.clientHeight : 1.6;
+      const r = Math.max(9.5, Math.min(22, framedLengthM * 1.62))
+        * (view === 'wheels' ? 0.62 : 1) * (showroomAspect < 1 ? 1.45 : 1);
+      // Aim beside the vehicle so it sits clear of the side panel on wide screens.
+      const shift = this.showroomPanelOpen && showroomAspect >= 1.2 ? r * 0.14 : 0;
       desiredPos.set(
         rootPos.x + hForward.x * rigCenterShiftM + Math.sin(this.orbitYaw) * r,
-        rootPos.y + (bundle.trailerRig ? 2.75 : 2.4),
+        rootPos.y + (view === 'top' ? r * 0.95 : view === 'wheels' ? 1.3 : bundle.trailerRig ? 2.75 : 2.4),
         rootPos.z + hForward.z * rigCenterShiftM + Math.cos(this.orbitYaw) * r,
       );
       desiredLook.set(
-        rootPos.x + hForward.x * rigCenterShiftM,
-        rootPos.y + 1.2,
-        rootPos.z + hForward.z * rigCenterShiftM,
+        rootPos.x + hForward.x * rigCenterShiftM - Math.cos(this.orbitYaw) * shift,
+        rootPos.y + (view === 'wheels' ? 0.7 : showroomAspect < 1 ? 0.2 : 0.9),
+        rootPos.z + hForward.z * rigCenterShiftM + Math.sin(this.orbitYaw) * shift,
       );
       targetFov = 0.86;
       posRate = 8;
@@ -2930,6 +2940,16 @@ export class GameController {
     }
     this.saveInBackground();
     this.emitUiState();
+  }
+
+  setShowroomView(view: keyof typeof SHOWROOM_YAW | 'turntable', panelOpen: boolean): void {
+    this.showroomView = view;
+    this.showroomPanelOpen = panelOpen;
+  }
+
+  rotateShowroom(dxPx: number): void {
+    this.showroomView = 'free';
+    this.orbitYaw += dxPx * 0.008;
   }
 
   /**

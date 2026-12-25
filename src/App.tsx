@@ -830,6 +830,8 @@ export const App: React.FC = () => {
             onRefuel={(id) => ctrl?.refuel(id)}
             onInstallUpgrade={(id, upg) => ctrl?.installUpgrade(id, upg)}
             onClose={closeGarage}
+            onShowroomView={(view, panelOpen) => ctrl?.setShowroomView(view, panelOpen)}
+            onShowroomRotate={(dx) => ctrl?.rotateShowroom(dx)}
           />
 
           {uiState.photoMode && (
