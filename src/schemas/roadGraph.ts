@@ -39,6 +39,8 @@ export interface RoadSegment {
 export interface RoadGraphSpec {
   schemaVersion: 1;
   routeId: string;
+  /** Bumped when the route shape changes, so saved positions are re-seated. Missing means 1. */
+  geometryVersion?: number;
   name: string;
   region: 'himalayas';
   totalMainLengthM: number;

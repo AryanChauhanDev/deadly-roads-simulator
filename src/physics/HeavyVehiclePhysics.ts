@@ -1,4 +1,5 @@
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
 import type { IPhysicsEnginePluginV2 } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsMotionType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsRaycastResult } from '@babylonjs/core/Physics/physicsRaycastResult';
@@ -392,7 +393,9 @@ export class HeavyVehiclePhysics {
       this.physicsBody.setMassProperties({
         mass: totalMass,
         centerOfMass: new Vector3(centerOfMass.x, centerOfMass.y, centerOfMass.z),
-        inertia: new Vector3(inertia.x, inertia.y, inertia.z),
+        // Babylon wants inertia per unit mass. The full tensor made every body
+        // ~10,000x too stiff to pitch or roll, so it never followed the road.
+        inertia: new Vector3(inertia.x, inertia.y, inertia.z).scaleInPlace(1 / totalMass),
       });
     }
 
@@ -445,8 +448,7 @@ export class HeavyVehiclePhysics {
     if (this.physicsBody) {
       this.physicsBody.setLinearVelocity(Vector3.Zero());
       this.physicsBody.setAngularVelocity(Vector3.Zero());
-      this.physicsBody.disablePreStep = false;
-      this.preStepSyncTicks = 2;
+      this.syncBodyToNode();
     }
   }
 
@@ -470,6 +472,18 @@ export class HeavyVehiclePhysics {
     this.placeAtWorldPose(worldPos, { x: rot.x, y: rot.y, z: rot.z, w: rot.w }, originOffset);
   }
 
+  /**
+   * Moves the Havok body to its node now. Left to the next physics step, this
+   * step's wheel forces act on a body still at the old place: a lever hundreds
+   * of metres long.
+   */
+  private syncBodyToNode(): void {
+    if (!this.physicsBody || !this.chassisNode) return;
+    this.physicsBody.disablePreStep = false;
+    this.preStepSyncTicks = 2;
+    (this.physicsPlugin as HavokPlugin).setPhysicsBodyTransformation(this.physicsBody, this.chassisNode);
+  }
+
   private handleOriginRebase(shiftDelta: Vec3, newOriginOffset: Vec3): void {
     this.lastOriginOffset = { ...newOriginOffset };
     if (this.chassisNode) {
@@ -482,8 +496,7 @@ export class HeavyVehiclePhysics {
     this.fallbackLocalPos.z -= shiftDelta.z;
 
     if (this.physicsBody) {
-      this.physicsBody.disablePreStep = false;
-      this.preStepSyncTicks = 2;
+      this.syncBodyToNode();
     }
   }
 
@@ -774,7 +787,9 @@ export class HeavyVehiclePhysics {
       if (this.rpm >= upshiftRpm && this.gear < maxGear && throttle > 0.15) {
         this.gear++;
         this.shiftCooldownS = 0.42;
-      } else if (this.rpm <= downshiftRpm && this.gear > 1 && vForward > 0.5) {
+      // Judge by road speed: at a near stall clutch slip holds this.rpm above the
+      // threshold, which left the box stuck in a high gear on a climb.
+      } else if (coupledRpm <= downshiftRpm && this.gear > 1 && vForward > -0.5) {
         this.gear--;
         this.shiftCooldownS = 0.35;
       }
@@ -1041,12 +1056,16 @@ export class HeavyVehiclePhysics {
         effectiveMu,
         steeringProfile(this.spec.category),
       );
+      // The yaw drive owns heading, so yaw comes from the start of the step.
+      // Pitch and roll are re-read: suspension impulses have already changed
+      // them this step and the write below would throw that away.
       const currentYawRate = Vector3.Dot(this.tmpAngVel, this.tmpUp);
+      this.physicsBody?.getAngularVelocityToRef(this.tmpAngVel);
       const blend = 1 - Math.exp(-(speedAbs < 4 ? 7.0 : 4.5) * safeDt);
       const nextYawRate = currentYawRate + (targetYawRate - currentYawRate) * blend;
       // Perpendicular (pitch/roll) angular velocity, lightly damped.
       const perp = this.tmpAngVel
-        .subtract(this.tmpUp.scale(currentYawRate))
+        .subtract(this.tmpUp.scale(Vector3.Dot(this.tmpAngVel, this.tmpUp)))
         .scaleInPlace(Math.exp(-1.2 * safeDt));
       const nextAngVel = perp.addInPlace(this.tmpUp.scale(nextYawRate));
       if (this.physicsBody) {

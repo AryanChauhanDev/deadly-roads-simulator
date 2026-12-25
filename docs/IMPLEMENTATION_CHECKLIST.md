@@ -56,9 +56,9 @@ Implementation beyond research and baseline waits for explicit owner authorisati
 | P2-01 | §2,§5 | 50+ verified game research entries and docs | P2 research | - | sources per entry; review | In progress |
 | P2-02 | §3,§4 | Hardest-map research and difficulty matrix | P2 research | P2-01 | sources; no invented values | In progress |
 | P2-03 | §6 | Geography research and dataset licences | P2 research | - | licence text linked | First pass done; SRTM and GLO-90 terms unverified |
-| P2-04 | §7,§8 | Himalayan showcase route (truck and bus variants) | P2 build | owner authorisation; P2-02 | route metrics; drive test; review | Not started |
+| P2-04 | §7,§8 | Himalayan showcase route (truck and bus variants) | P2 build | owner authorisation; P2-02 | route metrics; drive test; review | In progress: forks rebuilt; truck reaches summit in two drives; bus blocked at DR-136 bend |
 | P2-05 | §9 | Mountain terrain geometry, erosion, LOD, streaming | P2 build | P2-04 | render/collision consistency tests | Partial (procedural height field exists; not audited) |
-| P2-06 | §10 | Road engineering validated against vehicle swept path | P2 build | P2-04 | swept-path tests for K-650 and Trishul 217 | Partial: measured, failures found (DR-136) |
+| P2-06 | §10 | Road engineering validated against vehicle swept path | P2 build | P2-04 | swept-path tests for K-650 and Trishul 217 | Partial: both forks pass for both vehicles; other bends open (DR-136) |
 | P2-07 | §11 | Terrain physics interfaces (friction, sink, tracks, edge collapse) | P2 interfaces; Phase 4 physics | P2-05 | unit tests; physics audit | Partial (see VEHICLE_PHYSICS_SPEC.md) |
 | P2-08 | §12 | Environment rendering and asset registry | P2 build | P2-05 | comparable before/after captures | Partial |
 | P2-09 | §13,§14 | Weather profiles and seasons with gameplay effects | P2 interfaces; Phase 5 | P2-07 | transition and grip tests | Partial |

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: Phase 2, Himalayan route (in progress)
+- Vehicle bodies now pitch and lean with the road and suspension.
+- Vehicles are no longer thrown or rolled when the world re-centres every 500 m.
+- Both Himalayan forks rebuilt so a full-size bus can take either road. Older saves resume at the same place along the new road.
+- Automatic gearbox drops to a low gear after a stop on a climb.
+- Fixed a 100 m ground jump beside forks.
+
 ## Unreleased: Phase 1 correction pass (pending owner review)
 - Phone driving view cleared: no rotate banner, controls moved off the truck and road.
 - Garage rebuilt as Vehicles, Inspect, Customise, Upgrades and Condition, with view buttons and drag to turn.

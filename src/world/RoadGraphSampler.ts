@@ -115,6 +115,11 @@ interface InternalSegmentData {
   lut: RoadSample[];
 }
 
+/** True when a saved position was recorded on a different shape of this road. */
+export function poseNeedsReseat(pose: { geometryVersion?: number }, graph: { geometryVersion?: number }): boolean {
+  return (pose.geometryVersion ?? 1) !== (graph.geometryVersion ?? 1);
+}
+
 export function loadHimalayanRouteGraph(): RoadGraphSpec {
   return himalayanRouteData as RoadGraphSpec;
 }

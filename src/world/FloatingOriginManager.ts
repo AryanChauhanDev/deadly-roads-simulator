@@ -1,6 +1,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Observer } from '@babylonjs/core/Misc/observable';
+import type { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
 import type { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
 import type { Scene } from '@babylonjs/core/scene';
 import type { EventBus } from '../engine/index.ts';
@@ -126,19 +127,13 @@ export class FloatingOriginManager {
     // 1. Shift static terrain chunk TransformNodes + refresh frozen matrices/bounds + re-sync static Havok bodies for 1 frame
     for (const entry of this.staticChunks.values()) {
       this.shiftNodeTree(entry.node, deltaVec);
-      if (entry.body) {
-        entry.body.disablePreStep = false;
-        this.pendingPreStepReset.add(entry.body);
-      }
+      if (entry.body) this.syncBody(entry.body, entry.node);
     }
 
     // 2. Shift dynamic/animated TransformNodes + refresh frozen matrices/bounds + re-sync Havok bodies for 1 frame
     for (const entry of this.dynamicNodes.values()) {
       this.shiftNodeTree(entry.node, deltaVec);
-      if (entry.body) {
-        entry.body.disablePreStep = false;
-        this.pendingPreStepReset.add(entry.body);
-      }
+      if (entry.body) this.syncBody(entry.body, entry.node);
     }
 
     // 3. Notify registered shift callbacks (cameras, particle systems, etc.)
@@ -154,6 +149,19 @@ export class FloatingOriginManager {
     });
 
     return delta;
+  }
+
+  /**
+   * Moves the collider with its node now, not at the next physics step: wheel
+   * rays are cast before that step and would hit ground left at the old origin.
+   */
+  private syncBody(body: PhysicsBody, node: TransformNode): void {
+    body.disablePreStep = false;
+    this.pendingPreStepReset.add(body);
+    const engine = this.scene?.getPhysicsEngine?.();
+    if (engine?.getPluginVersion() === 2) {
+      (engine.getPhysicsPlugin() as HavokPlugin).setPhysicsBodyTransformation(body, node);
+    }
   }
 
   /**

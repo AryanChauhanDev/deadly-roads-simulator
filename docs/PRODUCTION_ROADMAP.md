@@ -27,7 +27,7 @@ Screens for systems that do not exist yet (winch rope, trailer status, diagnosti
 
 Status 2026-12-25: 1.1 to 1.5 implemented and tested in desktop and phone emulation; indoor garage added.
 Not accepted: waiting for the owner's visual review. Open: save delete and naming, studio name, authored art,
-physical-device and listening checks (`IMPLEMENTATION_CHECKLIST.md`). Phase 2 has not started.
+physical-device and listening checks (`IMPLEMENTATION_CHECKLIST.md`). Phase 2 started 2026-12-25 (forks, `BUG_TRACKER.md` DR-136 to DR-141).
 
 Approved order 2026-12-25 (Section 62 message): finish Section 61 planning, register Section 62, fix the slow and
 skipped tests and road widths, then build the showcase on the existing `himalayan-pass` ID with versioned terrain

@@ -5,7 +5,7 @@
 ## Rules
 
 - Keep the 100 map IDs. "Himalayan Death Pass" is built on `himalayan-pass` (owner approved).
-- Changing a route bumps a terrain data version; a saved position from an older version moves to the nearest depot or recovery point, keeping cargo, money and progress.
+- Changing a route bumps a terrain data version; a saved position from an older version is put back on the road at the same distance along the same segment, keeping cargo, money and progress.
 - One showcase is accepted by the owner before contrast maps; contrast maps before mass rework.
 
 ## Order

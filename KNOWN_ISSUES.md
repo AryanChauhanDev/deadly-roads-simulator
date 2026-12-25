@@ -53,7 +53,7 @@ The immobilised dialog has been on again since v0.9.12, so the 2026-12-18 note b
   `RECOVERY_DIALOG_ENABLED=false` in `src/game/featureFlags.ts`; damage and
   recovery systems remain in code, immobilization no longer traps player.
   Re-enable at the end by flipping the flag and re-testing the modal flow.
-- Havok body angular velocity did not respond to yaw torque (~91 kNm ->
+- (Likely cause found 2026-12-25: wrong inertia unit, DR-138.) Havok body angular velocity did not respond to yaw torque (~91 kNm ->
   ~0.0001 rad/s, heading frozen); worked around with a deterministic
   bicycle-model yaw drive in HeavyVehiclePhysics (M4b). Engine-level cause
   not isolated.

@@ -1,5 +1,11 @@
 # Performance Report
 
+## 2026-12-25 — Himalayan start fork, before and after
+
+Apple M3, headless Chromium (Metal), production builds, 1280x720 chase, K-650, 8 s per sample, two rounds.
+Before: 57.5 and 54.9 FPS (p95 16.8 and 33.3 ms). After: 59.9 and 58.0 FPS (p95 16.8 ms both).
+No regression seen; the difference is within the noise of earlier samples. Not a certification run.
+
 ## 2026-12-25 — garage showroom, before and after the workshop
 
 Apple M3, headless Chromium (Metal), dev server, 5 s per sample, side view. Draw calls counted at the WebGL2

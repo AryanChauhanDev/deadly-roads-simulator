@@ -93,6 +93,7 @@ import {
   MountainDisasterDirector,
   MountainHeightField,
   ProceduralPBRMaterials,
+  poseNeedsReseat,
   RoadGraphSampler,
   SkyAndDayNightSystem,
   SnowfallSystem,
@@ -459,6 +460,7 @@ export class GameController {
           worldPos: { ...spawnSample.worldPos, y: spawnSample.worldPos.y + 0.02 },
           rotationQuat: { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },
           immobilized: false,
+          geometryVersion: this.roadGraph.getGraph().geometryVersion,
         };
         this.saveGame.weather = this.activeLevel.weather;
         this.saveGame.worldTimeHours = this.activeLevel.timeOfDayHours;
@@ -959,7 +961,12 @@ export class GameController {
       const lateral =
         (pose.worldPos.x - roadSample.worldPos.x) * roadSample.right.x +
         (pose.worldPos.z - roadSample.worldPos.z) * roadSample.right.z;
-      if (!Number.isFinite(dy) || Math.abs(dy) > 0.18 || Math.abs(lateral) > roadSample.widthM * 0.9) {
+      // The road changed shape since this save: old coordinates may be off the
+      // edge, so put the vehicle on the road at the same distance along it.
+      const reseat = poseNeedsReseat(pose, this.roadGraph.getGraph());
+      if (reseat) {
+        this.vehiclePhysics.placeAlongRoadSample(roadSample, this.originManager.getOriginOffset(), 0);
+      } else if (!Number.isFinite(dy) || Math.abs(dy) > 0.18 || Math.abs(lateral) > roadSample.widthM * 0.9) {
         this.vehiclePhysics.placeAlongRoadSample(
           roadSample,
           this.originManager.getOriginOffset(),
@@ -973,7 +980,7 @@ export class GameController {
         );
       }
       this.vehiclePhysics.setImmobilized(
-        RECOVERY_DIALOG_ENABLED && this.saveGame.playerPose.immobilized,
+        RECOVERY_DIALOG_ENABLED && !reseat && this.saveGame.playerPose.immobilized,
       );
       this.tyreTracks?.clear();
     } else if (currentPose) {
@@ -3413,6 +3420,7 @@ export class GameController {
       segmentId: snap.playerPose.segmentId,
       sNorm: snap.playerPose.sNorm,
       immobilized: snap.vehicle.immobilized,
+      geometryVersion: this.roadGraph.getGraph().geometryVersion,
     };
     this.saveGame.vehicleHealth[this.saveGame.selectedVehicleId] = snap.vehicle.damage;
     this.saveGame.vehicleFuelPct[this.saveGame.selectedVehicleId] = snap.vehicle.fuelPct;

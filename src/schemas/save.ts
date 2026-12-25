@@ -35,6 +35,8 @@ export interface PlayerPoseSave {
   segmentId: string;
   sNorm: number;
   immobilized: boolean;
+  /** Road shape version the position was recorded on. */
+  geometryVersion?: number;
 }
 
 export interface RescueCall {
@@ -142,6 +144,7 @@ function hasCorruptField(obj: Partial<SaveGameV1>): boolean {
       !bad(pose.worldPos, (p) => isRecordOf(p, isFiniteNumber)) &&
       !bad(pose.rotationQuat, (q) => isRecordOf(q, isFiniteNumber)) &&
       !bad(pose.sNorm, isFiniteNumber) &&
+      !bad(pose.geometryVersion, isFiniteNumber) &&
       !bad(pose.segmentId, (id) => typeof id === 'string')
     );
   };

@@ -525,6 +525,28 @@ export class MountainHeightField {
     return this.sampleSurfaceInfo(x, z).height;
   }
 
+  /** Index of the nearest road entry on a segment other than the two given, or -1. */
+  private nearestOtherSegment(x: number, z: number, skipA: number, skipB: number): number {
+    const cx = Math.floor(x / this.cellSize);
+    const cz = Math.floor(z / this.cellSize);
+    let best = -1;
+    let bestSq = Infinity;
+    for (let dz = -3; dz <= 3; dz++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        for (const idx of this.grid.get(this.cellKey(cx + dx, cz + dz)) ?? []) {
+          const e = this.entries[idx];
+          if (e.segmentIdx === skipA || e.segmentIdx === skipB) continue;
+          const dSq = (x - e.x) ** 2 + (z - e.z) ** 2;
+          if (dSq < bestSq) {
+            bestSq = dSq;
+            best = idx;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
   public sampleSurfaceInfo(x: number, z: number): SurfaceQueryResult {
     const cx = Math.floor(x / this.cellSize);
     const cz = Math.floor(z / this.cellSize);
@@ -678,11 +700,33 @@ export class MountainHeightField {
       const fadeB = 1 - smoothstep(searchRadius * 0.55, searchRadius, refB.dist);
       const wA = fadeA / Math.pow(beyondA + 0.5, 2);
       const wB = fadeB / Math.pow(beyondB + 0.5, 2);
-      const wSum = wA + wB;
-      const blended =
-        wSum > 1e-6
-          ? macroY + ((heightA - macroY) * wA + (heightB - macroY) * wB) / wSum
-          : macroY;
+      let wSum = wA + wB;
+      let weighted = (heightA - macroY) * wA + (heightB - macroY) * wB;
+
+      // Forks have three roads. Blending only the nearest two made the ground jump
+      // ~100 m where the third road took the second one's place.
+      const cIdx = entryA.segmentIdx === entryB.segmentIdx
+        ? -1
+        : this.nearestOtherSegment(x, z, entryA.segmentIdx, entryB.segmentIdx);
+      if (cIdx !== -1) {
+        const refC = this.refineNearestOnSegment(cIdx, x, z);
+        const shoulderHalfC = refC.halfWidth + 0.45;
+        if (refC.dist <= shoulderHalfC) {
+          return {
+            height: refC.y,
+            isRoad: true,
+            surface: refC.surface,
+            distToRoadEdgeM: refC.dist - refC.halfWidth,
+            roadY: refC.y,
+            cliffSide: refC.cliffSide,
+          };
+        }
+        const beyondC = Math.max(0.01, refC.dist - shoulderHalfC);
+        const wC = (1 - smoothstep(searchRadius * 0.55, searchRadius, refC.dist)) / Math.pow(beyondC + 0.5, 2);
+        wSum += wC;
+        weighted += (evalShelfHeight(refC, beyondC) - macroY) * wC;
+      }
+      const blended = wSum > 1e-6 ? macroY + weighted / wSum : macroY;
 
       if (isSwitchbackEmbankment || isJunctionMerge) {
         if (beyondA < 52 && beyondB < 52) {

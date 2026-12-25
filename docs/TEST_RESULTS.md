@@ -1,5 +1,23 @@
 # Test Results (actual runs only)
 
+## 2026-12-25 — Himalayan forks, body attitude, world re-centring
+- `npx tsc --noEmit -p .` — PASS; `npm run build` — PASS
+- `npx vitest run` — 2,242 passed, 63 files. New: 128 real-Havok checks on 32 vehicles (ramp, cornering, re-centre, turning)
+- `npx playwright test` (software renderer) — 8 passed, 1 FAILED, 1 skipped, 17.3 min. The failure is the desktop bus mission passing its 5 min limit (DR-135)
+- The same bus mission test on the Mac's GPU, same limit and checks — passed in 2.7 min
+- Drives below: Apple M3, Chromium, simulated time, scripted driver, AI traffic off for the long routes.
+
+| Drive | Previous build | This build |
+| --- | --- | --- |
+| Bus, 4 fork routes | 0 clean: 2 stopped, 2 fell over 125 m | 4 of 4, wheels at least 0.73 m inside, no damage |
+| K-650, 4 fork routes | 3 finished with a wheel over the edge, 1 stopped | 4 of 4, wheels at least 1.30 m inside, no damage |
+
+- K-650 from the start in high range: stops in the mud at `seg-main-03` 0.565 (both arms), no damage. With 4L and diff lock from 0.54 it reaches the summit, no damage. NOT RUN: one unbroken drive in 4L
+- Bus from the start: both arms reach `seg-main-03` 0.969, then hits the wall on a tight bend (DR-136). The bus does NOT finish the route yet
+- Old save: position from the old fork, no version field, loaded in a real browser; vehicle on the road, vehicle kept, 0 page errors
+- NOT RUN: phone, controller, listening, a person driving
+- Screenshots: `evidence/phase2/`
+
 ## 2026-12-25 — left-side warnings
 - `npx tsc --noEmit -p .` — PASS
 - `npx vitest run` — 2,050 passed, 150 skipped, 57 files (skips are fleet checks that apply to one category)

@@ -436,3 +436,32 @@ describe('HeavyVehiclePhysics, ComponentDamageSystem & RecoverySystem', () => {
     physics.dispose();
   });
 });
+
+describe('automatic gearbox after an abrupt stop', () => {
+  it('shifts back down to first when stopped in a high gear with the throttle held', () => {
+    const base = createHimalayanRoadGraphSampler().sampleSegment('seg-main-01', 0.05);
+    const flat: RoadSample = { ...base, worldPos: { x: 0, y: 0, z: 0 }, tangent: { x: 0, y: 0, z: 1 }, right: { x: 1, y: 0, z: 0 }, normal: { x: 0, y: 1, z: 0 } };
+    const env: IWorldEnvironmentQuery = {
+      sampleRoad: (wp) => ({ ...flat, worldPos: { x: 0, y: 0, z: wp.z } }),
+      getWeatherState: () => ({ id: 'clear', weather: 'clear', timeOfDayHours: 12, timeScaleMultiplier: 1, rainIntensity: 0, precipitationIntensity: 0, fogDensity: 0, visibilityM: 10000, surfaceFrictionMultiplier: 1, crosswindMps: 0 }),
+      getWaterDepthM: () => 0,
+      getOriginOffset: () => ({ x: 0, y: 0, z: 0 }),
+      sampleTerrainFallback: () => ({ elevationY: 0, normal: { x: 0, y: 1, z: 0 } }),
+    };
+    const physics = new HeavyVehiclePhysics(getVehicleSpec('garuda-k650'));
+    physics.placeAlongRoadSample(flat, { x: 0, y: 0, z: 0 }, 0);
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 120; i++) {
+        physics.step(1 / 120, { throttle: 1, brake: 0, steer: 0, horn: false }, env);
+      }
+    };
+    run(6);
+    expect(physics.getTelemetry().gear).toBeGreaterThanOrEqual(3);
+    // Held stationary with the throttle down, as when the wheels cannot move the truck.
+    for (let i = 0; i < 3 * 120; i++) {
+      for (let k = 0; k < 8; k++) physics.applyImpactSpeedLoss(0.6);
+      run(1 / 120);
+    }
+    expect(physics.getTelemetry().gear).toBe(1);
+  });
+});
