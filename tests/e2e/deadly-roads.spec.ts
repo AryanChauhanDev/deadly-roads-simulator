@@ -158,24 +158,27 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     expect(drivingSnap.playerPose.sNorm).toBeGreaterThan(startSNorm);
 
     // Cycle Camera Modes: Chase -> Cab -> Hood -> Orbit
-    const cameraBtn = page.locator('[data-testid="hud-camera-btn"]');
+    // Touch layouts hide the desktop nav and show their own camera button.
+    const cameraBtn = page
+      .locator('[data-testid="hud-camera-btn"], [data-testid="touch-camera-btn"]')
+      .filter({ visible: true });
     expect(drivingSnap.cameraMode).toBe('chase');
-    await expect(cameraBtn).toContainText('Chase');
+    await expect(cameraBtn).toContainText('Chase', { ignoreCase: true });
 
     await cameraBtn.click();
     await waitRenderFrames(page, 2);
     expect((await getDebugSnapshot(page)).cameraMode).toBe('cab');
-    await expect(cameraBtn).toContainText('Cab');
+    await expect(cameraBtn).toContainText('Cab', { ignoreCase: true });
 
     await cameraBtn.click();
     await waitRenderFrames(page, 2);
     expect((await getDebugSnapshot(page)).cameraMode).toBe('hood');
-    await expect(cameraBtn).toContainText('Hood');
+    await expect(cameraBtn).toContainText('Hood', { ignoreCase: true });
 
     await cameraBtn.click();
     await waitRenderFrames(page, 2);
     expect((await getDebugSnapshot(page)).cameraMode).toBe('orbit');
-    await expect(cameraBtn).toContainText('Orbit');
+    await expect(cameraBtn).toContainText('Orbit', { ignoreCase: true });
 
     // Return to Chase camera and advance slightly for clean driving screenshot
     await cameraBtn.click();
@@ -439,6 +442,7 @@ test.describe('Deadly Roads Vertical Slice E2E & Telemetry', () => {
     expect(recoveredSnap.vehicle.cliffEdgeDistM).toBeGreaterThan(0);
 
     // Change Graphics Preset to 'High' and save explicitly to IndexedDB
+    await page.locator('[data-testid="hud-functions-btn"]').click();
     await page.locator('[data-testid="hud-settings-btn"]').click();
     await expect(page.locator('[data-testid="settings-modal"]')).toBeVisible();
 
