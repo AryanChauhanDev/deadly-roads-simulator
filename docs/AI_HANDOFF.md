@@ -137,3 +137,7 @@ mobile titles, hardest maps. Their output is in the Section 61 research docs; it
 not fact by fact. Not yet done: `REAL_WORLD_GEOGRAPHY_RESEARCH.md`, `WORLD_MAP_MASTER_PLAN.md`,
 `MAP_UNIQUENESS_MATRIX.md`, climate and season specs, environment asset registry, map quality audit.
 No Phase 2 code was written; it waits for owner authorisation.
+
+Later the same day: two more Sonnet (medium) read-only agents (geography; re-check of 40 claims), and the planning
+docs were written (supersedes the "not yet done" list above). The owner approved the execution order; the showcase
+implementation has not started.
