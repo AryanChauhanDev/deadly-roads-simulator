@@ -436,6 +436,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
 
+                  {([
+                    ['noticeScale', 'Warning Size', 0.8, 1.4],
+                    ['noticeOpacity', 'Warning Opacity', 0.5, 1],
+                  ] as const).map(([key, label, min, max]) => (
+                    <div className="dr-toggle-row" key={key}>
+                      <div className="dr-setting-label">{label} ({Math.round(hudPrefs[key] * 100)}%)</div>
+                      <div style={{ width: 160 }}>
+                        <input type="range" min={min} max={max} step={0.05} value={hudPrefs[key]} className="dr-range"
+                          aria-label={label} data-testid={`settings-${key}`}
+                          onChange={(e) => updateHudPrefs({ [key]: Number(e.target.value) })} />
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Warnings Shown</div>
+                      <div className="dr-setting-desc">Critical warnings are always shown</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {(['all', 'warnings', 'critical'] as const).map((f) => (
+                        <button key={f} type="button" data-testid={`settings-notices-${f}`}
+                          className={`dr-btn dr-btn-sm ${hudPrefs.noticeFilter === f ? 'dr-btn-primary' : ''}`}
+                          onClick={() => updateHudPrefs({ noticeFilter: f })}>
+                          {f === 'all' ? 'All' : f === 'warnings' ? 'Warnings' : 'Critical'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Vibrate on Critical Warnings</div>
+                      <div className="dr-setting-desc">Only on devices and browsers that support vibration</div>
+                    </div>
+                    <button type="button" data-testid="settings-notice-haptics"
+                      className={`dr-btn dr-btn-sm ${hudPrefs.noticeHaptics ? 'dr-btn-primary' : ''}`}
+                      onClick={() => updateHudPrefs({ noticeHaptics: !hudPrefs.noticeHaptics })}>
+                      {hudPrefs.noticeHaptics ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
                   <div className="dr-toggle-row">
                     <div>
                       <div className="dr-setting-label">Show Telemetry FPS Badge</div>

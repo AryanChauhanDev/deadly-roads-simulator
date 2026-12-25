@@ -23,6 +23,7 @@ import { APP_VERSION } from '../version.ts';
 import { isRegionComplete } from '../game/regionTransition.ts';
 import { nominalTyreBar } from '../physics/TyreSystem.ts';
 import { Minimap } from './Minimap.tsx';
+import { HudNotices, type HudNotice } from './HudNotices.tsx';
 import { Telltales, telltaleInput } from './DrivingCluster.tsx';
 import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import { playUiSound } from '../audio/UiAudioSystem.ts';
@@ -40,7 +41,6 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconChevronUp,
-  IconHazard,
   IconMenu,
 } from './Icons.tsx';
 
@@ -278,11 +278,11 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   const isCab = snapshot.cameraMode === 'cab';
   const isMinimal = hudPrefs.profile === 'minimal';
   const isDetailed = hudPrefs.profile === 'detailed';
-  const devMode = isDetailed || devInspectorOpen
+  const debugTelemetry = devInspectorOpen
     || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('dev'));
+  const devMode = isDetailed || debugTelemetry;
   const nominalBar = nominalTyreBar(vehicleSpec?.category ?? 'truck');
 
-  const visibleAlerts = recentAlerts.slice(-2).reverse();
 
   const resolvedMission =
     activeMission && activeLevel
@@ -307,6 +307,62 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
     speedKmh: vehicle.speedKmh,
     throttle: vehicle.throttle,
   });
+
+  const notices: HudNotice[] = [];
+  if (cliffFall) {
+    notices.push({
+      key: 'cliff', level: 'critical', persistent: true, testId: 'hud-cliff-fall-warning',
+      text: 'Off cliff edge: brake, steer to the mountain',
+      action: onOpenRecovery ? { label: 'Rescue (R)', testId: 'hud-cliff-rescue-btn', onClick: onOpenRecovery } : undefined,
+    });
+  }
+  if (activeDisaster && (activeDisaster.phase === 'warning' || activeDisaster.phase === 'active'
+    || (activeDisaster.phase === 'aftermath' && activeDisaster.distanceAheadM < 36))) {
+    notices.push({
+      key: `disaster:${activeDisaster.headline}`, persistent: true, testId: 'hud-disaster-alert',
+      level: activeDisaster.phase === 'active' ? 'critical' : activeDisaster.phase === 'warning' ? 'warning' : 'caution',
+      text: activeDisaster.headline,
+      detail: activeDisaster.distanceAheadM > 1 ? `${Math.round(activeDisaster.distanceAheadM)} m` : undefined,
+    });
+  }
+  const hazard = tacticalStatus?.activeHazard;
+  if (hazard && !cliffFall) {
+    notices.push({
+      key: `hazard:${hazard.name}`, persistent: true, testId: 'hud-tactical-hazard',
+      level: hazard.inCleanLine ? 'info' : 'caution',
+      text: hazard.name, detail: hazard.inCleanLine ? 'clean line' : hazard.advisory,
+    });
+  }
+  if (!cliffFall && blockedNotice) {
+    notices.push({ key: 'blocked', level: 'warning', persistent: true, testId: 'hud-blocked-notice', text: blockedNotice.message });
+  }
+  if (actionFeedback) {
+    notices.push({
+      key: `action:${actionFeedback.id}`, testId: 'hud-action-feedback',
+      level: actionFeedback.severity === 'warn' ? 'caution' : 'info', text: actionFeedback.message,
+    });
+  }
+  if (!isMinimal) {
+    for (const alert of recentAlerts.slice(-2).reverse()) {
+      notices.push({
+        key: `radio:${alert.message}`, testId: 'hud-alert-item',
+        level: alert.severity === 'critical' ? 'critical' : alert.severity === 'warn' ? 'caution' : 'info',
+        text: alert.message,
+      });
+    }
+  }
+  const combo = tacticalStatus?.skillCombo;
+  if (combo && (combo.comboPoints > 0 || combo.justBankedCr > 0 || combo.comboLostFlash)) {
+    notices.push({
+      key: 'skill', level: 'info', persistent: true, testId: 'hud-skill-combo',
+      text: combo.comboLostFlash ? 'Combo lost'
+        : combo.justBankedCr > 0 && combo.comboPoints === 0 ? `Banked +${combo.justBankedCr} CR`
+        : `${combo.activeSkillLabel ?? 'Skill chain'} ${combo.comboPoints} × ${combo.comboMultiplier.toFixed(1)}`,
+    });
+  }
+  if (swUpdatePending) {
+    notices.push({ key: 'update', level: 'info', testId: 'hud-update-pending', text: 'New build ready: updates when you pause' });
+  }
 
   const awdCap = getActionCapability('toggle_awd', vehicleSpec ?? null, vehicle.speedKmh);
   const doorsCap = getActionCapability('toggle_doors', vehicleSpec ?? null, vehicle.speedKmh);
@@ -334,6 +390,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
       data-testid="gameplay-hud"
     >
       <div className="dr-hud-top-row">
+        <div className="dr-top-left">
         <div className="dr-obj dr-hud-telemetry-bar" aria-label="Objective">
           <span className="dr-obj-title" data-testid="hud-mission-title">{missionTitle}</span>
           <span className="dr-obj-stop" data-testid="hud-next-stop">
@@ -345,16 +402,17 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
               {t('hud.cliffDist', lang)} {cliffFall ? 'OVER EDGE' : `${cliffDist.toFixed(2)} m`}
             </span>
           )}
-          {(hudPrefs.showFps || devMode) && (
+          {(hudPrefs.showFps || debugTelemetry) && (
             <span className="dr-obj-fps dr-mono" data-testid="hud-fps-badge">
               {performance.frameGeneration?.active
                 ? `${performance.frameGeneration.presentedFps.toFixed(0)} pres · ${performance.frameGeneration.renderedFps.toFixed(0)} ren`
                 : `${performance.fps.toFixed(0)} FPS`}
-              {devMode ? ` · ${backendLabel} · ${APP_VERSION} · ${performance.drawCalls} dc` : ''}
+              {debugTelemetry ? ` · ${backendLabel} · ${APP_VERSION} · ${performance.drawCalls} dc` : ''}
             </span>
           )}
         </div>
-
+          <HudNotices notices={notices} prefs={hudPrefs} cab={isCab} />
+        </div>
         <div className="dr-nav dr-hud-quick-actions" aria-label="Navigation">
           {!isMinimal && minimap && (
             <Minimap minimap={minimap} vehicleWorldPos={playerPose.worldPos} nextStopName={nextStopName} onClick={onOpenWorldMap} />
@@ -507,104 +565,6 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
 <button type="button" className="dr-fn" data-testid="hud-inspector-btn" title={`Developer Inspector (${k('toggle_dev_inspector')})`} aria-pressed={devInspectorOpen} onClick={() => { playUiSound('click'); setFnOpen(false); onToggleDevInspector(); }}>Developer inspector</button>
 )}
         </div>
-      </div>
-
-      {/* Reserved Upper-Center Warning Band (never overlaps central vanishing point) */}
-      <div className="dr-hud-warning-band" aria-live="polite">
-        {activeDisaster &&
-          (activeDisaster.phase === 'warning' ||
-            activeDisaster.phase === 'active' ||
-            (activeDisaster.phase === 'aftermath' && activeDisaster.distanceAheadM < 36)) && (
-            <div
-              className={`dr-disaster-alert-banner is-${activeDisaster.phase}`}
-              role="alert"
-              data-testid="hud-disaster-alert"
-            >
-              <IconHazard size={15} />
-              <div className="dr-disaster-alert-body">
-                <span className="dr-disaster-alert-headline">{activeDisaster.headline}</span>
-                <span className="dr-disaster-alert-advisory">{activeDisaster.advisory}</span>
-              </div>
-              {activeDisaster.distanceAheadM > 1 && (
-                <span className="dr-disaster-alert-dist dr-mono">
-                  {Math.round(activeDisaster.distanceAheadM)} m
-                </span>
-              )}
-            </div>
-          )}
-        {tacticalStatus?.activeHazard && !cliffFall && (
-          <div
-            className={`dr-tactical-hazard-pill${tacticalStatus.activeHazard.inCleanLine ? ' is-clean' : ''}`}
-            role="status"
-            data-testid="hud-tactical-hazard"
-          >
-            <IconHazard size={14} />
-            <span>
-              <strong>{tacticalStatus.activeHazard.name}</strong> · {tacticalStatus.activeHazard.advisory}
-              {tacticalStatus.activeHazard.inCleanLine ? ' · CLEAN LINE' : ''}
-            </span>
-          </div>
-        )}
-        {tacticalStatus && (tacticalStatus.skillCombo.comboPoints > 0 || tacticalStatus.skillCombo.justBankedCr > 0 || tacticalStatus.skillCombo.comboLostFlash) && (
-          <div
-            className={`dr-skill-combo-pill${tacticalStatus.skillCombo.comboLostFlash ? ' is-lost' : tacticalStatus.skillCombo.justBankedCr > 0 ? ' is-banked' : ''}`}
-            data-testid="hud-skill-combo"
-          >
-            {tacticalStatus.skillCombo.comboLostFlash ? (
-              <span>COMBO LOST</span>
-            ) : tacticalStatus.skillCombo.justBankedCr > 0 && tacticalStatus.skillCombo.comboPoints === 0 ? (
-              <span>BANKED +{tacticalStatus.skillCombo.justBankedCr} CR</span>
-            ) : (
-              <>
-                <span className="dr-skill-label">{tacticalStatus.skillCombo.activeSkillLabel ?? 'SKILL CHAIN'}</span>
-                <span className="dr-mono dr-skill-score">
-                  {tacticalStatus.skillCombo.comboPoints} × {tacticalStatus.skillCombo.comboMultiplier.toFixed(1)}
-                </span>
-                <span className="dr-skill-timer">
-                  <span style={{ width: `${tacticalStatus.skillCombo.bankTimerPct}%` }} />
-                </span>
-              </>
-            )}
-          </div>
-        )}
-        {cliffFall && (
-          <div className="dr-cliff-fall-banner" role="alert" data-testid="hud-cliff-fall-warning">
-            <IconHazard size={16} />
-            <span>OFF CLIFF EDGE — BRAKE AND STEER TOWARD MOUNTAIN WALL</span>
-            {onOpenRecovery && (
-              <button
-                type="button"
-                className="dr-btn dr-btn-amber-outline dr-btn-sm"
-                data-testid="hud-cliff-rescue-btn"
-                style={{ pointerEvents: 'auto' }}
-                onClick={onOpenRecovery}
-              >
-                Rescue (R)
-              </button>
-            )}
-          </div>
-        )}
-        {!cliffFall && blockedNotice && (
-          <div className="dr-notice-pill is-warn" role="status" data-testid="hud-blocked-notice">
-            <IconHazard size={14} />
-            <span>{blockedNotice.message}</span>
-          </div>
-        )}
-        {actionFeedback && (
-          <div
-            key={actionFeedback.id}
-            className={`dr-notice-pill ${actionFeedback.severity === 'warn' ? 'is-warn' : 'is-info'}`}
-            role="status"
-            data-testid="hud-action-feedback"
-          >
-            <span>{actionFeedback.message}</span>
-          </div>
-        )}
-        {swUpdatePending && (
-          <div className="dr-notice-pill is-info" role="status" data-testid="hud-update-pending">
-            <span>New build ready — updates cleanly when you pause</span>
-          </div>
-        )}
       </div>
 
       <div className="dr-hud-middle-row">
@@ -798,16 +758,6 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
             </div>
           ))}
         </div>
-
-        {!isMinimal && visibleAlerts.length > 0 && (
-          <div className="dr-radio" aria-label="Dispatcher and Co-Driver Alerts" aria-live="polite">
-            {visibleAlerts.slice(0, 1).map((alert) => (
-              <div key={alert.id} className={`dr-radio-line ${alert.severity}`} data-testid="hud-alert-item">
-                <strong>{alert.speaker}</strong> {alert.message}
-              </div>
-            ))}
-          </div>
-        )}
 
         <div className="dr-drive" aria-label="Drive controls">
           {winchReady && onToggleQuickWinch && (

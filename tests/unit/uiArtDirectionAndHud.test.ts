@@ -208,6 +208,10 @@ describe('hudPreferences — speed/distance units, storage & blocked-driving not
       touchScale: 2.5,
       touchOpacity: 0.1,
       brakePriority: false,
+      noticeScale: 1,
+      noticeOpacity: 0.92,
+      noticeFilter: 'all',
+      noticeHaptics: false,
     });
     const loaded = loadHudPreferences();
     expect(loaded.profile).toBe('detailed');

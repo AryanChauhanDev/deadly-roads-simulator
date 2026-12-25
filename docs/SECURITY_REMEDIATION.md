@@ -14,7 +14,12 @@ Scan of the report found no access tokens, API keys, private keys, email address
 `scripts/check-leaks.mjs` runs as a pre-commit hook (`git config core.hooksPath .githooks`)
 and in the `Leak check` workflow on every push.
 
-## History cleanup for the feature branch
+## History cleanup for the feature branch — DONE (2026-12-25, owner approved)
+The report was removed from the branch history and force-pushed; the final tree was unchanged and no commit on
+the branch holds the report. A local backup bundle and `refs/original` still hold the old history (not pushed).
+Still open: step 3 below, and the `AGENTS.md` path in the two older commits.
+
+Steps used:
 1. Keep a local bundle of the branch as a backup.
 2. Remove the report from every commit after 01d772e, then push with `--force-with-lease`.
 3. GitHub keeps unreferenced commits reachable by hash for a while; ask GitHub Support to purge 10fb642.

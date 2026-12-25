@@ -8,9 +8,11 @@ Nothing here is accepted until the owner says so.
 - [x] Garage, world map, settings: full-screen restyle
 - [ ] Garage and settings content restructured, not only restyled; save delete/naming
 - [x] Compact HUD, gamepad functions menu
-- [ ] Left-side warning system (Section 60.1)
+- [x] Left-side warning system (Section 60.1)
+- [ ] Portrait phone HUD: rotate banner and speed panel cover the truck
 - [ ] Reference comparison (owner screenshots needed)
 - [ ] Menu music reviewed by ear
+- [x] Desktop and mobile gameplay recordings (evidence/recordings, before the warning change)
 - [ ] Physical phone and gamepad checks
 - [x] Playwright suite, desktop and mobile emulation
 - [ ] Owner visual acceptance

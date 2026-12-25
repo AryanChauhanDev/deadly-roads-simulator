@@ -1,5 +1,6 @@
 import type { LevelSpec, MissionSpec } from '../schemas/index.ts';
 
+import type { NoticeFilter } from './hudNotifications.ts';
 export type HudProfile = 'minimal' | 'standard' | 'detailed';
 export type SpeedUnit = 'kmh' | 'mph';
 
@@ -11,6 +12,10 @@ export interface HudPreferences {
   touchScale: number;
   touchOpacity: number;
   brakePriority: boolean;
+  noticeScale: number;
+  noticeOpacity: number;
+  noticeFilter: NoticeFilter;
+  noticeHaptics: boolean;
 }
 
 export const HUD_PREFS_STORAGE_KEY = 'dr-hud-prefs-v1';
@@ -23,6 +28,10 @@ export const DEFAULT_HUD_PREFERENCES: HudPreferences = {
   touchScale: 1.0,
   touchOpacity: 0.92,
   brakePriority: true,
+  noticeScale: 1,
+  noticeOpacity: 0.92,
+  noticeFilter: 'all',
+  noticeHaptics: false,
 };
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -53,6 +62,14 @@ export function loadHudPreferences(): HudPreferences {
       brakePriority: typeof p.brakePriority === 'boolean'
         ? p.brakePriority
         : DEFAULT_HUD_PREFERENCES.brakePriority,
+      noticeScale: typeof p.noticeScale === 'number' && Number.isFinite(p.noticeScale)
+        ? clamp(p.noticeScale, 0.8, 1.4)
+        : DEFAULT_HUD_PREFERENCES.noticeScale,
+      noticeOpacity: typeof p.noticeOpacity === 'number' && Number.isFinite(p.noticeOpacity)
+        ? clamp(p.noticeOpacity, 0.5, 1)
+        : DEFAULT_HUD_PREFERENCES.noticeOpacity,
+      noticeFilter: p.noticeFilter === 'warnings' || p.noticeFilter === 'critical' ? p.noticeFilter : 'all',
+      noticeHaptics: p.noticeHaptics === true,
     };
   } catch {
     return { ...DEFAULT_HUD_PREFERENCES };

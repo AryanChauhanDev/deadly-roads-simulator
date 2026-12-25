@@ -135,7 +135,11 @@ No test was disabled to get a pass.
 Done: lit and fully framed menu shot, portrait and short-landscape layouts, startup intro, loading scene,
 full-screen garage/map/settings, save slots, gamepad functions menu, extended menu score.
 
-Open: visual comparison with the reference game (no reference screenshots received); recordings; Playwright run;
-real device and gamepad checks; music not reviewed by ear; no save deletion or slot naming; settings/garage
+Open: visual comparison with the reference game (no reference screenshots received); real device and gamepad checks; music not reviewed by ear; no save deletion or slot naming; settings/garage
 content is the old component layout restyled, not restructured; garage turntable can pass behind a roadside post;
 a grey triangular prop shows under the parked tipper.
+
+Warnings (Section 60.1): left stack done. Portrait phone is still not compact: the rotate banner and speed panel
+cover the truck. No controller vibration (only the browser vibrate call). Critical off-cliff notice not captured
+in a screenshot. Environment: angular mountains, cone-shaped trees and flat rock textures are far from the
+showcase quality Phase 2 requires.

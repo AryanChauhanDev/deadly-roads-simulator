@@ -3633,3 +3633,20 @@ body {
 @media (min-width: 2400px) and (min-height: 1300px) { .dr-mm-brand, .dr-mm-list, .dr-mm-screen, .dr-mm-foot { zoom: 1.45; } }
 .dr-hud-layer.dr-hud-touch-active .dr-obj { max-width: calc(100vw - 200px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 .dr-hud-touch-active .dr-obj > * { max-width: 100%; overflow-wrap: anywhere; }
+/* Left-hand notices (Section 60.1) */
+.dr-top-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.dr-notices { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: min(300px, 40vw); }
+.dr-notices.is-cab { max-width: min(240px, 30vw); }
+.dr-note { display: flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: 12px; line-height: 1.3;
+  background: var(--hud-ink); border-left: 2px solid rgba(244, 242, 235, 0.35); border-radius: 3px; }
+.dr-note svg { flex: none; }
+.dr-note-text small { color: var(--dr-color-text-secondary); }
+.dr-note.is-caution { border-color: var(--dr-color-accent-strong); }
+.dr-note.is-warning { border-color: var(--dr-color-warning); color: var(--dr-color-warning); }
+.dr-note.is-critical { border-color: var(--dr-color-danger); color: var(--dr-color-danger); font-weight: 700; }
+.dr-note-action { pointer-events: auto; flex: none; padding: 2px 8px; font: inherit; color: inherit; background: none;
+  border: 1px solid currentColor; border-radius: 3px; cursor: pointer; }
+.dr-hud-touch-active .dr-notices { max-width: min(220px, 55vw); }
+.dr-hud-touch-active .dr-note { font-size: 11px; }
+.dr-hud-touch-active .dr-note:nth-child(n + 3) { display: none; }
+.dr-hud-touch-active .dr-note-action { min-height: 32px; }

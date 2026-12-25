@@ -5,6 +5,8 @@
 - Startup intro, loading scene, full-screen garage, world map and settings, portrait and landscape fixes.
 - Gamepad control of the functions menu; fixed menus skipping two items per D-pad press.
 - Leak check on commit and in CI.
+- Warnings moved from the middle of the screen to a small stack under the mission card: four levels, duplicates
+  merged, passing messages expire; size, opacity, filter and vibration settings. Renderer readouts need `?dev`.
 
 ## Unreleased · `feat/region-decision-and-vehicle-condition`
 

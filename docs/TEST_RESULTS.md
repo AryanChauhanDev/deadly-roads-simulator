@@ -1,5 +1,15 @@
 # Test Results (actual runs only)
 
+## 2026-12-25 — left-side warnings
+- `npx tsc --noEmit -p .` — PASS
+- `npx vitest run` — 2,050 passed, 150 skipped, 57 files (skips are fleet checks that apply to one category)
+- `npm run build` — PASS
+- `npx playwright test` — 7 passed, 1 skipped (passenger bus reload test is desktop only), 8.7 min, SwiftShader
+- First Playwright run of the day failed 2 tests (hidden desktop buttons after the HUD redesign); specs now use
+  the touch camera button on touch layouts and open Functions before Settings.
+- Screenshots on Apple M3 (evidence/notices): desktop rockslide, cockpit, mobile landscape and portrait; 0 page errors
+- NOT RUN: physical phone, physical gamepad, off-cliff notice screenshot
+
 ## 2026-12-25 — ride height, wheel marks, towed trailer
 - `npx tsc --noEmit -p .` — PASS
 - `npx vitest run` — 2,031 passed, 150 skipped, 52 files
