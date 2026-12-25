@@ -22,3 +22,6 @@ playwright/.auth/
 coverage/
 .idea/
 .vscode/
+
+# local test reports
+.vitest/
