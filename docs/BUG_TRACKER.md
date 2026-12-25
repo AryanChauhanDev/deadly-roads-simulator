@@ -46,3 +46,4 @@ Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
 | DR-111 | Cab view on High reached 60 FPS only at the lowest effect level (mirrors off) after about 45 s | S2 | Mirrors render the scene again in cab view |
 | DR-112 | Changing effect level freezes the picture for 0.3 to 1 s while shaders compile | S2 | Compile once during loading |
 | DR-113 | Truck and bus models average 412 and 446 KB, over the 400 KB target; all 150 total 57 MB (was 47 MB) | S3 | Arch lips, tyre blocks and window frames |
+| DR-114 | A 150 s drive on Cinematic gives 41 real FPS in chase and 27 in cab view, even with all effects stepped down | S1 | `PERFORMANCE_REPORT.md`, Gate 0. Cause not yet profiled |

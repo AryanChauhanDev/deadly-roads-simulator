@@ -3,13 +3,21 @@
 Canonical history: `../PERFORMANCE_BENCHMARKS.md`. SwiftShader = CPU
 rasterization; never present it as GPU FPS.
 
-## Gate 0 baseline: not yet measured
-`tools/fleet/baseline.js` drives the road by itself for 150 s and times every
-render (WebGL2, or WebGPU with `?renderer=webgpu`). The first attempt on
-2026-12-25 was discarded: the browser pane was hidden for much of it and the
-machine was on battery. Rerun plugged in, pane visible, hands off, and accept
-only results with `valid: true`. A 20 s trial (valid, chase, WebGL2, battery)
-gave p95 24 ms including start-up hitches: indicative only.
+## Gate 0 baseline, 2026-12-25: WebGL2 fails, WebGPU not measured
+`tools/fleet/baseline.js`, Apple M3, dev server, 1440x900 viewport, Cinematic,
+flatbed truck driving itself at about 14 to 22 km/h. Pane visible throughout.
+The charger was connected during the run (battery at its start), and the owner
+clicked in the page a few times. Frame times are between real scene renders.
+
+| Camera | Real FPS | p50 ms | p95 ms | p95 after first quarter | Frames over 50 ms (after first quarter) | Ended at |
+| --- | --- | --- | --- | --- | --- | --- |
+| Chase | 41.1 | 17.1 | 34.3 | 33.7 | 89 (7) | level 4, frame generation on |
+| Cab | 26.8 | 33.0 | 61.7 | 61.1 | 1,824 (1,437) | level 4, frame generation on |
+
+Gate: p95 16.7 ms or less and no hitch over 50 ms. **Both cameras fail.** This
+is much worse than the short spot checks below, which were shorter and mostly
+stationary. WebGPU: the pane was closed during the run, so there is no result.
+An earlier attempt with a hidden pane was discarded.
 
 ## 2026-12-25 physical GPU: Apple M3, desktop app browser pane, dev server
 Himalayan Free Roam, 1440x900 viewport at DPR 2, chase or cab camera,
