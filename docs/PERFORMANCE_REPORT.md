@@ -3,6 +3,14 @@
 Canonical history: `../PERFORMANCE_BENCHMARKS.md`. SwiftShader = CPU
 rasterization; never present it as GPU FPS.
 
+## Gate 0 baseline: not yet measured
+`tools/fleet/baseline.js` drives the road by itself for 150 s and times every
+render (WebGL2, or WebGPU with `?renderer=webgpu`). The first attempt on
+2026-12-25 was discarded: the browser pane was hidden for much of it and the
+machine was on battery. Rerun plugged in, pane visible, hands off, and accept
+only results with `valid: true`. A 20 s trial (valid, chase, WebGL2, battery)
+gave p95 24 ms including start-up hitches: indicative only.
+
 ## 2026-12-25 physical GPU: Apple M3, desktop app browser pane, dev server
 Himalayan Free Roam, 1440x900 viewport at DPR 2, chase or cab camera,
 counted from real `requestAnimationFrame` and scene renders with
