@@ -33,6 +33,10 @@ Approved order 2026-12-25 (Section 62 message): finish Section 61 planning, regi
 skipped tests and road widths, then build the showcase on the existing `himalayan-pass` ID with versioned terrain
 and save migration. Section 62: foundation before vehicle modelling; mechanics with the physics phase.
 
+Section 63 (2026-12-25): Phase 2 stays first. Then vehicle, trailer and implement research catalogues; then one
+representative of each class (K-650, Trishul 217, tractor unit, long trailer, heavy-haul set, farm tractor,
+construction machine, recovery vehicle, scout); owner acceptance; only then fleet production.
+
 ## Phase 2: Himalayan showcase route
 
 | Work | IDs | Depends | Exit evidence |

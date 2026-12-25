@@ -125,3 +125,97 @@ Full text: `MASTER_REQUIREMENTS_SECTION_62.md`. Milestones: **Foundation** = dat
 | G62-31 | §30 | New, used and refurbished parts economy | Foundation | Not started |
 
 Skipped browser test (2026-12-25): the passenger bus, rockfall, cliff fall and reload test is written for `desktop-chromium` only. On mobile those paths are not covered in the browser; reload of a setting is (`save-persistence.spec.ts`).
+
+## Section 63 — fleet, trailers, cargo (registered 2026-12-25)
+
+Full text: `MASTER_REQUIREMENTS_SECTION_63.md`. IDs F63-nn = Section 63 §nn. Phase 2 map work comes first; fleet work
+starts with the research catalogues (§36 order). Supersedes earlier fleet targets (152; the 200 and 250 revisions it
+names were not received in this session). A row is done only with gameplay evidence and owner acceptance.
+
+| ID | Requirement | Milestone | Status |
+| --- | --- | --- | --- |
+| F63-01 | Existing Project Continuity | All | In place; keep |
+| F63-02 | Mandatory Global Game Research | Research (after Phase 2) | Not started |
+| F63-03 | Complete 300-Vehicle Distribution | Fleet | Not started |
+| F63-04 | Individual Visual Catalogue of All 300 Vehicles | Research (after Phase 2) | Not started |
+| F63-05 | Vehicle Uniqueness Standard | Research (after Phase 2) | Not started |
+| F63-06 | Professional AAA-Inspired Vehicle Modelling | Modelling | Not started |
+| F63-07 | Functional Cockpit and Interior | Modelling + physics | Not started |
+| F63-08 | Realistic Vehicle Physics Architecture | Physics | Partial (shared physics exists) |
+| F63-09 | Vehicle Animation | Modelling + physics | Not started |
+| F63-10 | Minimum 50 Separate Trailers and Implements | Research (after Phase 2) | Not started |
+| F63-11 | Extremely Long Trailer Transport | Trailer physics | Not started |
+| F63-12 | Actual Trailer Coupling | Trailer physics | Not started |
+| F63-13 | Real Trailer Physics | Trailer physics | Not started |
+| F63-14 | Actual Visible Cargo | Cargo | Not started |
+| F63-15 | Cargo Loading and Unloading | Cargo | Not started |
+| F63-16 | Cargo Weight and Load Distribution | Cargo + physics | Not started |
+| F63-17 | Cargo Securing and Movement | Cargo + physics | Not started |
+| F63-18 | Heavy-Haul and Oversized Transport Missions | Missions | Not started |
+| F63-19 | Agricultural Tractor Functionality | Agricultural | Not started |
+| F63-20 | Construction Machinery Functionality | Construction | Not started |
+| F63-21 | Passenger Bus Simulation | Bus | Partial |
+| F63-22 | Vehicle Recovery and Rescue | Recovery | Not started |
+| F63-23 | Complete Section 62 Garage Integration | Garage (Section 62) | Partial (garage exists) |
+| F63-24 | Trailer Customization Workshop | Garage (Section 62) | Not started |
+| F63-25 | Vehicle and Trailer Damage | Physics | Not started |
+| F63-26 | Vehicle Audio | Audio | Partial (procedural audio) |
+| F63-27 | Lighting and Electrical Systems | Modelling | Not started |
+| F63-28 | Weather and Environmental Integration | Living world | Not started |
+| F63-29 | AI Vehicles and Convoys | Living world | Not started |
+| F63-30 | Vehicle and Map Compatibility | Each map | Not started |
+| F63-31 | Dealership, Fleet Management and Economy | Economy | Partial (economy exists) |
+| F63-32 | Save Persistence | Foundation | Partial (versioned saves) |
+| F63-33 | Cameras and Controls | Each step | Not started |
+| F63-34 | Performance Engineering | Each step | Not started |
+| F63-35 | Browser and Native Platform Feasibility | Platforms | Not started |
+| F63-36 | Quality-First Vehicle Production | All | Not started |
+| F63-37 | Automated Testing | Each step | Not started |
+| F63-38 | Actual Gameplay Verification | Each step | Not started |
+| F63-39 | Visual Evidence | Each step | Not started |
+| F63-40 | Controlled Performance Verification | Each step | Not started |
+| F63-41 | Intellectual Property and Asset Licensing | All | Not started |
+| F63-42 | Intelligent Model Routing | All | Not started |
+| F63-43 | Persistent Documentation | All | Not started |
+| F63-44 | Git and Release Discipline | All | In place; keep |
+| F63-45 | Final Acceptance Criteria | Final | Not started |
+
+### Universal customization addendum (IDs U63-nn = addendum §nn)
+
+Raises the Section 62 catalogue floor from 150 to **505** distinct functional entries (category minimums in the addendum sum to 505).
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| U63-01 | Mandatory Content Targets | Not started |
+| U63-02 | Global Garage Research | Not started |
+| U63-03 | Complete Upgrade Catalogue | Not started |
+| U63-04 | Mandatory In-Game Visual Persistence | Not started |
+| U63-05 | Functional Mechanical Upgrades | Not started |
+| U63-06 | Modular Vehicle Attachment Architecture | Not started |
+| U63-07 | Vehicle-Specific Customization | Not started |
+| U63-08 | Professional Interactive Garage | Not started |
+| U63-09 | Actual Functional Statistics | Not started |
+| U63-10 | Upgrade Compatibility and Safety | Not started |
+| U63-11 | Economy and Progression | Not started |
+| U63-12 | Functional Test Drive | Not started |
+| U63-13 | Automated and Gameplay Verification | Not started |
+| U63-14 | Performance | Not started |
+| U63-15 | Production Order and Documentation | Not started |
+
+### Reconciliation with the existing 152 vehicles (needs owner decision)
+
+Existing: 2 hand-built (truck, bus) and 150 catalogue vehicles = 30 archetypes x 5 variants.
+
+| Section 63 group | Target | Existing that would map | New needed |
+| --- | --- | --- | --- |
+| A cargo trucks | 80 | 36 | 44 |
+| B buses | 70 | 51 | 19 |
+| C tractor units | 40 | 0 | 40 |
+| D agricultural tractors | 35 | 45 | 0 (10 over) |
+| E construction | 30 | 15 (5 crane, 5 mixer, 5 construction tractor) | 15 |
+| F recovery and service | 25 | 0 | 25 |
+| G scouts and support | 20 | 5 (pickups) | 15 |
+
+Keeping every existing vehicle gives about 310, not 300. Section 63 §3 requires approval before removing or
+reclassifying. Separately, how many of the five variants per archetype count as distinct under §5 is not audited;
+it may be far fewer than 150, which would raise the number to build.
