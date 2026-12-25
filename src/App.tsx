@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { switchToSlot } from './storage/saveSlots.ts';
 import type { BootStage } from './game/bootStages.ts';
 import type { MenuGamepadAction, TouchInputState } from './engine/InputManager.ts';
 import { loadKeyBindings, type KeyBindingMap } from './engine/InputActionRegistry.ts';
@@ -797,6 +798,12 @@ export const App: React.FC = () => {
                 onOpenSettings={openSettings}
                 onOpenWorldMap={openWorldMap}
                 onOpenTutorial={openTutorial}
+                onSwitchSaveSlot={async (slot) => {
+                  if (!ctrl) throw new Error('Game not ready');
+                  await ctrl.persistSaveNow();
+                  switchToSlot(slot, uiState.activeLevel.id);
+                  window.location.reload();
+                }}
                 language={language}
               />
             )}

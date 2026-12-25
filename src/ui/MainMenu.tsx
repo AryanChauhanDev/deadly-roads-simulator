@@ -29,6 +29,8 @@ import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import { getSharedUiAudio, playUiSound } from '../audio/UiAudioSystem.ts';
 import { startMenuMusic } from '../audio/menuMusic.ts';
 import { useMenuNavigation } from './useMenuNavigation.ts';
+import { activeSlot } from '../storage/saveSlots.ts';
+import { SaveSlotsScreen } from './SaveSlotsScreen.tsx';
 
 const WEATHER_LABELS: Record<WeatherId, string> = {
   clear: 'Clear',
@@ -78,10 +80,11 @@ export interface MainMenuProps {
   onOpenSettings: () => void;
   onOpenWorldMap?: () => void;
   onOpenTutorial?: () => void;
+  onSwitchSaveSlot?: (slot: number) => Promise<void>;
   language?: AppLanguage;
 }
 
-type MenuTab = 'home' | 'drive' | 'contracts' | 'career' | 'controls';
+type MenuTab = 'home' | 'saves' | 'drive' | 'contracts' | 'career' | 'controls';
 type RouteFilter = 'core' | 'all100';
 
 function getRatingClass(rating: MissionRating | undefined): string {
@@ -123,6 +126,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenSettings,
   onOpenWorldMap,
   onOpenTutorial,
+  onSwitchSaveSlot,
   language,
 }) => {
   const [lang] = useAppLanguage(language);
@@ -234,7 +238,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           {isPausedInGame ? 'Resume Drive' : 'Continue'}
           <small>{activeLevel.name}</small>
         </button>
-            <button type="button" className="dr-mm-item" data-testid="menu-tab-drive" onClick={() => { playUiSound('click'); setTab('drive'); }}>New Expedition</button>
+            <button type="button" className="dr-mm-item" data-testid="menu-tab-drive" onClick={() => { playUiSound('click'); setTab('drive'); }}>Expeditions</button>
+            {onSwitchSaveSlot && (
+              <button type="button" className="dr-mm-item" data-testid="menu-tab-saves" onClick={() => { playUiSound('click'); setTab('saves'); }}>New / Load Game</button>
+            )}
             <button type="button" className="dr-mm-item" data-testid="menu-tab-contracts" onClick={() => { playUiSound('click'); setTab('contracts'); }}>{t('menu.contracts', lang)}</button>
             <button type="button" className="dr-mm-item" data-testid="menu-tab-career" onClick={() => { playUiSound('click'); setTab('career'); }}>Career</button>
             <button type="button" className="dr-mm-item" data-testid="btn-open-garage" onClick={() => { playUiSound('click'); onOpenGarage(); }}>{t('menu.garage', lang)}</button>
@@ -250,10 +257,20 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
       </nav>
 
-      <section className="dr-mm-screen" hidden={tab !== 'drive'} aria-label={'New Expedition'}>
+      {tab === 'saves' && onSwitchSaveSlot && (
+        <section className="dr-mm-screen" aria-label="New or load game">
+          <div className="dr-mm-head">
+            <button type="button" className="dr-mm-back" data-testid="menu-back-saves" onClick={() => { playUiSound('click'); setTab('home'); }}>‹ Back</button>
+            <h2>New / Load Game</h2>
+          </div>
+          <SaveSlotsScreen onSwitch={onSwitchSaveSlot} />
+        </section>
+      )}
+
+      <section className="dr-mm-screen" hidden={tab !== 'drive'} aria-label={'Expeditions'}>
         <div className="dr-mm-head">
           <button type="button" className="dr-mm-back" data-testid="menu-back-drive" onClick={() => { playUiSound('click'); setTab('home'); }}>‹ Back</button>
-          <h2>{'New Expedition'}</h2>
+          <h2>Expeditions</h2>
         </div>
               {/* Featured Active Expedition */}
               <section
@@ -600,7 +617,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         <div className="dr-mm-meta">
           <span className="dr-menu-footer-kbd"><span className="dr-kbd">↑↓</span> Select</span>
           <span className="dr-menu-footer-kbd"><span className="dr-kbd">Esc</span> {isPausedInGame ? 'Resume' : 'Back'}</span>
-          <span className="dr-menu-footer-save dr-mono" data-testid="app-version">Local IndexedDB save · {APP_VERSION}</span>
+          <span className="dr-menu-footer-save dr-mono" data-testid="app-version">Local IndexedDB save · slot {activeSlot()} · {APP_VERSION}</span>
         </div>
       </footer>
     </div>

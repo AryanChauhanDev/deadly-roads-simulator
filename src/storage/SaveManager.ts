@@ -5,6 +5,7 @@ import {
   type SaveGameV1,
 } from '../schemas/index.ts';
 import { IndexedDbStore } from './IndexedDbStore.ts';
+import { activeSlot, slotKey } from './saveSlots.ts';
 import { detectInitialPreset, isMobileDevice, probeRendererName } from '../engine/adaptiveQuality.ts';
 
 export const PRIMARY_SAVE_KEY = 'primary-save';
@@ -18,7 +19,7 @@ export class SaveManager {
   /** What the player should know about the last load, if anything went wrong. */
   public loadNotice: string | null = null;
 
-  constructor(store: IndexedDbStore = new IndexedDbStore(), saveKey = PRIMARY_SAVE_KEY) {
+  constructor(store: IndexedDbStore = new IndexedDbStore(), saveKey = slotKey(activeSlot())) {
     this.store = store;
     this.saveKey = saveKey;
     this.backupKey = `${saveKey}:backup`;
