@@ -341,7 +341,10 @@ export async function buildGlbVehicleBundle(
         .filter((n): n is TransformNode => Boolean(n)),
     ];
     const keptDonorMeshes: Mesh[] = [];
-    for (const mesh of donor.allMeshes) {
+    // The donor's mud decals are not listed in allMeshes, so add them here or
+    // they float over the GLB body and around its wheels.
+    const donorMud = donor.bodyRoot.getChildMeshes().filter((m) => m.name.includes('-mud-')) as Mesh[];
+    for (const mesh of [...donor.allMeshes, ...donorMud]) {
       const keep = keepAncestors.some((ancestor) =>
         isDescendantOf(mesh, ancestor),
       );
