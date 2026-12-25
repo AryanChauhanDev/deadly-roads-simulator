@@ -37,6 +37,10 @@ export function ExpeditionBoot({ stage, error }: { stage: BootStage; error: stri
   const headingPrimary = activeLevel.id === 'himalayan-pass' ? 'Himalayan' : activeLevel.name;
   return (
     <main className="dr-expedition-boot" data-testid={error !== null ? 'init-error-screen' : 'loading-screen'}>
+      <svg className="dr-expedition-ridge" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+        <path className="far" d="M0 220L150 90L260 170L420 40L560 160L720 70L880 180L1040 60L1200 170V300H0Z" />
+        <path className="near" d="M0 270L190 180L330 240L520 150L700 250L900 170L1060 240L1200 200V300H0Z" />
+      </svg>
       <div className="dr-expedition-sheet">
         <p className="dr-expedition-kicker">
           DEADLY ROADS <span>/ FIELD OPERATIONS · {APP_VERSION}</span>

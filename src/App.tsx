@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StartupIntro } from './ui/StartupIntro.tsx';
 import { switchToSlot } from './storage/saveSlots.ts';
 import type { BootStage } from './game/bootStages.ts';
 import type { MenuGamepadAction, TouchInputState } from './engine/InputManager.ts';
@@ -671,6 +672,7 @@ export const App: React.FC = () => {
         }}
       />
 
+      <StartupIntro />
       {(!uiState?.initialized || bootError !== null) && (
         <ExpeditionBoot stage={bootStage} error={bootError} />
       )}

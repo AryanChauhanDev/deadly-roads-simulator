@@ -27,3 +27,9 @@
 .dr-expedition-failure p { color: #e5cbc3; overflow-wrap: anywhere; }.dr-expedition-failure button { margin-top: .65rem; }
 .dr-expedition-failure button:focus-visible { outline: 2px solid #efac51; outline-offset: 3px; }
 @media (max-height: 500px) { .dr-expedition-sheet h1 { font-size: 2.3rem; }.dr-expedition-profile svg { max-height: 3rem; } }
+.dr-expedition-ridge { position: fixed; left: 0; bottom: 0; width: 100%; height: 46vh; pointer-events: none; opacity: .55; }
+.dr-expedition-ridge .far { fill: #223033; animation: dr-ridge 9s ease-in-out infinite alternate; }
+.dr-expedition-ridge .near { fill: #0b1112; }
+.dr-expedition-sheet { position: relative; }
+@keyframes dr-ridge { from { transform: translateX(-1.5%) scale(1.04); } to { transform: translateX(1.5%) scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .dr-expedition-ridge .far { animation: none; } }
