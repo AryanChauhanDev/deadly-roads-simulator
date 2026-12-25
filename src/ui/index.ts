@@ -12,6 +12,9 @@ export type { GarageModalProps } from './GarageModal.tsx';
 export { SettingsModal } from './SettingsModal.tsx';
 export type { SettingsModalProps } from './SettingsModal.tsx';
 
+export { RegionTravelDialog } from './RegionTravelDialog.tsx';
+export type { RegionTravelDialogProps } from './RegionTravelDialog.tsx';
+
 export { RecoveryModal } from './RecoveryModal.tsx';
 export type { RecoveryModalProps } from './RecoveryModal.tsx';
 

@@ -1,0 +1,40 @@
+# Bug Tracker
+
+Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
+"Test" means an automated regression test. "Browser" means it was also seen working in the game.
+
+## Fixed on `feat/region-decision-and-vehicle-condition`
+
+| ID | Problem and how to reproduce | Sev | Root cause | Fix | Regression test | Verified |
+| --- | --- | --- | --- | --- | --- | --- |
+| DR-001 | Reaching the summit moved the player to the next map after a countdown | S1 | Timer in `GameplayHud` | Decision dialog, travel only on confirmation | `regionTransition` | Test, browser |
+| DR-002 | A new region could start at its summit and finish at once | S2 | The old region's position was reused | Start at the depot in a new region | `regionTransition` | Test, browser |
+| DR-003 | A damaged save was replaced by a new game | S1 | Load failure fell back to defaults, then saved | Damaged copy kept, backup restored, player told | `saveIntegrity` | Test |
+| DR-004 | An older game version overwrote a newer save | S1 | `schemaVersion` was not checked upward | Load stops and leaves the save alone | `saveIntegrity` | Test |
+| DR-005 | An old emergency copy could win over newer progress | S1 | No date comparison | Newer `savedAtIso` wins; copy removed after a good write | `saveIntegrity` | Test |
+| DR-006 | Failed saves were silent | S1 | Promise results ignored | Notice in game; Save Now reports failure | `saveIntegrity` | Test |
+| DR-007 | Credits earned while a save was being written were lost | S1 | The live state was replaced by the saved copy | Live object kept | `saveIntegrity` | Test |
+| DR-008 | An app update reloaded the page even if the save failed | S1 | Reload did not wait for the result | Reload only after a good save | None | Code review only |
+| DR-009 | "Reduced camera shake" did nothing | S2 | The setting was never read | `computeCameraShakeM` | `vehicleCondition` | Test |
+| DR-010 | The cab coolant gauge showed an invented value | S2 | Computed from RPM for display | Uses the thermal model | `vehicleCondition` (telemetry, not the gauge) | Partly |
+| DR-011 | Repair total shown could differ from the amount charged | S2 | Two separate calculations | One price list, `repairCosts.ts` | `vehicleCondition` | Test, browser |
+| DR-012 | The winch pulled every vehicle at the same rate | S2 | Speed was added without using mass | Force divided by mass | `vehicleCondition` | Test |
+| DR-013 | A waiting vehicle rolled down the depot slope (22 km/h after a few seconds) | S2 | No brake after a spawn, tow or winch recovery | Parking brake until the first pedal | `vehicleCondition` | Test; spawn in browser |
+| DR-014 | Air temperature was unknown until the first weather update, so tyres started at 15 °C | S3 | Set only in `update` | Set at construction | `levels` | Test, browser |
+| DR-015 | Garage details panel was cut off on windows about 760 px wide | S2 | The middle grid column could not shrink | `minmax(0, 1fr)` and a wrapping caption | None (layout) | Browser |
+| DR-016 | Flat mud panels floated over the fleet truck and bus models, around the wheels | S2 | The donor vehicle's mud decals are not in `allMeshes`, so they were never hidden | Hidden with the rest of the donor | `glbDonorLeftovers` | Test, browser |
+
+## Open
+
+| ID | Problem | Sev | Notes |
+| --- | --- | --- | --- |
+| DR-101 | Paid winch and tow reposition the vehicle | S2 | Conflicts with "never fake vehicle recovery". Needs a cable or crane force |
+| DR-102 | Yaw is set directly, not produced by tyre forces | S2 | Havok did not respond to yaw torque; cause unknown |
+| DR-103 | Touch HUD does not show engine temperature or tyre pressure | S2 | The desktop cluster is hidden on touch; matters in Realistic |
+| DR-104 | Repairing a wrecked truck in Realistic costs about 11,000 credits, while a contract pays about 2,000 | S3 | Single parts can be repaired; balance needs a playtest |
+| DR-105 | Fuel use ignores engine load | S3 | Uses throttle and RPM |
+| DR-106 | 6 `npm audit` advisories (4 moderate, 2 high) in development dependencies | S3 | Through `vite-plugin-pwa` and `jsdom` |
+| DR-107 | End-to-end tests not run on this branch | S2 | Playwright browser not installed |
+| DR-108 | `FEATURE_STATUS.md` is out of date | S3 | Use the traceability matrix |
+| DR-109 | A restored passenger contract takes capacity from the mission, not the vehicle | S3 | Found by reading `restoreMission`; not reproduced |
+| DR-110 | The "Tractors" filter button slightly overflows the garage list at about 760 px | S3 | Seen in the browser |

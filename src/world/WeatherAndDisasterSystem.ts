@@ -234,6 +234,7 @@ export class WeatherAndDisasterSystem {
       surfaceFrictionMultiplier: preset.surfaceFrictionMultiplier,
       crosswindMps: preset.crosswindMps,
     };
+    this.weatherState.temperatureC = this.airTemperatureC(this.originManager.getOriginOffset().y);
     this.particleMultiplier =
       opts.particleMultiplier !== undefined && Number.isFinite(opts.particleMultiplier)
         ? clamp(opts.particleMultiplier, 0, 2)
@@ -284,6 +285,13 @@ export class WeatherAndDisasterSystem {
       });
       this.unsubscribeCallbacks.push(unsubBus);
     }
+  }
+
+  private airTemperatureC(altitudeM: number): number {
+    const preset = this.catalog.presets[this.weatherState.weather];
+    const daylight = Math.cos(((this.weatherState.timeOfDayHours - 14) * Math.PI) / 12);
+    const moisture = Math.max(preset.rainIntensity, preset.id === 'fog' ? 1 : 0);
+    return 23 + 5 * daylight - altitudeM * 0.0065 - moisture * 5;
   }
 
   public setWeather(weather: WeatherId): void {
@@ -592,11 +600,10 @@ export class WeatherAndDisasterSystem {
     // Illustrative alpine lapse rate and orographic cloud layer. Recompute
     // from the preset so ascending and descending do not accumulate drift.
     const preset = this.catalog.presets[this.weatherState.weather];
-    const daylight = Math.cos((this.weatherState.timeOfDayHours - 14) * Math.PI / 12);
     const cloud = clamp((playerWorldPos.y - this.cloudBaseM) / 1100, 0, 1);
     const moisture = Math.max(preset.rainIntensity, preset.id === 'fog' ? 1 : 0);
     const haze = 1 + cloud * (0.15 + moisture * 0.8);
-    this.weatherState.temperatureC = 23 + 5 * daylight - playerWorldPos.y * 0.0065 - moisture * 5;
+    this.weatherState.temperatureC = this.airTemperatureC(playerWorldPos.y);
     this.weatherState.visibilityM = preset.visibilityM / haze;
     this.weatherState.fogDensity = preset.fogDensity * haze * this.fogDensityScale;
     this.weatherState.crosswindMps = preset.crosswindMps * (1 + cloud * 0.4);

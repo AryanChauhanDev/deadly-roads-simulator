@@ -74,3 +74,15 @@ See docs/graphics-overhaul/MILESTONE7_REPORT.md. Typecheck clean, 97/97 tests, b
   - `himalayan-pass` chase (`v22-qa-metrics.json`): `1.4 FPS` SwiftShader CPU raster, `871` draw calls (`0` errors).
   - `border-checkpoint` (`692` draws), `desert-canyon` (`769` draws), `snow-summit` (`757` draws), `monsoon-valley` waterfall (`662` draws), `night-ridge` headlights (`877` draws), `himalayan-pass` rock-cut gallery (`813` draws) — all `0` console/page errors.
 - **Physical Mac and iPhone 17 GPU FPS remain UNVERIFIED** until tested directly on owner hardware.
+
+## 2026-12-25 — Apple M3, WebGL2, visible browser pane, development build
+Short spot readings from the game's own counters, not a benchmark. Pixel ratio 2.
+
+| Scene | Rendered FPS | p95 frame | Notes |
+| --- | --- | --- | --- |
+| Himalayan Pass, driving (a few seconds) | 60 | 17.6 ms | Medium preset |
+| Himalayan Pass, driving (24 s) | 55 to 60 | Not recorded | Preset may have been changed by then |
+| Border Checkpoint Pass, just after loading | 30 (60 shown with generated frames) | Not recorded | One reading |
+
+A hidden pane drops to 1 to 5 FPS because the browser slows background pages; ignore those readings.
+Long runs, other presets, phones and other Macs were not measured, so 60 FPS is not certified.

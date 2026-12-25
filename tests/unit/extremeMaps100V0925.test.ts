@@ -80,13 +80,19 @@ describe('v0.9.25 100 Extreme Hard Maps & Auto-Win Next-Map Progression', () => 
     expect(structSigs.size).toBeGreaterThan(25);
   });
 
-  it('wires auto-advance countdown UI and 100-map selector cleanly', () => {
+  it('leaves map changes to the player and wires the 100-map selector', () => {
     const hudSrc = fs.readFileSync(path.resolve('src/ui/GameplayHud.tsx'), 'utf8');
-    expect(hudSrc).toContain('Auto-advancing to Map');
-    expect(hudSrc).toContain('btn-next-map-auto');
-    expect(hudSrc).toContain('selectLevelAndReload(nextLevel.id)');
+    // The HUD may only open the decision dialog; it must never travel itself.
+    expect(hudSrc).not.toContain('Auto-advancing');
+    expect(hudSrc).not.toContain('selectLevelAndReload');
+    expect(hudSrc).toContain('onOpenRegionTravel');
+    const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+    expect(appSrc).toContain('<RegionTravelDialog');
+    expect(appSrc.match(/selectLevelAndReload/g)).toHaveLength(2); // import + travelToRegion
 
     const menuSrc = fs.readFileSync(path.resolve('src/ui/MainMenu.tsx'), 'utf8');
+    expect(menuSrc).not.toMatch(/auto-advance/i);
+    expect(menuSrc).not.toContain('selectLevelAndReload');
     expect(menuSrc).toContain('EXTREME_MAPS_100');
     expect(menuSrc).toContain('extreme-maps-88-grid');
   });

@@ -1,5 +1,9 @@
 import type { BootStage } from './bootStages.ts';
+import { dragOrbit, stepOrbitSpin } from './orbitCamera.ts';
 import { RECOVERY_DIALOG_ENABLED } from './featureFlags.ts';
+import { computeCameraShakeM } from './cameraShake.ts';
+import { resolveArrivalPose } from './regionTransition.ts';
+import { componentRepairCost, computeRepairCosts } from './repairCosts.ts';
 import { RescueDispatch } from '../ai/RescueDispatch.ts';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
@@ -29,7 +33,7 @@ import {
   type TouchInputState,
 } from '../engine/index.ts';
 import { CameraSpringSmoother, PoseSmoother } from '../engine/PoseSmoother.ts';
-import { DrivingFunDirector, type TacticalStatusSnapshot } from './DrivingFunDirector.ts';
+import { DrivingFunDirector, winchDeltaV, type TacticalStatusSnapshot } from './DrivingFunDirector.ts';
 import { MISSIONS_CATALOG, MissionManager } from '../missions/MissionManager.ts';
 import {
   HeavyVehiclePhysics,
@@ -48,6 +52,7 @@ import {
   type DeadlyRoadsDebugSnapshot,
   type EconomyConfigSpec,
   type FrameGenerationMode,
+  type VehicleSimulationMode,
   type GarageUpgradeId,
   type GraphicsPreset,
   type LevelSpec,
@@ -290,6 +295,7 @@ export class GameController {
   private prevSignalBlinkOn = false;
   private lastCollisionImpulse = 0;
   private autoSaveTimerS = 0;
+  private saveFailing = false;
   private uiEmitTimerS = 0;
   private simTick = 0;
   private latestLivingSnapshots: LivingWorldSnapshots = {
@@ -428,22 +434,14 @@ export class GameController {
         terrain: this.activeLevel.terrain,
       });
 
-      const safeSegId = this.saveGame.playerPose.segmentId || 'seg-main-01';
-      const rawSNorm = Number.isFinite(this.saveGame.playerPose.sNorm)
-        ? this.saveGame.playerPose.sNorm
-        : 0.015;
-      const safeSNorm =
-        safeSegId === 'seg-main-01'
-          ? Math.max(0.015, Math.min(0.985, rawSNorm))
-          : Math.max(0.01, Math.min(0.99, rawSNorm));
-      const spawnSample = this.roadGraph.sampleSegment(safeSegId, safeSNorm);
+      const arrival = resolveArrivalPose(this.saveGame, levelChanged);
+      const spawnSample = this.roadGraph.sampleSegment(arrival.segmentId, arrival.sNorm);
       if (levelChanged) {
-        // Same topology ids, different geometry: remap the saved pose onto
-        // this level's route at the same segment progress, and reset
-        // weather/time to the level's conditions.
+        // Different geometry: put the saved pose on this level's route and
+        // reset weather/time to the level's conditions.
         const yaw = Math.atan2(spawnSample.tangent.x, spawnSample.tangent.z);
         this.saveGame.playerPose = {
-          ...this.saveGame.playerPose,
+          ...arrival,
           worldPos: { ...spawnSample.worldPos, y: spawnSample.worldPos.y + 0.02 },
           rotationQuat: { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },
           immobilized: false,
@@ -917,6 +915,9 @@ export class GameController {
       initialDriveHand: custom.driveHand,
       installedUpgrades: custom.installedUpgrades,
     });
+    this.vehiclePhysics.damageSystem.setInternalDamage(
+      this.saveGame.vehicleSimulation === 'realistic',
+    );
     this.vehiclePhysics.damageSystem.loadState(savedHealth);
     this.vehiclePhysics.damageSystem.setDeformCallback((localPos, localNormal, impulse, wsHealth) => {
       this.vehicleDeform?.applyImpact(localPos, localNormal, impulse, wsHealth);
@@ -996,6 +997,8 @@ export class GameController {
       this.vehiclePhysics.placeAlongRoadSample(sample, this.originManager.getOriginOffset(), 0);
       this.tyreTracks?.clear();
     }
+    // Depots sit on a slope: without a brake the rig rolls away on its own.
+    this.vehiclePhysics.park();
 
     this.poseSmoother.reset();
     this.cameraSmoother.reset();
@@ -1334,8 +1337,8 @@ export class GameController {
         const vel = new Vector3();
         this.vehiclePhysics.physicsBody.getLinearVelocityToRef(vel);
         const along = vel.x * funRes.winchPull.dirX + vel.y * funRes.winchPull.dirY + vel.z * funRes.winchPull.dirZ;
-        if (along < 3.8) {
-          const boost = Math.min(3.8 - along, 4.2 * dt);
+        const boost = winchDeltaV(along, this.vehiclePhysics.getMassPropertiesSnapshot().mass, dt);
+        if (boost > 0) {
           vel.x += funRes.winchPull.dirX * boost;
           vel.y += funRes.winchPull.dirY * boost * 0.45;
           vel.z += funRes.winchPull.dirZ * boost;
@@ -1540,7 +1543,7 @@ export class GameController {
         this.saveGame.bestMissionRatings[mId] = missionState.rating;
       }
       this.saveGame.credits += this.missionManager.takeReward();
-      void this.persistSaveNow();
+      this.saveInBackground();
     }
 
     // 8. Periodic autosave/UI sync (active-driving camera runs once per render
@@ -1548,7 +1551,7 @@ export class GameController {
     this.autoSaveTimerS += dt;
     if (this.autoSaveTimerS >= 6.0) {
       this.autoSaveTimerS = 0;
-      void this.persistSaveNow();
+      this.saveInBackground();
     }
 
     this.uiEmitTimerS += dt;
@@ -1756,6 +1759,13 @@ export class GameController {
       const dy = ev.clientY - this.camDragLastY;
       this.camDragLastX = ev.clientX;
       this.camDragLastY = ev.clientY;
+      this.camUserIdleTimerS = 0;
+      if (this.cameraMode === 'orbit') {
+        const view = dragOrbit({ yaw: this.camUserYawOffset, pitch: this.camUserPitchOffset }, dx, dy);
+        this.camUserYawOffset = view.yaw;
+        this.camUserPitchOffset = view.pitch;
+        return;
+      }
       const isInterior = this.cameraMode === 'cab' || this.cameraMode === 'passenger';
       const yawLimit = isInterior ? 1.85 : Math.PI;
       const pitchMin = isInterior ? -0.48 : -0.28;
@@ -1783,7 +1793,8 @@ export class GameController {
     const onWheel = (ev: WheelEvent): void => {
       if (!this.canUseCameraOrbitControls()) return;
       ev.preventDefault();
-      this.camUserZoom = Math.max(0.75, Math.min(1.38, this.camUserZoom + ev.deltaY * 0.0008));
+      const [zoomMin, zoomMax] = this.cameraMode === 'orbit' ? [0.65, 1.6] : [0.75, 1.38];
+      this.camUserZoom = Math.max(zoomMin, Math.min(zoomMax, this.camUserZoom + ev.deltaY * 0.0008));
       this.camUserIdleTimerS = 0;
     };
     const onDblClick = (): void => {
@@ -1982,7 +1993,15 @@ export class GameController {
       lookRate = 9;
       shakeModeAmp = 0;
     } else if (this.cameraMode === 'orbit') {
-      // Vehicle-relative 3/4 valley-side cliff-scout camera (no world auto-spin).
+      // Vehicle-relative scout camera: drag all the way round; turns by itself only when parked.
+      if (!this.camDragging && !this.paused) {
+        this.camUserIdleTimerS += safeDt;
+        this.camUserYawOffset = stepOrbitSpin(this.camUserYawOffset, safeDt, {
+          speedKmh,
+          idleS: this.camUserIdleTimerS,
+          reducedMotion: this.saveGame.accessibility.reducedCameraShake,
+        });
+      }
       const valleySign = cliffSide === 'left' ? 1 : -1;
       const relYaw = heading + Math.PI + valleySign * 0.56 + this.camUserYawOffset;
       const r = Math.max(8.4, Math.min(15.2, framedLengthM * 1.04)) * this.camUserZoom;
@@ -2139,16 +2158,18 @@ export class GameController {
       this.cameraSmoother.update(desiredPos, desiredLook, safeDt, this.camPosSmoothed, this.camLookSmoothed);
     }
 
-    // Subtle surface/speed shake (never nauseating: <= ~4.5 cm at chase,
-    // half that in cab) + decaying collision thump.
+    // Subtle surface/speed shake + decaying collision thump.
     this.camShakeTime += safeDt * (0.7 + speedFactor * 0.9);
     this.camImpactShake *= Math.exp(-6 * safeDt);
     const surface = this.vehiclePhysics?.lastRoadSample?.surface ?? 'gravel';
-    const surfaceAmp =
-      (surface === 'tarmac' ? 0.12 : surface === 'mud' ? 0.32 : surface === 'water_crossing' ? 0.55 : surface === 'rock' ? 0.8 : 0.5) +
-      this.lastHazardRumble * 0.48;
-    const shakeAmp =
-      (surfaceAmp * Math.min(1, speedKmh / 45) * 0.05 + this.camImpactShake * 0.09) * shakeModeAmp;
+    const shakeAmp = computeCameraShakeM({
+      surface,
+      hazardRumble: this.lastHazardRumble,
+      speedKmh,
+      impact: this.camImpactShake,
+      modeScale: shakeModeAmp,
+      reduced: this.saveGame.accessibility.reducedCameraShake,
+    });
     const t = this.camShakeTime;
     const shakeY = (Math.sin(t * 23.7) + 0.6 * Math.sin(t * 37.1 + 1.7)) * shakeAmp * 0.55;
     const shakeX = (Math.sin(t * 19.3 + 0.6) + 0.5 * Math.sin(t * 29.7)) * shakeAmp * 0.4;
@@ -2742,6 +2763,7 @@ export class GameController {
     this.updateCamera(0.016, true);
     this.syncInputContext();
     this.emitUiState();
+    this.showLoadNotice();
     void this.spawnPlayerVehicle(nextSpec.id, 'start').then(() => {
       if (this.disposed) return;
       this.applyLevelHeadlights();
@@ -2763,6 +2785,13 @@ export class GameController {
     this.vehicleBundle?.setCameraMode(forceExterior ? 'chase' : this.cameraMode);
   }
 
+  /** Shown on the first drive because the HUD, not the menu, renders notices. */
+  private showLoadNotice(): void {
+    if (!this.saveManager.loadNotice) return;
+    this.pushActionFeedback(this.saveManager.loadNotice, 'warn', 10_000);
+    this.saveManager.loadNotice = null;
+  }
+
   public continueJourney(): void {
     void this.unlockAudio();
     this.applyLevelHeadlights();
@@ -2776,6 +2805,7 @@ export class GameController {
     this.updateCamera(0.016, true);
     this.syncInputContext();
     this.emitUiState();
+    this.showLoadNotice();
   }
 
   public openMenu(): void {
@@ -2854,7 +2884,7 @@ export class GameController {
     if (this.spawnedVehicleId !== vehicleId) {
       void this.spawnPlayerVehicle(vehicleId, 'current');
     }
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
   }
 
@@ -2961,18 +2991,18 @@ export class GameController {
         next.installedUpgrades.includes('turbo_tune'),
       );
     }
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
   }
 
   public repairComponent(vehicleId: string, componentId: DamageComponentId): void {
     const health =
       this.saveGame.vehicleHealth[vehicleId] ?? createDefaultVehicleDamageState(115);
-    const ratio = health.components[componentId] ?? 1;
-    const missingPct = Math.max(0, (1 - ratio) * 100);
-    if (missingPct < 0.1) return;
-    const cost = Math.max(1, Math.ceil(missingPct * ECONOMY_CONFIG.repairCostPerPct));
-    if (this.saveGame.credits < cost) return;
+    const cost = componentRepairCost(
+      health.components[componentId] ?? 1,
+      ECONOMY_CONFIG.repairCostPerPct,
+    );
+    if (cost === 0 || this.saveGame.credits < cost) return;
 
     this.saveGame.credits -= cost;
     if (vehicleId === this.spawnedVehicleId && this.vehiclePhysics) {
@@ -2986,15 +3016,19 @@ export class GameController {
       );
       this.saveGame.vehicleHealth[vehicleId] = health;
     }
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
   }
 
   public repairAll(vehicleId: string): void {
     const health =
       this.saveGame.vehicleHealth[vehicleId] ?? createDefaultVehicleDamageState(115);
-    const missingPct = Math.max(0, 100 - health.overallPct);
-    const cost = missingPct > 0.1 ? Math.max(1, Math.ceil(missingPct * ECONOMY_CONFIG.repairCostPerPct)) : 0;
+    const cost = computeRepairCosts(
+      getVehicleSpecById(vehicleId),
+      health,
+      this.saveGame.vehicleSimulation === 'realistic',
+      ECONOMY_CONFIG.repairCostPerPct,
+    ).total;
     if (cost <= 0 || this.saveGame.credits < cost) return;
 
     this.saveGame.credits -= cost;
@@ -3008,7 +3042,7 @@ export class GameController {
       this.saveGame.vehicleHealth[vehicleId] = createDefaultVehicleDamageState(spec.airTankCapacityPsi);
     }
     this.recoverySystem.resetStatus();
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
   }
 
@@ -3024,7 +3058,7 @@ export class GameController {
     if (vehicleId === this.spawnedVehicleId && this.vehiclePhysics) {
       this.vehiclePhysics.setFuelPct(100);
     }
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
   }
 
@@ -3070,7 +3104,7 @@ export class GameController {
     this.audio.triggerWinchChirp(true);
     this.audio.triggerAirBrakeHiss(0.85);
     this.pushActionFeedback('Heavy Crane Recovery — back on road', 'info', 2600);
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
     return res;
   }
@@ -3100,7 +3134,7 @@ export class GameController {
     this.audio.triggerWinchChirp(true);
     this.audio.triggerAirBrakeHiss(0.85);
     this.pushActionFeedback('Towed to Base Depot', 'info', 2600);
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
     return res;
   }
@@ -3112,7 +3146,7 @@ export class GameController {
   public setGraphicsPreset(preset: GraphicsPreset, immediate = false): void {
     this.saveGame.selectedPreset = preset;
     if (!this.engineManager) {
-      void this.persistSaveNow();
+      this.saveInBackground();
       this.emitUiState();
       return;
     }
@@ -3160,7 +3194,7 @@ export class GameController {
           if (!this.disposed) this.skySystem.syncShadowProfile(profile);
         }, 48);
       }
-      void this.persistSaveNow();
+      this.saveInBackground();
       this.emitUiState();
     };
 
@@ -3181,7 +3215,7 @@ export class GameController {
     this.fixedLoop.setMobileFpsMode(mode);
     this.perfGovernor?.setPacingTargetMs(mode === 30 ? 1000 / 30 : 1000 / 60);
     this.frameGen.resetHistory();
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
   }
 
@@ -3189,7 +3223,14 @@ export class GameController {
     this.saveGame.frameGenerationMode = mode;
     this.frameGen.setMode(mode);
     if (mode === 'off') this.frameGenPresenter?.detach();
-    void this.persistSaveNow();
+    this.saveInBackground();
+    this.emitUiState();
+  }
+
+  public setVehicleSimulation(mode: VehicleSimulationMode): void {
+    this.saveGame.vehicleSimulation = mode;
+    this.vehiclePhysics?.damageSystem.setInternalDamage(mode === 'realistic');
+    this.saveInBackground();
     this.emitUiState();
   }
 
@@ -3197,7 +3238,7 @@ export class GameController {
     this.saveGame.weather = weather;
     this.weatherSystem?.setWeather(weather);
     this.modalRenderDirty = true;
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
   }
 
@@ -3217,7 +3258,7 @@ export class GameController {
         this.inputManager.disableTiltSteering();
       }
     }
-    void this.persistSaveNow();
+    this.saveInBackground();
     this.emitUiState();
   }
 
@@ -3286,8 +3327,22 @@ export class GameController {
     this.saveGame.rescueCall = this.response.call && {...this.response.call};
     this.saveGame.activeRockfalls = snap.rockfalls;
     this.saveGame.activeMissionSnapshot = snap.missionState;
-    this.saveGame = await this.saveManager.save(this.saveGame);
+    // Keep the live object: anything earned while the write was in flight would
+    // be lost if the stored copy replaced it.
+    const target = this.saveGame;
+    target.savedAtIso = (await this.saveManager.save(target)).savedAtIso;
+    this.saveFailing = false;
     this.emitUiState();
+  }
+
+  /** For autosaves nobody awaits: tells the player once when saving stops working. */
+  private saveInBackground(): void {
+    this.persistSaveNow().catch((error: unknown) => {
+      console.error('Save failed', error);
+      if (this.saveFailing || this.disposed) return;
+      this.saveFailing = true;
+      this.pushActionFeedback('Progress is not being saved. Check browser storage.', 'warn', 8000);
+    });
   }
 
   public async resetSave(): Promise<void> {

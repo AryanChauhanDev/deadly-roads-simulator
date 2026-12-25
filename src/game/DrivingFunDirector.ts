@@ -22,6 +22,15 @@ import type { TacticalHazardQueryResult, WinchAnchorPoint } from '../world/Tacti
 
 export const MAX_WINCH_PULL_S = 4.5;
 export const WINCH_COOLDOWN_S = 6.0;
+const WINCH_LINE_SPEED_MS = 3.8;
+const WINCH_FORCE_N = 90_000;
+const WINCH_MAX_ACCEL_MS2 = 4.2;
+
+/** Speed gained along the cable in one step: force over mass, up to line speed. */
+export function winchDeltaV(speedAlongMs: number, massKg: number, dt: number): number {
+  const accel = Math.min(WINCH_MAX_ACCEL_MS2, WINCH_FORCE_N / Math.max(1, massKg));
+  return Math.max(0, Math.min(WINCH_LINE_SPEED_MS - speedAlongMs, accel * dt));
+}
 export const COMBO_BANK_DELAY_S = 3.2;
 
 export type SkillId =

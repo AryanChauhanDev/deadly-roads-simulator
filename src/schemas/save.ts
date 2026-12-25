@@ -23,6 +23,12 @@ export const SAVE_SCHEMA_VERSION = 1;
 export type FrameGenerationMode = 'off' | 'on' | 'auto';
 export const FRAME_GENERATION_MODES: readonly FrameGenerationMode[] = ['off', 'on', 'auto'];
 
+/**
+ * 'standard': only visible outer damage (playtest decision of 2026-12-18).
+ * 'realistic': damage, tyres and engine heat affect how the vehicle drives.
+ */
+export type VehicleSimulationMode = 'standard' | 'realistic';
+
 export interface PlayerPoseSave {
   worldPos: Vec3;
   rotationQuat: Quat;
@@ -51,6 +57,7 @@ export interface SaveGameV1 {
   selectedPreset: GraphicsPreset;
   mobileFpsMode: MobileFpsMode;
   frameGenerationMode: FrameGenerationMode;
+  vehicleSimulation: VehicleSimulationMode;
   accessibility: AccessibilitySettings;
   playerPose: PlayerPoseSave;
   activeRockfalls: RockfallRuntimeState[];
@@ -76,6 +83,7 @@ export function createDefaultSaveGame(
     selectedPreset: 'High',
     mobileFpsMode: 60,
     frameGenerationMode: 'auto',
+    vehicleSimulation: 'standard',
     accessibility: { ...DEFAULT_ACCESSIBILITY_SETTINGS },
     playerPose: {
       worldPos: { ...startPos },
@@ -115,12 +123,54 @@ export function createDefaultSaveGame(
   };
 }
 
+const WEATHER_IDS: readonly WeatherId[] = ['clear', 'fog', 'rain', 'storm'];
+const isFiniteNumber = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+const isRecordOf = (v: unknown, ok: (item: unknown) => boolean): boolean =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every(ok);
+
+/**
+ * True when a field is present but unusable. A missing field is fine: older
+ * saves lack newer fields and get the default.
+ */
+function hasCorruptField(obj: Partial<SaveGameV1>): boolean {
+  const bad = (v: unknown, ok: (item: unknown) => boolean) => v !== undefined && !ok(v);
+  const isPose = (v: unknown) => {
+    const pose = v as Partial<PlayerPoseSave> | null;
+    return (
+      typeof pose === 'object' &&
+      pose !== null &&
+      !bad(pose.worldPos, (p) => isRecordOf(p, isFiniteNumber)) &&
+      !bad(pose.rotationQuat, (q) => isRecordOf(q, isFiniteNumber)) &&
+      !bad(pose.sNorm, isFiniteNumber) &&
+      !bad(pose.segmentId, (id) => typeof id === 'string')
+    );
+  };
+  const isHealth = (v: unknown) => {
+    const health = v as Partial<VehicleDamageState> | null;
+    return (
+      typeof health === 'object' &&
+      health !== null &&
+      isFiniteNumber(health.overallPct) &&
+      isRecordOf(health.components, isFiniteNumber)
+    );
+  };
+  return (
+    bad(obj.credits, isFiniteNumber) ||
+    bad(obj.worldTimeHours, isFiniteNumber) ||
+    bad(obj.selectedVehicleId, (id) => typeof id === 'string') ||
+    bad(obj.weather, (w) => WEATHER_IDS.includes(w as WeatherId)) ||
+    bad(obj.playerPose, isPose) ||
+    bad(obj.vehicleFuelPct, (v) => isRecordOf(v, isFiniteNumber)) ||
+    bad(obj.vehicleHealth, (v) => isRecordOf(v, isHealth))
+  );
+}
+
 export function validateAndMigrateSaveGame(raw: unknown): SaveGameV1 | null {
   if (!raw || typeof raw !== 'object') {
     return null;
   }
   const obj = raw as Partial<SaveGameV1>;
-  if (obj.schemaVersion !== SAVE_SCHEMA_VERSION) {
+  if (obj.schemaVersion !== SAVE_SCHEMA_VERSION || hasCorruptField(obj)) {
     return null;
   }
   const fallback = createDefaultSaveGame();
@@ -159,6 +209,7 @@ export function validateAndMigrateSaveGame(raw: unknown): SaveGameV1 | null {
     frameGenerationMode: FRAME_GENERATION_MODES.includes(obj.frameGenerationMode as FrameGenerationMode)
       ? (obj.frameGenerationMode as FrameGenerationMode)
       : fallback.frameGenerationMode,
+    vehicleSimulation: obj.vehicleSimulation === 'realistic' ? 'realistic' : 'standard',
     completedMissionIds: Array.isArray(obj.completedMissionIds) ? obj.completedMissionIds : [],
     bestMissionRatings: obj.bestMissionRatings ?? {},
   };

@@ -1,5 +1,6 @@
 import { BOOT_STAGES, type BootStage } from '../game/bootStages.ts';
-import { resolveSelectedLevel } from '../world/LevelCatalog.ts';
+import { clearPendingTravel, readPendingTravel } from '../game/regionTransition.ts';
+import { getLevelById, resolveSelectedLevel, returnToRegionAndReload } from '../world/LevelCatalog.ts';
 import { generateLevelRoadGraph } from '../world/LevelRouteGenerator.ts';
 import { APP_VERSION } from '../version.ts';
 import './expeditionBoot.css';
@@ -31,6 +32,8 @@ const line = profile.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '
 export function ExpeditionBoot({ stage, error }: { stage: BootStage; error: string | null }) {
   const index = BOOT_STAGES.findIndex((s) => s.id === stage);
   const step = BOOT_STAGES[Math.max(0, index)];
+  const pending = error !== null ? readPendingTravel() : null;
+  const returnTo = pending?.to === activeLevel.id ? getLevelById(pending.from) : null;
   const headingPrimary = activeLevel.id === 'himalayan-pass' ? 'Himalayan' : activeLevel.name;
   return (
     <main className="dr-expedition-boot" data-testid={error !== null ? 'init-error-screen' : 'loading-screen'}>
@@ -72,6 +75,19 @@ export function ExpeditionBoot({ stage, error }: { stage: BootStage; error: stri
             <button type="button" className="dr-btn" onClick={() => window.location.reload()}>
               Retry startup
             </button>
+            {returnTo && (
+              <button
+                type="button"
+                className="dr-btn"
+                data-testid="boot-return-region"
+                onClick={() => {
+                  clearPendingTravel();
+                  returnToRegionAndReload(returnTo.id);
+                }}
+              >
+                Return to {returnTo.name}
+              </button>
+            )}
           </div>
         ) : (
           <>

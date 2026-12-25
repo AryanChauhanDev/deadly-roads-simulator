@@ -944,6 +944,8 @@ body {
 .dr-mission-banner-title { font-weight: var(--dr-weight-semibold); font-size: var(--dr-text-sm); }
 .dr-mission-banner-actions { display: flex; gap: var(--dr-space-2); }
 .dr-mission-banner-actions .dr-btn { flex: 1; }
+.dr-region-actions { display: grid; gap: var(--dr-space-2); }
+.dr-region-actions .dr-btn { min-height: 44px; }
 
 /* Desktop Instrument Cluster (bottom-right) */
 .dr-hud-bottom-row { display: flex; align-items: flex-end; justify-content: flex-end; }
@@ -1046,12 +1048,12 @@ body {
 
 .dr-cluster-gauges {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-top: var(--dr-border-width) solid var(--dr-color-border-subtle);
   border-bottom: var(--dr-border-width) solid var(--dr-color-border-subtle);
 }
 .dr-mini-gauge { padding: 4px 4px 4px 0; display: flex; flex-direction: column; min-width: 0; }
-.dr-mini-gauge + .dr-mini-gauge { padding-left: 8px; border-left: var(--dr-border-width) solid var(--dr-color-border-subtle); }
+.dr-mini-gauge:not(:nth-child(3n + 1)) { padding-left: 8px; border-left: var(--dr-border-width) solid var(--dr-color-border-subtle); }
 .dr-mini-gauge-label { font-size: 10px; color: var(--dr-color-text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .dr-mini-gauge-val { font-size: var(--dr-text-sm); font-weight: var(--dr-weight-semibold); }
 .dr-mini-gauge-val.is-warn { color: var(--dr-color-warning); }
@@ -1153,7 +1155,7 @@ body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 332px 1fr 330px;
+  grid-template-columns: 332px minmax(0, 1fr) 330px;
   gap: 12px;
   align-items: stretch;
 }
@@ -1177,6 +1179,8 @@ body {
 }
 .dr-showroom-stage-caption {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
@@ -2050,7 +2054,7 @@ body {
    phone portrait 390x844, short viewports.
    ========================================================================== */
 @media (max-width: 1080px) {
-  .dr-showroom-stage { grid-template-columns: 260px 1fr 290px; }
+  .dr-showroom-stage { grid-template-columns: 260px minmax(0, 1fr) 290px; }
 }
 
 /* Touch-active mode (real touch devices OR desktop "Forced On" touch controls):
@@ -2203,7 +2207,7 @@ body {
 
   .dr-showroom-overlay { padding: 6px 10px; gap: 6px; }
   .dr-showroom-header { padding: 6px 10px; }
-  .dr-showroom-stage { grid-template-columns: 230px 1fr 250px; gap: 8px; }
+  .dr-showroom-stage { grid-template-columns: 230px minmax(0, 1fr) 250px; gap: 8px; }
   .dr-showroom-rail { padding: 8px; gap: 6px; }
 }
 

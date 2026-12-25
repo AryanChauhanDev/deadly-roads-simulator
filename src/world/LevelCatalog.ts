@@ -81,6 +81,15 @@ export function consumeLevelChange(level: LevelSpec): 'first' | 'changed' | 'sam
   return last !== level.id ? 'changed' : 'same';
 }
 
+/**
+ * Back out of a region that failed to load. Marking the old region as the last
+ * booted one keeps its saved position instead of treating this as an arrival.
+ */
+export function returnToRegionAndReload(id: LevelId): void {
+  storageSet(LEVEL_LAST_BOOTED_KEY, id);
+  selectLevelAndReload(id);
+}
+
 /** Persist a menu selection and reload into that level's boot. */
 export function selectLevelAndReload(id: LevelId): void {
   storageSet(LEVEL_STORAGE_KEY, id);

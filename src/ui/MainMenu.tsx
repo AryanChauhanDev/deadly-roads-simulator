@@ -13,7 +13,6 @@ import {
   LEVELS,
   getExtremeMapNumber,
   resolveSelectedLevel,
-  selectLevelAndReload,
 } from '../world/LevelCatalog.ts';
 import { LEVEL_TACTICAL_HAZARDS } from '../world/TacticalHazards.ts';
 import { generateLevelRoadGraph } from '../world/LevelRouteGenerator.ts';
@@ -71,7 +70,7 @@ export interface MainMenuProps {
   missions: readonly MissionSpec[];
   isPausedInGame?: boolean;
   activeLevelId?: LevelId;
-  onSelectLevel?: (levelId: LevelId) => void;
+  onSelectLevel: (levelId: LevelId) => void;
   onContinue: () => void;
   onStartMission: (missionId: string) => void;
   onOpenGarage: () => void;
@@ -197,8 +196,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const handleSelectLevel = (levelId: LevelId) => {
     if (levelId === activeLevel.id) return;
     playUiSound('confirm');
-    if (onSelectLevel) onSelectLevel(levelId);
-    else selectLevelAndReload(levelId);
+    onSelectLevel(levelId);
   };
 
   const selectedVehicle =
@@ -498,7 +496,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       {freeRoamDisplay?.title ?? 'Free Roam'}
                     </span>
                     <span className="dr-ecc-mode-meta">
-                      Open route · Auto-advances to next pass at summit
+                      Open route · You choose when to leave
                     </span>
                   </span>
                   <span className="dr-badge">{freeRoamCompleted ? 'CLEARED' : 'OPEN'}</span>

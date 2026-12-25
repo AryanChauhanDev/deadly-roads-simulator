@@ -5,7 +5,6 @@ import type {
   Vec3,
   VehicleTelemetry,
 } from '../schemas/index.ts';
-import { INTERNAL_DAMAGE_ENABLED } from './ComponentDamageSystem.ts';
 import type { HeavyVehiclePhysics } from './HeavyVehiclePhysics.ts';
 
 export type ImmobilizedReason =
@@ -93,10 +92,10 @@ export class RecoverySystem {
     }
 
     // 3. Engine destroyed or out of fuel.
-    // M5 outer-damage-only: engine damage can never immobilize the vehicle
-    // (INTERNAL_DAMAGE_ENABLED=false); out-of-fuel handling is unchanged.
+    // With outer-only damage the engine can never immobilize the vehicle.
     const engineDead =
-      INTERNAL_DAMAGE_ENABLED && (telemetry.damage.components.engine ?? 1) <= 0.02;
+      Boolean(physics?.damageSystem.internalDamageOn) &&
+      (telemetry.damage.components.engine ?? 1) <= 0.02;
     const outOfFuel = telemetry.fuelPct <= 0.01;
     if ((engineDead || outOfFuel) && telemetry.speedKmh < 1.5) {
       this.mechanicalStuckTimerS += safeDt;
@@ -143,6 +142,7 @@ export class RecoverySystem {
 
     // Preserve damage & fuel persistently; only upright and reposition onto road
     physics.placeAlongRoadSample(closest, originOffset, 0);
+    physics.park();
     this.resetStatus();
 
     const safeAvail = Math.max(0, availableCredits);
@@ -177,6 +177,7 @@ export class RecoverySystem {
 
     // Preserve damage & fuel persistently until repaired/refueled in Garage
     physics.placeAlongRoadSample(sample, originOffset, 0);
+    physics.park();
     this.resetStatus();
 
     const safeAvail = Math.max(0, availableCredits);

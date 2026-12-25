@@ -16,6 +16,16 @@ export type RendererBackend = 'webgpu' | 'webgl2';
 export type CameraMode = 'chase' | 'cab' | 'hood' | 'orbit' | 'passenger' | 'wheel';
 export type TurnSignalState = 'none' | 'left' | 'right';
 
+/** Live tyre readings for one wheel. */
+export interface TyreReadout {
+  tempC: number;
+  pressureBar: number;
+  /** 0 new .. 1 no tread. */
+  wear: number;
+  leaking: boolean;
+  flat: boolean;
+}
+
 export interface VehicleTelemetry {
   vehicleId: string;
   category: VehicleCategory;
@@ -28,6 +38,8 @@ export interface VehicleTelemetry {
   awdEngaged: boolean;
   retarderActive: boolean;
   handbrake: boolean;
+  /** Brake was set by a spawn; the first pedal releases it. */
+  parkedAtSpawn?: boolean;
   headlights: boolean;
   turnSignal: TurnSignalState;
   hazardLights: boolean;
@@ -43,6 +55,9 @@ export interface VehicleTelemetry {
   /** Actual yaw rate (rad/s) and self-aligning torque proxy (Nm). */
   yawRateRadS?: number;
   selfAligningTorqueNm?: number;
+  coolantTempC?: number;
+  /** Per wheel: axle * 2 + side (0 left, 1 right). */
+  tyres?: TyreReadout[];
   pitchDeg: number;
   rollDeg: number;
   fuelPct: number;

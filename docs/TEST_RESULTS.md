@@ -104,3 +104,15 @@ See docs/graphics-overhaul/MILESTONE7_REPORT.md. Typecheck clean, 97/97 tests, b
 - **Physics Guard (`git diff --name-only f40104a -- src/physics`):** EMPTY (zero edits to `src/physics/*`).
 - **Playwright E2E (`expedition-boot.spec.ts` + `deadly-roads.spec.ts`, desktop-chromium):** **4/4 PASS** (`7.7m`).
 - **Visual QA (`scripts/v097-visual-qa.mjs`, headless Chromium + SwiftShader WebGL2):** **12/12 screenshots captured**, **`consoleErrors: 0`**, **`pageErrors: 0`**, visually inspected via `read_file`. Note: headless SwiftShader FPS reflects CPU rasterization, **not** physical Mac/iPhone GPU.
+
+## 2026-12-25 — `feat/region-decision-and-vehicle-condition` (uncommitted when run)
+- `npx tsc --noEmit` — PASS
+- `npx vitest run` — PASS, 47 files / 1,407 tests (base branch: 1,355)
+- `npm run build` — PASS, main chunk 3,888 kB (size warning remains), 183 precache entries
+- Visible browser on Apple M3, development server: Free Roam, keyboard and scripted driving, summit dialog and all its choices, travel from Himalayan Pass to Border Checkpoint Pass, Realistic setting, collision damage, tow, garage repair, reload, 375 px emulation. No console errors.
+- `npm run test:e2e` — NOT RUN: Playwright browser not installed; the download needs approval.
+- Not checked in a browser: save failure and damaged save, overheating, tyre blowout, winch pull, the dialog after a contract, the app update flow, physical phones, gamepad, audio.
+
+Later the same day, after the mud panel fix (DR-016): typecheck PASS, 48 files / 1,409 tests PASS, build PASS; Munsiyari 552 Flatbed checked in the browser.
+
+360 degree orbit camera: typecheck PASS, 49 files / 1,415 tests PASS; spin and top view checked in the browser.

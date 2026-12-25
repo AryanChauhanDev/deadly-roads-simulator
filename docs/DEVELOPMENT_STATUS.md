@@ -6,7 +6,10 @@
 | UI design system + cinematic menu + HUD | Completed (Milestone 1) | Real controls/telemetry only |
 | PBR materials / terrain / vehicle visuals | Milestone 2 done (procedural) | Detailed truck/bus, hero route, splat shader, SSAO/SSR; authored GLB pending, GPU QA pending |
 | Loading screen, world map, pause polish, controller nav, UI audio | Completed (M3/M9/M13 `v0.9.6`) | World Map modal, Touch Layout Editor, 4-step Guide, English/Hindi i18n, procedural UI audio, 3/4 hero menu camera |
-| Vehicle physics | Separate branch | `muse/vehicle-physics`; untouched here |
+| Region travel decision | Verified 2026-12-25 | `REGION_TRANSITION_SPEC.md` |
+| Save recovery, backup, version guard | Tested 2026-12-25 | Unit tests; `../ARCHITECTURE.md` section 6 |
+| Tyres, engine temperature, mechanical damage | Verified in part 2026-12-25 | Realistic setting, off by default; `VEHICLE_PHYSICS_SPEC.md` |
+| Vehicle physics (chassis) | Kinematic yaw remains | DR-102 in `BUG_TRACKER.md` |
 | WebGPU parity (WGSL sky) | Pending | WebGL2 default, WebGPU opt-in |
 | Physical GPU 60 FPS certification | Pending | SwiftShader numbers are not GPU FPS |
 

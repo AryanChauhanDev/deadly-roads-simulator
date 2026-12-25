@@ -7,6 +7,14 @@ Canonical long-form docs live at repo root (`../ARCHITECTURE.md`,
 `../PERFORMANCE_BENCHMARKS.md`) — this folder records milestone state and
 links there instead of duplicating them.
 
+## Latest session: 2026-12-25, `feat/region-decision-and-vehicle-condition`
+- Cut from `muse/graphics-ui-overhaul` at `1b8bf69` (v0.9.39). Version number not changed.
+- Done: region travel decision, save recovery, tyre and coolant models, Realistic setting, parking brake, winch force. Fifteen defects fixed.
+- Read `ENGINEERING_AUDIT.md` (risks, engine decision, next milestones), `BUG_TRACKER.md` and `FEATURE_TRACEABILITY_MATRIX.md`.
+- Checks: typecheck clean, 1,407/1,407 tests, build passes. End-to-end tests not run.
+- Owner decision pending: should Realistic be the default?
+- To reproduce the summit dialog, start Free Roam and run in the console: `__DEADLY_ROADS_DEBUG__.placeVehicleForTest('seg-main-05', 0.97)`, then drive forward.
+
 ## Current branch state
 - Graphics/UI: `muse/graphics-ui-overhaul` — Milestone 1 (rendering/UI) and
   Milestone 2 (graphical fidelity: detailed procedural truck/bus, hero-route

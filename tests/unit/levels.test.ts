@@ -235,6 +235,8 @@ describe('weather system level parameters', () => {
     });
     try {
       expect(system.getPrecipitation()).toEqual({ kind: 'dust', intensity: 0.35 });
+      // Physics steps before the first weather update and needs the real value.
+      expect(system.getWeatherState().temperatureC).toBeTypeOf('number');
       system.update(0.016, { x: 0, y: level.route.baseElevationM, z: 0 }, { x: 0, y: 0, z: 0 });
       const state = system.getWeatherState();
       // Clear preset 0.0011 × desert haze scale, before altitude haze.

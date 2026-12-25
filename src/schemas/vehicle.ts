@@ -97,12 +97,22 @@ export interface VehicleDeformHit {
   impulse: number;
 }
 
+/** Saved tyre condition. Ratios are 0..1; gas 1 = correctly inflated. */
+export interface TyreState {
+  gas: number;
+  wear: number;
+  carcass: number;
+  leaking: boolean;
+}
+
 export interface VehicleDamageState {
   overallPct: number;
   components: Record<DamageComponentId, number>;
   brakeHeatPct: number;
   airPressurePsi: number;
   deformHits: VehicleDeformHit[];
+  /** Per wheel (axle * 2 + side). Missing in saves from before tyre simulation. */
+  tyres?: TyreState[];
 }
 
 export function createDefaultVehicleDamageState(airTankPsi = 115): VehicleDamageState {

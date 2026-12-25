@@ -10,6 +10,15 @@ import {
 import { ExpeditionBoot } from './ui/ExpeditionBoot.tsx';
 import { MISSIONS_CATALOG } from './missions/MissionManager.ts';
 import { RECOVERY_DIALOG_ENABLED } from './game/featureFlags.ts';
+import {
+  clearPendingTravel,
+  isRegionComplete,
+  shouldRearmRegionPrompt,
+  travelToRegion,
+  type TravelResult,
+} from './game/regionTransition.ts';
+import type { LevelSpec } from './schemas/index.ts';
+import { getLevelById, getNextExtremeMap, selectLevelAndReload } from './world/LevelCatalog.ts';
 import { loadHudPreferences } from './ui/hudPreferences.ts';
 import { detectTouchDevice } from './ui/MobileTouchControls.tsx';
 import {
@@ -34,6 +43,7 @@ import {
   MobileTouchControls,
   PhotoMode,
   RecoveryModal,
+  RegionTravelDialog,
   SettingsModal,
   TouchLayoutEditorModal,
   TutorialModal,
@@ -63,6 +73,10 @@ export const App: React.FC = () => {
   const [customWaypoint, setCustomWaypoint] = useState<WorldMapWaypoint | null>(null);
   const [language, setLanguage] = useAppLanguage();
   const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [regionTravel, setRegionTravel] = useState<{
+    destination: LevelSpec;
+    completed: boolean;
+  } | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [forceTouchControls, setForceTouchControls] = useState(false);
@@ -117,10 +131,13 @@ export const App: React.FC = () => {
   // Flush deferred service-worker update cleanly when entering menu/pause after saving.
   useEffect(() => {
     if (swUpdatePending && uiState && (uiState.inMenu || uiState.paused)) {
-      void controllerRef.current?.persistSaveNow().finally(() => {
-        const reloaded = flushPendingSwReload();
-        if (!reloaded) setSwUpdatePending(false);
-      });
+      controllerRef.current?.persistSaveNow().then(
+        () => {
+          if (!flushPendingSwReload()) setSwUpdatePending(false);
+        },
+        // Not saved: keep the update pending rather than reload over progress.
+        (error: unknown) => console.error('Update postponed: save failed', error),
+      );
     }
   }, [swUpdatePending, uiState?.inMenu, uiState?.paused]);
 
@@ -174,6 +191,7 @@ export const App: React.FC = () => {
         touchEditorOpen ||
         tutorialOpen ||
         recoveryOpen ||
+        regionTravel !== null ||
         Boolean(
           RECOVERY_DIALOG_ENABLED &&
             !uiState?.inMenu &&
@@ -187,6 +205,7 @@ export const App: React.FC = () => {
     touchEditorOpen,
     tutorialOpen,
     recoveryOpen,
+    regionTravel,
     uiState?.inMenu,
     uiState?.recoveryStatus.immobilized,
   ]);
@@ -194,10 +213,11 @@ export const App: React.FC = () => {
   const inMenuRef = useRef(true);
   inMenuRef.current = uiState?.inMenu ?? true;
 
-  // Seamless end-of-map progression: launch directly at the next map's starting depot.
+  // After travel the player already confirmed: start driving instead of showing the menu.
   const autoStartConsumedRef = useRef(false);
   useEffect(() => {
     if (!uiState?.initialized || !uiState.inMenu || autoStartConsumedRef.current) return;
+    clearPendingTravel();
     let shouldStart = false;
     try {
       if (window.sessionStorage.getItem('dr-autostart-next') === '1') {
@@ -212,6 +232,65 @@ export const App: React.FC = () => {
       controllerRef.current?.continueJourney();
     }
   }, [uiState?.initialized, uiState?.inMenu]);
+
+  // Region completed: pause and ask. Travel only ever starts from the dialog.
+  const travellingRef = useRef(false);
+  const regionPromptedRef = useRef(false);
+  const openRegionTravel = useCallback((destination: LevelSpec, completed: boolean) => {
+    if (!inMenuRef.current) controllerRef.current?.setPaused(true);
+    setRegionTravel({ destination, completed });
+  }, []);
+
+  const closeRegionTravel = useCallback(() => {
+    if (travellingRef.current) return;
+    setRegionTravel(null);
+    if (!inMenuRef.current) controllerRef.current?.setPaused(false);
+  }, []);
+
+  const confirmRegionTravel = useCallback(async (): Promise<TravelResult> => {
+    const ctrl = controllerRef.current;
+    if (!ctrl || !uiState || !regionTravel || travellingRef.current) return 'save-failed';
+    travellingRef.current = true;
+    const result = await travelToRegion({
+      from: uiState.activeLevel.id,
+      to: regionTravel.destination.id,
+      save: () => ctrl.persistSaveNow(),
+      navigate: selectLevelAndReload,
+    });
+    if (result === 'save-failed') travellingRef.current = false;
+    return result;
+  }, [uiState, regionTravel]);
+
+  useEffect(() => {
+    if (!uiState?.initialized || uiState.inMenu) return;
+    const mission = uiState.debugSnapshot.missionState;
+    const { activeLevel, nextStopName, nextStopDistanceM } = uiState;
+    if (!isRegionComplete(mission, activeLevel, nextStopName, nextStopDistanceM)) {
+      if (shouldRearmRegionPrompt(mission, nextStopDistanceM)) regionPromptedRef.current = false;
+      return;
+    }
+    const busy =
+      garageOpen ||
+      settingsOpen ||
+      worldMapOpen ||
+      touchEditorOpen ||
+      tutorialOpen ||
+      recoveryOpen ||
+      uiState.photoMode ||
+      uiState.recoveryStatus.immobilized;
+    if (regionPromptedRef.current || busy) return;
+    regionPromptedRef.current = true;
+    openRegionTravel(getNextExtremeMap(activeLevel.id), true);
+  }, [
+    uiState,
+    garageOpen,
+    settingsOpen,
+    worldMapOpen,
+    touchEditorOpen,
+    tutorialOpen,
+    recoveryOpen,
+    openRegionTravel,
+  ]);
 
   const openGarage = useCallback(() => {
     const ctrl = controllerRef.current;
@@ -288,7 +367,8 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.repeat) return;
+      // The region dialog owns the keyboard while it is open (it handles Escape).
+      if (ev.repeat || regionTravel) return;
       const target = ev.target as HTMLElement | null;
       const typing =
         target &&
@@ -433,6 +513,7 @@ export const App: React.FC = () => {
     touchEditorOpen,
     tutorialOpen,
     recoveryOpen,
+    regionTravel,
     uiState,
     keyBindings,
     closeGarage,
@@ -448,7 +529,9 @@ export const App: React.FC = () => {
     const onGamepadMenu = (ev: Event) => {
       const action = (ev as CustomEvent<MenuGamepadAction>).detail;
       if (action === 'resume' || action === 'back') {
-        if (uiState?.photoMode) {
+        if (regionTravel) {
+          closeRegionTravel();
+        } else if (uiState?.photoMode) {
           controllerRef.current?.setPhotoMode(false);
         } else if (touchEditorOpen) {
           closeTouchEditor();
@@ -499,12 +582,14 @@ export const App: React.FC = () => {
     touchEditorOpen,
     tutorialOpen,
     recoveryOpen,
+    regionTravel,
     uiState,
     closeGarage,
     closeSettings,
     closeWorldMap,
     closeTouchEditor,
     closeTutorial,
+    closeRegionTravel,
   ]);
 
   // Stable callbacks prevent GameplayHud / MobileTouchControls prop churn on 8 Hz telemetry updates.
@@ -540,6 +625,12 @@ export const App: React.FC = () => {
     const id = uiState?.activeMission.id;
     if (id) controllerRef.current?.startMission(id);
   }, [uiState?.activeMission.id]);
+
+  const activeLevelId = uiState?.activeLevel.id;
+  const handleOpenRegionTravel = useCallback(
+    () => openRegionTravel(getNextExtremeMap(activeLevelId), true),
+    [activeLevelId, openRegionTravel],
+  );
 
   const handleInstallPwa = useCallback(async () => {
     if (!installPrompt) return;
@@ -610,6 +701,7 @@ export const App: React.FC = () => {
                 onOpenGarage={openGarage}
                 minimap={uiState.minimap}
                 onOpenWorldMap={openWorldMap}
+                onOpenRegionTravel={handleOpenRegionTravel}
                 onOpenPhotoMode={handleOpenPhotoMode}
                 graphicsPreset={uiState.saveGame.selectedPreset}
                 onCycleGraphicsPreset={handleCycleGraphicsPreset}
@@ -695,6 +787,7 @@ export const App: React.FC = () => {
                 vehicles={VEHICLES_CATALOG}
                 missions={MISSIONS_CATALOG}
                 activeLevelId={uiState.activeLevel.id}
+                onSelectLevel={(id) => openRegionTravel(getLevelById(id), false)}
                 isPausedInGame={uiState.debugSnapshot.missionState.elapsedS > 1}
                 onContinue={() => ctrl?.continueJourney()}
                 onStartMission={(id) => ctrl?.startMission(id)}
@@ -751,6 +844,8 @@ export const App: React.FC = () => {
             onChangeMobileFps={(m) => ctrl?.setMobileFpsMode(m)}
             frameGenerationMode={uiState.saveGame.frameGenerationMode ?? 'auto'}
             onChangeFrameGeneration={(m) => ctrl?.setFrameGenerationMode(m)}
+            vehicleSimulation={uiState.saveGame.vehicleSimulation}
+            onChangeVehicleSimulation={(m) => ctrl?.setVehicleSimulation(m)}
             onChangeWeather={(w) => ctrl?.setWeather(w)}
             onChangeTimeOfDay={(h) => ctrl?.setTimeOfDay(h)}
             onChangeAccessibility={(patch) => ctrl?.updateAccessibility(patch)}
@@ -831,6 +926,24 @@ export const App: React.FC = () => {
                 setRecoveryOpen(false);
               }}
               onClose={() => setRecoveryOpen(false)}
+            />
+          )}
+
+          {regionTravel && (
+            <RegionTravelDialog
+              completed={regionTravel.completed}
+              current={uiState.activeLevel}
+              destination={regionTravel.destination}
+              contractInProgress={
+                uiState.debugSnapshot.missionState.status === 'active' &&
+                uiState.debugSnapshot.missionState.type !== 'free_roam'
+              }
+              onTravel={confirmRegionTravel}
+              onStay={closeRegionTravel}
+              onWorldMap={() => {
+                closeRegionTravel();
+                openWorldMap();
+              }}
             />
           )}
 

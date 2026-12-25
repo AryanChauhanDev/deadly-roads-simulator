@@ -20,7 +20,8 @@ import {
   type KeyBindingMap,
 } from '../engine/InputActionRegistry.ts';
 import { APP_VERSION } from '../version.ts';
-import { getExtremeMapNumber, getNextExtremeMap, selectLevelAndReload } from '../world/LevelCatalog.ts';
+import { isRegionComplete } from '../game/regionTransition.ts';
+import { COOLANT_CRITICAL_C, COOLANT_WARN_C } from '../physics/EngineThermalModel.ts';
 import { Minimap } from './Minimap.tsx';
 import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import { playUiSound } from '../audio/UiAudioSystem.ts';
@@ -90,6 +91,8 @@ export interface GameplayHudProps {
   onRestartMission?: () => void;
   minimap?: MinimapData | null;
   onOpenWorldMap?: () => void;
+  /** Opens the region decision dialog; the HUD itself never travels. */
+  onOpenRegionTravel?: () => void;
   onOpenPhotoMode?: () => void;
   graphicsPreset?: GraphicsPreset;
   onCycleGraphicsPreset?: () => void;
@@ -184,6 +187,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
   onRestartMission,
   minimap,
   onOpenWorldMap,
+  onOpenRegionTravel,
   onOpenPhotoMode,
   graphicsPreset,
   onCycleGraphicsPreset,
@@ -205,44 +209,14 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
     };
   }, []);
 
-  const [autoNextCancelled, setAutoNextCancelled] = useState(false);
-  const [autoNextCountdownS, setAutoNextCountdownS] = useState(2);
-  const nextLevel = getNextExtremeMap(activeLevel?.id);
-  const nextMapNumber = getExtremeMapNumber(nextLevel.id);
-  const summitNodeName = activeLevel?.route.nodeNames[5] ?? null;
-  const atFreeRoamSummit =
-    snapshot.missionState.type === 'free_roam' &&
-    Boolean(summitNodeName) &&
-    nextStopName === summitNodeName &&
-    typeof nextStopDistanceM === 'number' &&
-    nextStopDistanceM <= 25;
-  const missionDone = snapshot.missionState.status === 'completed' || atFreeRoamSummit;
-
-  const advanceToNextMapNow = () => {
-    try {
-      window.sessionStorage.setItem('dr-autostart-next', '1');
-    } catch {
-      // Proceed even when sessionStorage is unavailable.
-    }
-    selectLevelAndReload(nextLevel.id);
-  };
-
-  useEffect(() => {
-    if (!missionDone) {
-      setAutoNextCancelled(false);
-      setAutoNextCountdownS(2);
-      return;
-    }
-    if (autoNextCancelled) return;
-    if (autoNextCountdownS <= 0) {
-      advanceToNextMapNow();
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setAutoNextCountdownS((prev) => Math.max(0, prev - 1));
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [missionDone, autoNextCancelled, autoNextCountdownS, nextLevel.id]);
+  const missionDone =
+    Boolean(activeLevel) &&
+    isRegionComplete(
+      snapshot.missionState,
+      activeLevel!,
+      nextStopName ?? '',
+      nextStopDistanceM ?? Infinity,
+    );
 
   const k = (id: Parameters<typeof formatActionPrimaryKey>[1]) =>
     formatActionPrimaryKey(keyBindings, id);
@@ -271,6 +245,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
 
   const { vehicle, weather, performance, missionState, recentAlerts, playerPose } = snapshot;
 
+  const worstTyre = vehicle.tyres?.reduce((a, b) => (b.pressureBar < a.pressureBar ? b : a));
   const resolvedAltitudeM = altitudeM ?? playerPose.worldPos.y;
   const backendLabel = performance.rendererBackend === 'webgpu' ? 'WebGPU' : 'WebGL2';
 
@@ -308,6 +283,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
 
   const blockedNotice = getBlockedDrivingNotice({
     handbrake: vehicle.handbrake,
+    parkedAtSpawn: vehicle.parkedAtSpawn,
     doorsOpen: vehicle.doorsOpen,
     gear: vehicle.gear,
     fuelPct: vehicle.fuelPct,
@@ -786,27 +762,15 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                   Recoveries: <strong>{missionState.recoveriesUsed}</strong>
                 </div>
               </div>
-              <div style={{ fontSize: 12, opacity: 0.9, marginTop: 6, marginBottom: 4 }}>
-                {autoNextCancelled
-                  ? `Next route ready: #${String(nextMapNumber).padStart(3, '0')} ${nextLevel.name}`
-                  : `Auto-advancing to Map #${String(nextMapNumber).padStart(3, '0')} ${nextLevel.name} in ${autoNextCountdownS}s…`}
-              </div>
               <div className="dr-mission-banner-actions">
-                <button
-                  type="button"
-                  className="dr-btn dr-btn-primary dr-btn-sm"
-                  data-testid="btn-next-map-auto"
-                  onClick={advanceToNextMapNow}
-                >
-                  Next Map →
-                </button>
-                {!autoNextCancelled && (
+                {onOpenRegionTravel && (
                   <button
                     type="button"
-                    className="dr-btn dr-btn-sm"
-                    onClick={() => setAutoNextCancelled(true)}
+                    className="dr-btn dr-btn-primary dr-btn-sm"
+                    data-testid="btn-region-travel"
+                    onClick={onOpenRegionTravel}
                   >
-                    Stay Here
+                    Next Region…
                   </button>
                 )}
                 {onRestartMission && (
@@ -989,6 +953,36 @@ export const GameplayHud: React.FC<GameplayHudProps> = React.memo(({
                     {Math.round(vehicle.airPressurePsi)}
                   </span>
                 </div>
+                {vehicle.coolantTempC !== undefined && (
+                  <div className="dr-mini-gauge" data-testid="gauge-coolant">
+                    <span className="dr-mini-gauge-label">Engine</span>
+                    <span
+                      className={`dr-mini-gauge-val dr-mono${
+                        vehicle.coolantTempC > COOLANT_CRITICAL_C
+                          ? ' is-danger'
+                          : vehicle.coolantTempC > COOLANT_WARN_C
+                            ? ' is-warn'
+                            : ''
+                      }`}
+                    >
+                      {Math.round(vehicle.coolantTempC)}°C
+                    </span>
+                  </div>
+                )}
+                {worstTyre && (
+                  <div
+                    className="dr-mini-gauge"
+                    data-testid="gauge-tyre"
+                    title={`Lowest tyre: ${worstTyre.pressureBar.toFixed(1)} bar, ${Math.round(worstTyre.tempC)}°C, ${Math.round(worstTyre.wear * 100)}% worn`}
+                  >
+                    <span className="dr-mini-gauge-label">Tyre</span>
+                    <span
+                      className={`dr-mini-gauge-val dr-mono${worstTyre.leaking ? ' is-danger' : ''}`}
+                    >
+                      {worstTyre.flat ? 'FLAT' : `${worstTyre.pressureBar.toFixed(1)} bar`}
+                    </span>
+                  </div>
+                )}
                 <div className="dr-mini-gauge">
                   <span className="dr-mini-gauge-label">Body</span>
                   <span

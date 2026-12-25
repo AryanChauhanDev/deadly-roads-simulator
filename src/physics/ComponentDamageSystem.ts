@@ -3,6 +3,7 @@ import type { IPhysicsCollisionEvent } from '@babylonjs/core/Physics/v2/IPhysics
 import type { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { EventBus } from '../engine/EventBus.ts';
+import { TyreSystem } from './TyreSystem.ts';
 import {
   ALL_DAMAGE_COMPONENT_IDS,
   computeOverallDamagePct,
@@ -24,8 +25,8 @@ function clamp(v: number, min: number, max: number): number {
  * Only outer visual damage remains: body panels (chassis), cracked
  * windshield, headlamp assembly, plus deform hits (dents/scratches).
  *
- * The full internal-damage model below is kept in code, gated by this
- * flag — flip to true to restore mechanical degradation. While false:
+ * This is the default. The player can turn mechanical damage on with the
+ * 'realistic' vehicle simulation setting (setInternalDamage). While off:
  * internal components never degrade (and are healed on save load),
  * getModifiers() returns neutral values, and overallPct reflects the
  * outer components only.
@@ -86,6 +87,8 @@ export class ComponentDamageSystem {
   private attachedBody: PhysicsBody | null = null;
   private lastImpactTimestampS = -10;
   private simTimeS = 0;
+  private internalDamage = INTERNAL_DAMAGE_ENABLED;
+  public readonly tyres: TyreSystem;
   private totalMassKg: number;
   private onDeformCallback?: (localPos: Vec3, localNormal: Vec3, impulse: number, windshieldHealth: number) => void;
 
@@ -100,6 +103,8 @@ export class ComponentDamageSystem {
     this.spec = spec;
     this.eventBus = eventBus;
     this.totalMassKg = spec.curbWeightKg;
+    this.tyres = new TyreSystem(spec);
+    this.tyres.load(initialState?.tyres);
     this.state = initialState
       ? {
           ...initialState,
@@ -110,12 +115,37 @@ export class ComponentDamageSystem {
     this.sanitizeInternalComponents();
   }
 
+  public get internalDamageOn(): boolean {
+    return this.internalDamage;
+  }
+
+  /** Turning it off heals the internal parts, as loading a save does. */
+  public setInternalDamage(on: boolean): void {
+    this.internalDamage = on;
+    this.sanitizeInternalComponents();
+    this.recomputeOverallPct();
+  }
+
+  /** Gradual wear such as overheating. No effect while internal damage is off. */
+  public wearComponent(id: DamageComponentId, amount: number): void {
+    if (!this.internalDamage) return;
+    this.damageComponent(id, amount);
+    this.recomputeOverallPct();
+  }
+
+  private damageComponent(id: DamageComponentId, amount: number): void {
+    // A dead engine would strand the player after a tow, so it can only limp.
+    const floor = id === 'engine' ? 0.05 : 0;
+    const current = this.state.components[id] ?? 1;
+    this.state.components[id] = Math.min(current, clamp(current - amount, floor, 1));
+  }
+
   /**
    * While internal damage is off, pin internal components to full health
    * (heals saves written before M5) and report outer-only overall %.
    */
   private sanitizeInternalComponents(): void {
-    if (INTERNAL_DAMAGE_ENABLED) return;
+    if (this.internalDamage) return;
     for (const id of ALL_DAMAGE_COMPONENT_IDS) {
       if (!OUTER_DAMAGE_SET.has(id)) this.state.components[id] = 1.0;
     }
@@ -123,7 +153,7 @@ export class ComponentDamageSystem {
   }
 
   private recomputeOverallPct(): void {
-    this.state.overallPct = INTERNAL_DAMAGE_ENABLED
+    this.state.overallPct = this.internalDamage
       ? computeOverallDamagePct(this.state.components, this.spec.axles.length)
       : computeOuterDamagePct(this.state.components);
   }
@@ -211,14 +241,15 @@ export class ComponentDamageSystem {
     // M5: impacts only ever damage outer/visual components. Deform hits
     // (dents, cracked glass) below still record for the visual system.
     const affected = this.mapImpactToComponents(localPos).filter(
-      (id) => INTERNAL_DAMAGE_ENABLED || OUTER_DAMAGE_SET.has(id),
+      (id) => this.internalDamage || OUTER_DAMAGE_SET.has(id),
     );
 
     for (let i = 0; i < affected.length; i++) {
       const compId = affected[i];
       const weight = i === 0 ? 1.0 : i === 1 ? 0.65 : 0.4;
-      const cur = this.state.components[compId] ?? 1.0;
-      this.state.components[compId] = clamp(cur - severity * weight, 0, 1);
+      this.damageComponent(compId, severity * weight);
+      const wheel = this.wheelIndexOf(compId);
+      if (wheel >= 0) this.tyres.strike(wheel, severity);
     }
 
     this.recomputeOverallPct();
@@ -255,6 +286,14 @@ export class ComponentDamageSystem {
       otherTag,
       affectedComponents: affected,
     };
+  }
+
+  /** Wheel index (axle * 2 + side) of a wheel component, or -1. */
+  private wheelIndexOf(id: DamageComponentId): number {
+    const match = /^wheel_([fmr])([lr])$/.exec(id);
+    if (!match) return -1;
+    const axle = match[1] === 'f' ? 0 : match[1] === 'm' ? 1 : this.spec.axles.length - 1;
+    return axle * 2 + (match[2] === 'l' ? 0 : 1);
   }
 
   public mapImpactToComponents(localPos: Vec3): DamageComponentId[] {
@@ -315,7 +354,7 @@ export class ComponentDamageSystem {
   }
 
   public getModifiers(): ComponentDamageModifiers {
-    if (!INTERNAL_DAMAGE_ENABLED) {
+    if (!this.internalDamage) {
       // M5 outer-damage-only: damage must not affect speed, power,
       // steering, braking, traction or suspension in any way. Headlamp
       // dimming stays — it is purely visual.
@@ -365,11 +404,12 @@ export class ComponentDamageSystem {
 
         // Damaged suspension softens & sags
         suspensionStiffnessMultipliers.push(0.32 + 0.68 * suspH);
-        suspensionSagM.push((1 - suspH) * 0.16);
+        const wheel = axleIdx * 2 + (side === 'l' ? 0 : 1);
+        suspensionSagM.push((1 - suspH) * 0.16 + this.tyres.sagM(wheel));
 
         // Damaged wheel/tire loses traction, gains rolling drag & wobbles
-        wheelTractionMultipliers.push(0.38 + 0.62 * wheelH);
-        const dragMult = 1.0 + (1 - wheelH) * 2.6;
+        wheelTractionMultipliers.push((0.38 + 0.62 * wheelH) * this.tyres.gripMultiplier(wheel));
+        const dragMult = (1.0 + (1 - wheelH) * 2.6) * this.tyres.dragMultiplier(wheel);
         wheelDragMultipliers.push(dragMult);
         wheelWobbleAmpsRad.push(wheelH < 0.78 ? (0.78 - wheelH) * 0.16 : 0);
 
@@ -384,8 +424,11 @@ export class ComponentDamageSystem {
 
     // Steering damage narrows lock and introduces directional pull
     const steeringLockMultiplier = 0.42 + 0.58 * steeringHealth;
+    // A flat front tyre drags its side back, so the vehicle pulls that way.
+    const frontTyrePull = (this.tyres.dragMultiplier(1) - this.tyres.dragMultiplier(0)) * 0.015;
     const steeringPullRad =
       frontWheelAsym * 0.09 +
+      frontTyrePull +
       (steeringHealth < 0.85 ? (0.85 - steeringHealth) * 0.085 : 0);
 
     // Brake damage degrades clamping force
@@ -418,6 +461,10 @@ export class ComponentDamageSystem {
     };
   }
 
+  public getComponentHealth(id: DamageComponentId): number {
+    return this.state.components[id] ?? 1;
+  }
+
   public getState(): VehicleDamageState {
     return {
       overallPct: this.state.overallPct,
@@ -429,6 +476,7 @@ export class ComponentDamageSystem {
         localNormal: { ...h.localNormal },
         impulse: h.impulse,
       })),
+      tyres: this.tyres.getState(),
     };
   }
 
@@ -452,6 +500,7 @@ export class ComponentDamageSystem {
           }))
         : [],
     };
+    this.tyres.load(saved.tyres);
     // Heal any internal damage from pre-M5 saves; outer damage persists.
     this.sanitizeInternalComponents();
   }
@@ -477,6 +526,7 @@ export class ComponentDamageSystem {
     this.state.brakeHeatPct = 0;
     this.state.airPressurePsi = this.spec.airTankCapacityPsi;
     this.state.deformHits = [];
+    this.tyres.repairAll();
     this.onDeformCallback?.({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0, 1.0);
   }
 }

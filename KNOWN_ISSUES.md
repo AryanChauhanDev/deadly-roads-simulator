@@ -4,6 +4,11 @@ This log documents verified architectural gaps, browser/headless constraints, an
 
 ---
 
+**2026-12-25:** open defects are now tracked in `docs/BUG_TRACKER.md`, and per-feature status in
+`docs/FEATURE_TRACEABILITY_MATRIX.md`. Main gaps: paid recovery repositions the vehicle, yaw is
+kinematic, the touch HUD has no engine or tyre reading, and end-to-end tests were not run.
+The immobilised dialog has been on again since v0.9.12, so the 2026-12-18 note below is historical.
+
 ## 1. Repair branch review gates
 
 - Full 5 km keyboard journeys, every wheel animation, high pass geography, vegetation density, cockpit quality, WebGPU and physical 60 FPS remain unverified. Roadside scenery and passenger bodies are visibly simple. Models use estimated forces and approximate tire slip.

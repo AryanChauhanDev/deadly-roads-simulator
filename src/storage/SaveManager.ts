@@ -1,4 +1,5 @@
 import {
+  SAVE_SCHEMA_VERSION,
   createDefaultSaveGame,
   validateAndMigrateSaveGame,
   type SaveGameV1,
@@ -7,19 +8,41 @@ import { IndexedDbStore } from './IndexedDbStore.ts';
 import { detectInitialPreset, isMobileDevice, probeRendererName } from '../engine/adaptiveQuality.ts';
 
 export const PRIMARY_SAVE_KEY = 'primary-save';
+const BACKUP_INTERVAL_MS = 5 * 60_000;
 
 export class SaveManager {
   private readonly store: IndexedDbStore;
   private readonly saveKey: string;
+  private readonly backupKey: string;
+  private lastBackupMs = -Infinity;
+  /** What the player should know about the last load, if anything went wrong. */
+  public loadNotice: string | null = null;
 
   constructor(store: IndexedDbStore = new IndexedDbStore(), saveKey = PRIMARY_SAVE_KEY) {
     this.store = store;
     this.saveKey = saveKey;
+    this.backupKey = `${saveKey}:backup`;
   }
 
   public async load(): Promise<SaveGameV1> {
+    this.loadNotice = null;
     const raw = await this.store.get<unknown>(this.saveKey);
-    const migrated = validateAndMigrateSaveGame(raw);
+    const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
+    if (typeof version === 'number' && version > SAVE_SCHEMA_VERSION) {
+      // Starting a new game here would overwrite progress this build cannot read.
+      throw new Error(
+        'Your save was made by a newer version of the game. Reload to update the game; the save was not changed.',
+      );
+    }
+    let migrated = validateAndMigrateSaveGame(raw);
+    if (!migrated) {
+      if (raw !== null) await this.store.put(`${this.saveKey}:quarantine`, raw);
+      migrated = validateAndMigrateSaveGame(await this.store.get<unknown>(this.backupKey));
+      if (migrated) this.loadNotice = 'Your save was damaged. An earlier backup was restored.';
+      else if (raw !== null) {
+        this.loadNotice = 'Your save was damaged and had no backup. A new game was started.';
+      }
+    }
     if (migrated) {
       // One-time mobile rescue: saves created before mobile detection may
       // persist High/Ultra/Cinematic on a phone = very low FPS. Downgrade
@@ -53,6 +76,10 @@ export class SaveManager {
       schemaVersion: 1,
       savedAtIso: new Date().toISOString(),
     };
+    if (!validateAndMigrateSaveGame(stamped)) {
+      throw new Error('Refused to store an invalid game state');
+    }
+    await this.rotateBackup();
     await this.store.put(this.saveKey, stamped);
     return stamped;
   }
@@ -60,7 +87,20 @@ export class SaveManager {
   public async reset(): Promise<SaveGameV1> {
     const fresh = createDefaultSaveGame();
     await this.store.put(this.saveKey, fresh);
+    await this.store.delete(this.backupKey);
     return fresh;
+  }
+
+  /** Keeps the stored save as the backup, at session start and then every few minutes. */
+  private async rotateBackup(): Promise<void> {
+    if (Date.now() - this.lastBackupMs < BACKUP_INTERVAL_MS) return;
+    try {
+      const previous = await this.store.get<unknown>(this.saveKey);
+      if (validateAndMigrateSaveGame(previous)) await this.store.put(this.backupKey, previous);
+      this.lastBackupMs = Date.now();
+    } catch {
+      // A missing backup must not stop the real save; the next save tries again.
+    }
   }
 
   public async dispose(): Promise<void> {

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased · `feat/region-decision-and-vehicle-condition`
+
+- Removed automatic travel to the next map. The player now chooses to continue, stay, view the destination or open the map, and travel happens only after confirmation and a successful save.
+- A new region starts at its depot. If a region cannot load, the start screen offers a way back.
+- Added tyre pressure, temperature, wear, punctures and blowouts, engine coolant temperature and overheating, and their gauges.
+- Added a Vehicle Simulation setting. Standard keeps crash damage visual; Realistic lets damage change the driving.
+- Vehicles stand on the parking brake after a spawn, tow or winch recovery.
+- Winch pull now depends on vehicle mass.
+- Damaged saves are kept and the last good backup is restored. Saves from a newer version are left alone, and failed saves are reported.
+- Orbit camera (key 4): drag all the way round, look from wheel level to top-down, scroll to zoom; turns by itself while parked (off with reduced camera shake).
+- Fleet trucks and buses no longer show flat mud panels around the wheels.
+- Reduced camera shake now works, garage repair totals match the charge, and the garage fits narrow windows.
+
 ## 0.1.1-preview.1 · Unreleased
 
 - Aligned fixed-step impulses and tire travel, integrated independent wheel speeds, and corrected cliff contact and origin shifts.

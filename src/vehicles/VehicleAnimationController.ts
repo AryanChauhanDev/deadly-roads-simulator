@@ -1,3 +1,4 @@
+import { COOLANT_WARN_C } from '../physics/EngineThermalModel.ts';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -222,7 +223,7 @@ export class VehicleAnimationController {
     gauges.airPsiNeedle.rotation.z = dialNeedleAngle(telemetry.airPressurePsi, this.spec.airTankCapacityPsi);
     gauges.fuelNeedle.rotation.z = dialNeedleAngle(telemetry.fuelPct, 100);
     if (extDash) {
-      const coolantC = computeCoolantTempC(
+      const coolantC = telemetry.coolantTempC ?? computeCoolantTempC(
         telemetry.rpm,
         gauges.rpmMax,
         telemetry.brakeHeatPct,
@@ -248,7 +249,7 @@ export class VehicleAnimationController {
       if (this.cabReadoutCooldownS <= 0) {
         gauges.updateReadout(telemetry.speedKmh, telemetry.rpm, telemetry.gear);
         if (this.bundle.tractorCockpit) {
-          const tcCoolant = computeCoolantTempC(
+          const tcCoolant = telemetry.coolantTempC ?? computeCoolantTempC(
             telemetry.rpm,
             gauges.rpmMax,
             telemetry.brakeHeatPct,
@@ -279,6 +280,8 @@ export class VehicleAnimationController {
       telemetry.airPressurePsi < 50 ||
       telemetry.brakeHeatPct > 65 ||
       telemetry.damage.components.engine < 0.55 ||
+      (telemetry.coolantTempC ?? 0) > COOLANT_WARN_C ||
+      (telemetry.tyres?.some((tyre) => tyre.leaking) ?? false) ||
       telemetry.fuelPct < 12;
     this.bundle.gauges.warningLampMat.emissiveColor = faultWarning
       ? this.colWarnOn

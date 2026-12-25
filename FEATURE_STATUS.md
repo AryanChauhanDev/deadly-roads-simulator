@@ -1,5 +1,7 @@
 # FEATURE_STATUS.md — Granular Implementation & Verification Matrix
 
+**Historical. Current status: `docs/FEATURE_TRACEABILITY_MATRIX.md`.**
+
 See the repair notes below and KNOWN_ISSUES.md for current acceptance gaps. The inherited matrix describes the earlier implementation.
 
 **Historical baseline snapshot:** `2026-12-17` — Verified against repository files on disk (`npm run typecheck`, `npm run test:unit` 21/21 passing, `npm run build` Vite+PWA, and `npm run test:e2e` 3/3 active Playwright specs passing across `1280×720` desktop and `390×844` mobile).

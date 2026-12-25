@@ -97,6 +97,7 @@ export interface BlockedDrivingNotice {
  */
 export function getBlockedDrivingNotice(state: {
   handbrake: boolean;
+  parkedAtSpawn?: boolean;
   doorsOpen: boolean;
   gear: number;
   fuelPct: number;
@@ -110,7 +111,12 @@ export function getBlockedDrivingNotice(state: {
     return { code: 'doors_open', message: 'Doors open — close doors to drive' };
   }
   if (state.handbrake && (state.throttle > 0.08 || Math.abs(state.speedKmh) < 1)) {
-    return { code: 'handbrake', message: 'Parking brake on — release to move' };
+    return {
+      code: 'handbrake',
+      message: state.parkedAtSpawn
+        ? 'Parked — accelerate to set off'
+        : 'Parking brake on — release to move',
+    };
   }
   if (state.gear === 0 && state.throttle > 0.08) {
     return { code: 'neutral_gear', message: 'Neutral selected — shift into gear' };

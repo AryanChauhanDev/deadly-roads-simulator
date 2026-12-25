@@ -23,6 +23,8 @@ import {
   type WeatherState,
 } from '../schemas/index.ts';
 import { ComponentDamageSystem } from './ComponentDamageSystem.ts';
+import { COOLANT_CRITICAL_C, EngineThermalModel } from './EngineThermalModel.ts';
+import type { TyreStepInput } from './TyreSystem.ts';
 import {
   ackermannAngles,
   axleLoadsWithTransfer,
@@ -38,6 +40,11 @@ const GRAVITY = 9.81;
 const AIR_DENSITY = 1.225;
 const WATER_DENSITY = 1000;
 const WATER_CD = 1.1;
+const WATTS_PER_HP = 745.7;
+const RPM_TO_RAD_S = (2 * Math.PI) / 60;
+const DEFAULT_AMBIENT_C = 15;
+/** About five minutes of critical overheating takes an engine to limp mode. */
+const OVERHEAT_DAMAGE_PER_S = 1 / 300;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -179,6 +186,8 @@ export class HeavyVehiclePhysics {
   private awdEngaged: boolean;
   private retarderActive = false;
   private handbrake = false;
+  /** Brake set by a spawn, not by the driver: the first pedal releases it. */
+  private spawnParked = false;
   private headlights = false;
   private turnSignal: TurnSignalState = 'none';
   private hazardLights = false;
@@ -189,6 +198,8 @@ export class HeavyVehiclePhysics {
   private brakeHeatPct = 0;
   private airPressurePsi: number;
   private slipRatio = 0;
+  private readonly engineThermal: EngineThermalModel;
+  private readonly tyreInputs: TyreStepInput[];
   private immobilized = false;
   private simTimeS = 0;
   private prevBrakePressed = false;
@@ -222,6 +233,8 @@ export class HeavyVehiclePhysics {
     this.wheelNormalLoadsN = new Array<number>(wheelCount).fill(0);
     this.wheelGrounded = new Array<boolean>(wheelCount).fill(false);
     this.prevSuspCompression = new Array<number>(wheelCount).fill(0);
+    this.engineThermal = new EngineThermalModel(spec.powerHp * WATTS_PER_HP);
+    this.tyreInputs = Array.from({ length: wheelCount }, () => ({ loadN: 0, slipSpeedMs: 0 }));
 
     this.cargoKg = Math.max(0, options.initialCargoKg ?? 0);
     this.passengerCount = Math.max(0, options.initialPassengers ?? 0);
@@ -322,6 +335,12 @@ export class HeavyVehiclePhysics {
 
   public setFuelPct(pct: number): void {
     this.fuelPct = clamp(pct, 0, 100);
+  }
+
+  /** Hold a freshly spawned vehicle on the parking brake until a pedal is used. */
+  public park(): void {
+    this.handbrake = true;
+    this.spawnParked = true;
   }
 
   public setImmobilized(immobilized: boolean): void {
@@ -522,6 +541,10 @@ export class HeavyVehiclePhysics {
       }
     }
 
+    if (this.spawnParked && (input.throttle > 0.05 || input.brake > 0.05)) {
+      this.handbrake = false;
+      this.spawnParked = false;
+    }
     this.processActions(input.actions);
 
     const originOffset = env.getOriginOffset();
@@ -777,7 +800,8 @@ export class HeavyVehiclePhysics {
         torqueCurve *
         driveInput *
         this.upgradeMods.powerMultiplier *
-        damageMods.engineTorqueMultiplier
+        damageMods.engineTorqueMultiplier *
+        (this.damageSystem.internalDamageOn ? this.engineThermal.torqueMultiplier : 1)
       : 0;
 
     const rawDriveForceN =
@@ -1040,6 +1064,11 @@ export class HeavyVehiclePhysics {
 
     // Update wheel spin, fuel, damage clock, and telemetry
     const yaw = Vector3.Dot(this.tmpAngVel, this.tmpUp);
+    // How much faster the driven tread would run than the ground if it spun freely.
+    const wheelspinMs =
+      totalDriveRatio > 0
+        ? Math.max(0, (this.rpm * RPM_TO_RAD_S * avgWheelRadius) / totalDriveRatio - speedAbs)
+        : 0;
     for (let i = 0; i < this.wheelAngles.length; i++) {
       const axle = this.spec.axles[i >> 1];
       const x = (i % 2 ? 1 : -1) * axle.trackWidthM / 2;
@@ -1054,6 +1083,34 @@ export class HeavyVehiclePhysics {
         this.angularSpeeds[i] = rolling * (1 + slip * 0.65) / axle.wheelRadiusM;
       } else this.angularSpeeds[i] *= Math.exp(-0.25 * safeDt);
       this.wheelAngles[i] += this.angularSpeeds[i] * safeDt;
+
+      const tyre = this.tyreInputs[i];
+      // The analytic fallback holds the body up without spring force, so it
+      // shares the weight evenly, as normalLoadForTraction does.
+      const loadN = this.physicsBody
+        ? this.wheelNormalLoadsN[i]
+        : (this.totalMassKg * GRAVITY) / this.wheelAngles.length;
+      tyre.loadN = this.wheelGrounded[i] ? loadN : 0;
+      tyre.slipSpeedMs = locked ? speedAbs : slip * wheelspinMs;
+    }
+
+    const ambientC = weather.temperatureC ?? DEFAULT_AMBIENT_C;
+    this.damageSystem.tyres.step(safeDt, this.tyreInputs, {
+      speedMs: vForward,
+      surface: roadSample.surface,
+      ambientC,
+      failures: this.damageSystem.internalDamageOn,
+    });
+    this.engineThermal.step(safeDt, {
+      brakePowerW: engineTorqueNm * this.rpm * RPM_TO_RAD_S,
+      running: hasFuel,
+      speedMs: speedAbs,
+      ambientC,
+      altitudeM: worldPos.y,
+      engineHealth: this.damageSystem.getComponentHealth('engine'),
+    });
+    if (this.engineThermal.coolantC > COOLANT_CRITICAL_C) {
+      this.damageSystem.wearComponent('engine', OVERHEAT_DAMAGE_PER_S * safeDt);
     }
 
     if (hasFuel) {
@@ -1165,6 +1222,7 @@ export class HeavyVehiclePhysics {
       switch (act) {
         case 'toggle_handbrake':
           this.handbrake = !this.handbrake;
+          this.spawnParked = false;
           break;
         case 'toggle_low_range':
           this.lowRange = !this.lowRange;
@@ -1277,6 +1335,7 @@ export class HeavyVehiclePhysics {
       awdEngaged: this.awdEngaged,
       retarderActive: this.retarderActive,
       handbrake: this.handbrake,
+      parkedAtSpawn: this.spawnParked,
       headlights: this.headlights,
       turnSignal: this.turnSignal,
       hazardLights: this.hazardLights,
@@ -1305,6 +1364,8 @@ export class HeavyVehiclePhysics {
       currentSurface: surface,
       slipRatio: Math.round(this.slipRatio * 1000) / 1000,
       immobilized: this.immobilized,
+      coolantTempC: Math.round(this.engineThermal.coolantC * 10) / 10,
+      tyres: this.damageSystem.tyres.getReadout(),
       damage: this.damageSystem.getState(),
     };
   }

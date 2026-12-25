@@ -4,6 +4,9 @@ export const DEFAULT_DB_VERSION = 1;
 
 const LS_FALLBACK_PREFIX = 'deadly-roads-fallback:';
 
+const savedAtMs = (value: unknown): number =>
+  Date.parse((value as { savedAtIso?: string } | null)?.savedAtIso ?? '') || 0;
+
 export class IndexedDbStore {
   private readonly dbName: string;
   private readonly storeName: string;
@@ -59,22 +62,28 @@ export class IndexedDbStore {
   }
 
   public async get<T>(key: string): Promise<T | null> {
+    const emergency = this.readLocalStorageFallback<T>(key);
+    let db: IDBDatabase;
     try {
-      const db = await this.openDb();
-      return await new Promise<T | null>((resolve, reject) => {
-        const tx = db.transaction(this.storeName, 'readonly');
-        const store = tx.objectStore(this.storeName);
-        const req = store.get(key);
-        req.onsuccess = () => {
-          resolve((req.result as T | undefined) ?? null);
-        };
-        req.onerror = () => {
-          reject(req.error ?? new Error(`IndexedDB get failed for ${key}`));
-        };
-      });
+      db = await this.openDb();
     } catch {
-      return this.readLocalStorageFallback<T>(key);
+      return emergency;
     }
+    // A failed read must not look like "no save": the caller would start a new
+    // game and write over the one that could not be read.
+    const stored = await new Promise<T | null>((resolve, reject) => {
+      const tx = db.transaction(this.storeName, 'readonly');
+      const store = tx.objectStore(this.storeName);
+      const req = store.get(key);
+      req.onsuccess = () => {
+        resolve((req.result as T | undefined) ?? null);
+      };
+      req.onerror = () => {
+        reject(req.error ?? new Error(`IndexedDB get failed for ${key}`));
+      };
+    });
+    if (stored === null || emergency === null) return stored ?? emergency;
+    return savedAtMs(emergency) > savedAtMs(stored) ? emergency : stored;
   }
 
   public async put<T>(key: string, value: T): Promise<void> {
@@ -90,7 +99,9 @@ export class IndexedDbStore {
       });
     } catch {
       this.writeLocalStorageFallback(key, value);
+      return;
     }
+    this.removeLocalStorageFallback(key);
   }
 
   public async delete(key: string): Promise<void> {
@@ -103,8 +114,9 @@ export class IndexedDbStore {
         tx.onerror = () => reject(tx.error ?? new Error(`IndexedDB delete failed for ${key}`));
       });
     } catch {
-      this.removeLocalStorageFallback(key);
+      // Database unavailable: the emergency copy below is then the only one.
     }
+    this.removeLocalStorageFallback(key);
   }
 
   public async close(): Promise<void> {
@@ -129,13 +141,9 @@ export class IndexedDbStore {
     }
   }
 
+  /** Throws when this storage is full or blocked too, so the player can be told. */
   private writeLocalStorageFallback<T>(key: string, value: T): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      localStorage.setItem(LS_FALLBACK_PREFIX + key, JSON.stringify(value));
-    } catch {
-      // Ignore quota errors in restricted environments
-    }
+    localStorage.setItem(LS_FALLBACK_PREFIX + key, JSON.stringify(value));
   }
 
   private removeLocalStorageFallback(key: string): void {

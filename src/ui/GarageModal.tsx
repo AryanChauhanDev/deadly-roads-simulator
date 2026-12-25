@@ -1,8 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ALL_DAMAGE_COMPONENT_IDS,
-  createDefaultVehicleDamageState,
-} from '../schemas/index.ts';
+import { createDefaultVehicleDamageState } from '../schemas/index.ts';
 import type {
   DamageComponentId,
   DriveHand,
@@ -14,10 +11,7 @@ import type {
   VehicleDamageState,
   VehicleSpec,
 } from '../schemas/index.ts';
-import {
-  INTERNAL_DAMAGE_ENABLED,
-  OUTER_DAMAGE_COMPONENTS,
-} from '../physics/ComponentDamageSystem.ts';
+import { componentRepairCost, computeRepairCosts } from '../game/repairCosts.ts';
 import type { FleetVehicle } from '../fleet/catalog.ts';
 import { estimateTopSpeedKmh } from '../fleet/fleetSpec.ts';
 import { computeDriverProgression } from './progression.ts';
@@ -45,13 +39,6 @@ export interface GarageModalProps {
 
 const PAINT_SWATCHES = ['#d97706', '#f59e0b', '#dc2626', '#2563eb', '#059669', '#e5e7eb', '#374151'];
 const ACCENT_SWATCHES = ['#111827', '#1f2937', '#f59e0b', '#f3f4f6', '#7f1d1d', '#0f172a'];
-
-const TWO_AXLE_EXCLUDED = new Set<DamageComponentId>([
-  'suspension_ml',
-  'suspension_mr',
-  'wheel_ml',
-  'wheel_mr',
-]);
 
 const COMPONENT_LABELS: Record<DamageComponentId, string> = {
   chassis: 'Body Panels & Frame',
@@ -85,12 +72,6 @@ interface GarageEntry {
   topSpeedKmh: number;
   capacityLabel: string;
   archetype: string;
-}
-
-function getComponentRepairCost(healthRatio: number, repairCostPerPct: number): number {
-  const missingPct = Math.max(0, (1 - Math.max(0, Math.min(1, healthRatio))) * 100);
-  if (missingPct < 0.1) return 0;
-  return Math.max(1, Math.ceil(missingPct * repairCostPerPct));
 }
 
 export const GarageModal: React.FC<GarageModalProps> = ({
@@ -205,16 +186,12 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   const refuelCost =
     missingLiters > 0.2 ? Math.max(1, Math.ceil(missingLiters * economy.fuelCostPerLiter)) : 0;
 
-  const activeComponents = ALL_DAMAGE_COMPONENT_IDS.filter(
-    (id) =>
-      (INTERNAL_DAMAGE_ENABLED || OUTER_DAMAGE_COMPONENTS.includes(id)) &&
-      (activeVehicle.axles.length >= 3 || !TWO_AXLE_EXCLUDED.has(id)),
-  );
-
-  const totalRepairCost = activeComponents.reduce((sum, id) => {
-    const ratio = healthState.components[id] ?? 1;
-    return sum + getComponentRepairCost(ratio, economy.repairCostPerPct);
-  }, 0);
+  const realistic = saveGame.vehicleSimulation === 'realistic';
+  const {
+    componentIds: activeComponents,
+    tyres: tyreCost,
+    total: totalRepairCost,
+  } = computeRepairCosts(activeVehicle, healthState, realistic, economy.repairCostPerPct);
 
   const installedSet = new Set(customization.installedUpgrades);
   const powerMult = economy.upgrades.reduce(
@@ -576,7 +553,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
 
                 <div className="dr-row-between">
                   <span className="dr-mono" style={{ fontSize: '0.82em' }}>
-                    Outer Body: <strong>{Math.round(healthState.overallPct)}%</strong>
+                    {realistic ? 'Vehicle Condition' : 'Outer Body'}: <strong>{Math.round(healthState.overallPct)}%</strong>
                   </span>
                   <button
                     type="button"
@@ -588,6 +565,12 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                     {totalRepairCost === 0 ? 'All Clean' : `Repair (${totalRepairCost} CR)`}
                   </button>
                 </div>
+
+                {tyreCost > 0 && (
+                  <div className="dr-mono" style={{ fontSize: '0.76em' }} data-testid="garage-tyre-cost">
+                    Includes worn or damaged tyres: {tyreCost} CR
+                  </div>
+                )}
 
                 <div className="dr-menu-section-label" style={{ marginTop: 6 }}>
                   Mountain Upgrades
@@ -621,12 +604,12 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                 })}
 
                 <div className="dr-menu-section-label" style={{ marginTop: 6 }}>
-                  Outer Cosmetic Panels
+                  {realistic ? 'Vehicle Parts' : 'Outer Cosmetic Panels'}
                 </div>
                 {activeComponents.map((compId) => {
                   const ratio = Math.max(0, Math.min(1, healthState.components[compId] ?? 1));
                   const pct = Math.round(ratio * 100);
-                  const cost = getComponentRepairCost(ratio, economy.repairCostPerPct);
+                  const cost = componentRepairCost(ratio, economy.repairCostPerPct);
                   return (
                     <div key={compId} className="dr-kv-cell dr-row-between">
                       <div>

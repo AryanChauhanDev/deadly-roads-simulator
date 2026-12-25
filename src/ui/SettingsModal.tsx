@@ -25,6 +25,7 @@ import { GRAPHICS_PRESETS } from '../schemas/index.ts';
 import type {
   AccessibilitySettings,
   FrameGenerationMode,
+  VehicleSimulationMode,
   GraphicsPreset,
   MobileFpsMode,
   WeatherId,
@@ -47,6 +48,8 @@ export interface SettingsModalProps {
   onChangeMobileFps: (fps: MobileFpsMode) => void;
   frameGenerationMode?: FrameGenerationMode;
   onChangeFrameGeneration?: (mode: FrameGenerationMode) => void;
+  vehicleSimulation?: VehicleSimulationMode;
+  onChangeVehicleSimulation?: (mode: VehicleSimulationMode) => void;
   onChangeWeather: (weather: WeatherId) => void;
   onChangeTimeOfDay: (hours: number) => void;
   onChangeAccessibility: (patch: Partial<AccessibilitySettings>) => void;
@@ -107,6 +110,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeMobileFps,
   frameGenerationMode = 'auto',
   onChangeFrameGeneration,
+  vehicleSimulation = 'standard',
+  onChangeVehicleSimulation,
   onChangeWeather,
   onChangeTimeOfDay,
   onChangeAccessibility,
@@ -239,8 +244,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleSaveClick = async () => {
-    await onSaveNow();
-    setSaveFeedback('Saved to IndexedDB');
+    try {
+      await onSaveNow();
+      setSaveFeedback('Saved to IndexedDB');
+    } catch {
+      setSaveFeedback('Not saved: browser storage is full or blocked');
+    }
     window.setTimeout(() => setSaveFeedback(null), 4500);
   };
 
@@ -840,6 +849,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {category === 'world' && (
               <>
+                <section className="dr-card">
+                  <div className="dr-toggle-row">
+                    <div>
+                      <div className="dr-setting-label">Vehicle Simulation</div>
+                      <div className="dr-setting-desc">
+                        Standard: crashes only mark the body. Realistic: damage, flat tyres and an
+                        overheated engine change how the vehicle drives. Switching to Standard
+                        repairs internal parts.
+                      </div>
+                    </div>
+                    <div className="dr-settings-btn-row">
+                      {(['standard', 'realistic'] as VehicleSimulationMode[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          className={`dr-btn dr-btn-sm ${
+                            vehicleSimulation === mode ? 'dr-btn-primary' : ''
+                          }`}
+                          data-testid={`settings-vehicle-sim-${mode}`}
+                          aria-pressed={vehicleSimulation === mode}
+                          onClick={() => onChangeVehicleSimulation?.(mode)}
+                        >
+                          {mode === 'standard' ? 'Standard' : 'Realistic'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+
                 <section className="dr-grid-2">
                   <div className="dr-card">
                     <div className="dr-menu-section-label">Weather Conditions</div>

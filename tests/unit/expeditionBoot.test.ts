@@ -32,4 +32,19 @@ describe('expedition startup', () => {
       expect(root.querySelector('[role=status]')).toBeNull();
     } finally { ctrl.dispose(); load.mockRestore(); }
   });
+
+  it('offers the way back when a newly chosen region fails to load', () => {
+    const show = () => {
+      const root = document.createElement('div');
+      root.innerHTML = renderToStaticMarkup(createElement(ExpeditionBoot, { stage: 'route', error: 'boom' }));
+      return root.querySelector('[data-testid="boot-return-region"]');
+    };
+    expect(show()).toBeNull();
+    window.sessionStorage.setItem('dr-pending-travel', '{"from":"desert-canyon","to":"himalayan-pass"}');
+    try {
+      expect(show()?.textContent).toMatch(/^Return to /);
+    } finally {
+      window.sessionStorage.clear();
+    }
+  });
 });

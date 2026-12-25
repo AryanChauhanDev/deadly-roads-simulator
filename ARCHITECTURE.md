@@ -113,6 +113,7 @@ Five presets defined in `src/engine/GraphicsPresetManager.ts` (`Low`, `Medium`, 
 
 - **Audio:** `ProceduralAudioEngine` synthesizes diesel sub/harmonic oscillators + waveshaper, turbo spool, exhaust retarder growl, dual-tone `Ab3 + C4` Himalayan air horn, low-air chime, air-brake release hiss, surface-specific tire noise, wind/rain ambience, crash thud/crunch, and rockfall rumble via Web Audio API.
 - **Storage:** `SaveManager` + `IndexedDbStore` persist `SaveGameV1` (`deadly-roads-db` / `saves` / `primary-save`) with automatic `localStorage` fallback and schema migration (`validateAndMigrateSaveGame()`).
+- **Save safety:** a save is checked for damaged fields on load. A damaged save is copied to `primary-save:quarantine` and `primary-save:backup` is restored, with a notice to the player. A save with a newer `schemaVersion` stops loading and is left untouched. The backup is refreshed at the first save of a session and every 5 minutes. The newer of the database and the `localStorage` emergency copy wins. There is no checksum: IndexedDB commits are atomic, and the check covers shape and value types only.
 - **PWA:** `vite-plugin-pwa` generates a standalone installable service worker caching all JS, CSS, HTML, SVG/PNG icons, JSON data, and `HavokPhysics.wasm` (`maximumFileSizeToCacheInBytes: 15 MiB`).
 
 ---
