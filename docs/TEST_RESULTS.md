@@ -1,5 +1,13 @@
 # Test Results (actual runs only)
 
+## 2026-12-25 — fleet rebuild and frame pacing
+- `npx tsc --noEmit -p .` — PASS
+- `npx vitest run` — 1,827 passed, 50 skipped, 51 files
+- `npm run build` — PASS, PWA precache 183 entries / 9,028 KiB
+- `python3 tools/fleet/generate_fleet.py` — 150 GLBs, 59.8 MB in the generator's units
+- Browser (Apple M3): contact sheet of models; truck, bus and tractor driven view; truck cab view
+- Playwright end-to-end — NOT RUN (browser not installed)
+
 ## 2026-12-17 — graphics/UI Milestone 1 (`muse/graphics-ui-overhaul`)
 - `npm run typecheck` — PASS
 - `npm run test:unit` — PASS, 7 files / 28 tests

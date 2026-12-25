@@ -87,3 +87,12 @@ Exclude secrets, personal information, dependencies, build output, private saves
 ## Handoff docs
 
 Milestone state, test results and performance records: `docs/AI_HANDOFF.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/TEST_RESULTS.md`, `docs/PERFORMANCE_REPORT.md`. Update them after every validated milestone; root docs remain canonical for architecture/roadmap/known issues.
+
+---
+
+## Model routing (added 2026-12-25 at Aryan's request)
+- The main session does the work itself by default.
+- Use a sub-agent only for an isolated task that justifies it: broad read-only investigation, or an independent review of a finished diff. Start with at most 3 to 4.
+- Pick the cheapest model that can do the task; use a stronger one only for hard debugging or architecture.
+- Inspect the diff and test output yourself before accepting a sub-agent's claim.
+- Record which agents ran, and why, in `docs/AI_HANDOFF.md`. Never report agents or token use that did not happen.

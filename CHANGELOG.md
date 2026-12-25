@@ -2,6 +2,8 @@
 
 ## Unreleased · `feat/region-decision-and-vehicle-condition`
 
+- All 150 trucks, buses and tractors rebuilt: wheel arches, tyres that clear the body, leaning windscreens, see-through glass with a driver, smooth paint.
+- Frame rate: loading stalls no longer strip graphics effects, resolution shrinks first, and frame generation is used only when nothing else is left.
 - Removed automatic travel to the next map. The player now chooses to continue, stay, view the destination or open the map, and travel happens only after confirmation and a successful save.
 - A new region starts at its depot. If a region cannot load, the start screen offers a way back.
 - Added tyre pressure, temperature, wear, punctures and blowouts, engine coolant temperature and overheating, and their gauges.

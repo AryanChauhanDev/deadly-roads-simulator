@@ -16,6 +16,8 @@ exist first. Platform is Web desktop unless stated. Performance is blank where n
 | VEH-02 | Suspension, weight transfer, slip | VEH-01 | ARCHITECTURE | `HeavyVehiclePhysics` | Unit | | IN DEVELOPMENT | Yaw is kinematic, DR-102 |
 | VEH-03 | Tyre pressure, heat, wear, puncture, blowout | VEH-01 | VEHICLE_PHYSICS_SPEC | `TyreSystem` | Unit | | VERIFIED | Blowout in unit tests only |
 | VEH-04 | Spare wheel, pressure adjustment | VEH-03 | | | | | NOT STARTED | |
+| VIS-01 | Fleet models: wheels clear the body, correct glazing | | | `generate_fleet.py` | `fleetModelGeometry` | | VERIFIED | Generated art; DR-017 |
+| PERF-01 | 60 rendered FPS on Cinematic (Apple M3) | | | `PerformanceGovernor`, `FrameGeneration` | `performanceGovernor` | PERFORMANCE_REPORT | IN DEVELOPMENT | Chase held 60; DR-111, DR-112 |
 | VEH-05 | Engine cooling and overheating | VEH-01 | VEHICLE_PHYSICS_SPEC | `EngineThermalModel` | Unit | | TESTED | Gauge seen in browser, overheating not |
 | VEH-06 | Clutch and stall | | | | | | NOT STARTED | |
 | VEH-07 | ABS, traction control | VEH-02 | | | | | NOT STARTED | |

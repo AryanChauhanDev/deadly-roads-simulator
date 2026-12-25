@@ -11,7 +11,8 @@
 | Tyres, engine temperature, mechanical damage | Verified in part 2026-12-25 | Realistic setting, off by default; `VEHICLE_PHYSICS_SPEC.md` |
 | Vehicle physics (chassis) | Kinematic yaw remains | DR-102 in `BUG_TRACKER.md` |
 | WebGPU parity (WGSL sky) | Pending | WebGL2 default, WebGPU opt-in |
-| Physical GPU 60 FPS certification | Pending | SwiftShader numbers are not GPU FPS |
+| Physical GPU 60 FPS certification | Pending | Apple M3 spot checks 2026-12-25 in `PERFORMANCE_REPORT.md`; cab view still short (DR-111) |
+| Fleet model geometry | Verified 2026-12-25 | 150 models, `fleetModelGeometry` test; generated art, not hand-authored |
 
 ## Progress accounting (from ROADMAP.md checklist, 102 requirements)
 - Overall project: 62/102 Implemented, Tested or Verified (36 Implemented,

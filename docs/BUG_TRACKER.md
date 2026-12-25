@@ -23,6 +23,8 @@ Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
 | DR-014 | Air temperature was unknown until the first weather update, so tyres started at 15 °C | S3 | Set only in `update` | Set at construction | `levels` | Test, browser |
 | DR-015 | Garage details panel was cut off on windows about 760 px wide | S2 | The middle grid column could not shrink | `minmax(0, 1fr)` and a wrapping caption | None (layout) | Browser |
 | DR-016 | Flat mud panels floated over the fleet truck and bus models, around the wheels | S2 | The donor vehicle's mud decals are not in `allMeshes`, so they were never hidden | Hidden with the rest of the donor | `glbDonorLeftovers` | Test, browser |
+| DR-017 | All 150 fleet models: front tyres buried in the cab, windscreens leaning forward, twin tyres sticking out, stone-like paint | S2 | No wheel arches; rotation sign; tyre widths; noisy panel texture | Generator rebuilt, models regenerated. Before/after: `evidence/dr017-fleet-*.jpg` | `fleetModelGeometry` | Test (365 failures before, 0 after), contact sheet, truck/bus/tractor in game |
+| DR-018 | Cinematic did not hold 60 FPS; effects were cut within seconds and Auto frame generation showed repeated frames | S2 | Loading stalls read as overload; restore attempts every 10 s; generated frames reused the old camera | Stalls ignored, supersampling shrinks first, restore backs off, frame generation is the last step | `performanceGovernor` | Test, browser on Apple M3 (`PERFORMANCE_REPORT.md`) |
 
 ## Open
 
@@ -38,3 +40,6 @@ Severity: S1 data loss or blocked play, S2 wrong behaviour, S3 minor.
 | DR-108 | `FEATURE_STATUS.md` is out of date | S3 | Use the traceability matrix |
 | DR-109 | A restored passenger contract takes capacity from the mission, not the vehicle | S3 | Found by reading `restoreMission`; not reproduced |
 | DR-110 | The "Tractors" filter button slightly overflows the garage list at about 760 px | S3 | Seen in the browser |
+| DR-111 | Cab view on High reached 60 FPS only at the lowest effect level (mirrors off) after about 45 s | S2 | Mirrors render the scene again in cab view |
+| DR-112 | Changing effect level freezes the picture for 0.3 to 1 s while shaders compile | S2 | Compile once during loading |
+| DR-113 | Truck and bus models average 412 and 446 KB, over the 400 KB target; all 150 total 57 MB (was 47 MB) | S3 | Arch lips, tyre blocks and window frames |

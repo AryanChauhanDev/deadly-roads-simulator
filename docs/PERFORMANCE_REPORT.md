@@ -3,6 +3,28 @@
 Canonical history: `../PERFORMANCE_BENCHMARKS.md`. SwiftShader = CPU
 rasterization; never present it as GPU FPS.
 
+## 2026-12-25 physical GPU: Apple M3, desktop app browser pane, dev server
+Himalayan Free Roam, 1440x900 viewport at DPR 2, chase or cab camera,
+counted from real `requestAnimationFrame` and scene renders with
+`tools/fleet/perfProbe.js` (`live`). Single runs on one machine, pane not
+always focused: indicative, not a certification.
+
+| Run | Start | Settled |
+| --- | --- | --- |
+| Cinematic, old code | 2160x1350, effects cut within seconds | 60 shown / **30 real** (frame generation) |
+| Cinematic, new code, chase | 2160x1350 | **60 real** at 1600x1000, level 1 or 2 (reflections off, at 2 also ambient occlusion) |
+| High, new code, cab | 1333x833 | 60 real at level 4 (mirrors off) after about 45 s; 39 to 49 before that |
+
+After the QA fixes, same day, **on battery**, pane visible (60 Hz): chase
+Cinematic held 60 real at level 1 and 54 at level 0, and the governor swung
+between the two; the dead band was then narrowed (unit-tested). The repeat
+run is not comparable: the owner drove in cab view during it, and it ended at
+level 4 with frame generation, 60 shown / 30 real. **The final governor has no
+clean GPU run yet.** Runs with a hidden pane are invalid (frames throttle to 1 Hz).
+
+Settling took about 10 s (chase) and included freezes up to 1 s from shader
+compilation. Not measured: other GPUs, mobile, production build, long drives.
+
 ## 2026-12-17 headless SwiftShader, preview build, cargo mission
 | Capture | Viewport | FPS | Frame ms | Draw calls | Active vertices | Heap MB |
 | --- | --- | --- | --- | --- | --- | --- |

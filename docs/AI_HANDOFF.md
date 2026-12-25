@@ -8,6 +8,10 @@ Canonical long-form docs live at repo root (`../ARCHITECTURE.md`,
 links there instead of duplicating them.
 
 ## Latest session: 2026-12-25, `feat/region-decision-and-vehicle-condition`
+- Later the same day: fleet models rebuilt (DR-017) and frame pacing fixed (DR-018). 1,827 tests pass, build passes. Open: DR-111 to DR-113, and a clean GPU run of the final governor (plugged in, pane visible, nobody driving).
+- Model viewer: `/tools/fleet/viewer.html?ids=truck-20,bus-01` on the dev server. Render profiler: `tools/fleet/perfProbe.js`.
+- The models are generated, not hand-authored. They are not AAA art; that needs an artist or licensed assets (owner decision).
+- Model routing used: main session did the work; one read-only performance investigation (Opus) and one independent QA review (Sonnet).
 - Cut from `muse/graphics-ui-overhaul` at `1b8bf69` (v0.9.39). Version number not changed.
 - Done: region travel decision, save recovery, tyre and coolant models, Realistic setting, parking brake, winch force. Fifteen defects fixed.
 - Read `ENGINEERING_AUDIT.md` (risks, engine decision, next milestones), `BUG_TRACKER.md` and `FEATURE_TRACEABILITY_MATRIX.md`.
