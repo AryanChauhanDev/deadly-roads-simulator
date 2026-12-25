@@ -1981,7 +1981,7 @@ export class GameController {
       );
       desiredLook.set(
         rootPos.x + hForward.x * rigCenterShiftM - Math.cos(this.orbitYaw) * shift,
-        rootPos.y + (view === 'wheels' ? 0.7 : showroomAspect < 1 ? 0.2 : 0.9),
+        rootPos.y + (view === 'wheels' ? 0.7 : showroomAspect < 1 ? -0.4 : 0.9),
         rootPos.z + hForward.z * rigCenterShiftM + Math.sin(this.orbitYaw) * shift,
       );
       targetFov = 0.86;
@@ -2189,7 +2189,8 @@ export class GameController {
     const aspect = this.canvas.clientHeight > 0 ? this.canvas.clientWidth / this.canvas.clientHeight : 1.6;
     if (aspect < 1.2) targetFov *= 1.12;
     // Portrait: the lower third holds the touch controls, so aim lower to lift the vehicle above them.
-    if (aspect < 1 && this.cameraMode === 'chase') desiredLook.y -= PORTRAIT_LOOK_DROP_M;
+    const driving = !this.inMenu && !this.showroomActive && !this.photoMode;
+    if (aspect < 1 && driving && this.cameraMode === 'chase') desiredLook.y -= PORTRAIT_LOOK_DROP_M;
     if (snap || !this.camSmoothedReady) {
       this.camFov = targetFov;
     } else {

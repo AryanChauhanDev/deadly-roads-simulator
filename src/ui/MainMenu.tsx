@@ -29,6 +29,7 @@ import { t, useAppLanguage, type AppLanguage } from './i18n.ts';
 import { getSharedUiAudio, playUiSound } from '../audio/UiAudioSystem.ts';
 import { startMenuMusic } from '../audio/menuMusic.ts';
 import { loadHudPreferences } from './hudPreferences.ts';
+import { ExitDialog } from './ExitDialog.tsx';
 import { useMenuNavigation } from './useMenuNavigation.ts';
 import { activeSlot } from '../storage/saveSlots.ts';
 import { SaveSlotsScreen } from './SaveSlotsScreen.tsx';
@@ -81,6 +82,10 @@ export interface MainMenuProps {
   onOpenSettings: () => void;
   onOpenWorldMap?: () => void;
   onOpenTutorial?: () => void;
+  /** Pause menu only: open the recovery dispatch for the current drive. */
+  onOpenRecovery?: () => void;
+  /** Persists the save for "Exit game"; the entry is hidden without it. */
+  onExitSave?: () => Promise<unknown>;
   onSwitchSaveSlot?: (slot: number) => Promise<void>;
   language?: AppLanguage;
 }
@@ -128,6 +133,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenWorldMap,
   onOpenTutorial,
   onSwitchSaveSlot,
+  onOpenRecovery,
+  onExitSave,
   language,
 }) => {
   const [lang] = useAppLanguage(language);
@@ -144,6 +151,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   }, []);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const [exitOpen, setExitOpen] = useState(false);
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const goBack = useCallback(() => {
@@ -237,12 +245,17 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
       </header>
 
+      {exitOpen && onExitSave && <ExitDialog onSave={onExitSave} onCancel={() => setExitOpen(false)} />}
+
       <nav className="dr-mm-list" aria-label="Primary navigation" hidden={tab !== 'home'}>
         <button type="button" className="dr-mm-item is-primary" data-testid="btn-continue" autoFocus
           onClick={() => { playUiSound('confirm'); onContinue(); }}>
           {isPausedInGame ? 'Resume Drive' : 'Continue'}
           <small>{activeLevel.name}</small>
         </button>
+            {isPausedInGame && onOpenRecovery && (
+              <button type="button" className="dr-mm-item" data-testid="menu-recovery" onClick={() => { playUiSound('click'); onOpenRecovery(); }}>Recovery &amp; Rescue</button>
+            )}
             <button type="button" className="dr-mm-item" data-testid="menu-tab-drive" onClick={() => { playUiSound('click'); setTab('drive'); }}>Expeditions</button>
             {onSwitchSaveSlot && (
               <button type="button" className="dr-mm-item" data-testid="menu-tab-saves" onClick={() => { playUiSound('click'); setTab('saves'); }}>New / Load Game</button>
@@ -259,6 +272,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button type="button" className="dr-mm-link" data-testid="btn-open-tutorial" onClick={() => { playUiSound('click'); onOpenTutorial(); }}>Guide</button>
           )}
             <button type="button" className="dr-mm-link" data-testid="menu-tab-controls" onClick={() => { playUiSound('click'); setTab('controls'); }}>Controls</button>
+          {onExitSave && (
+            <button type="button" className="dr-mm-link" data-testid="menu-exit" onClick={() => { playUiSound('click'); setExitOpen(true); }}>Exit game</button>
+          )}
         </div>
       </nav>
 

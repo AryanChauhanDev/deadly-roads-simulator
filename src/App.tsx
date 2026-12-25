@@ -802,6 +802,8 @@ export const App: React.FC = () => {
                 onOpenSettings={openSettings}
                 onOpenWorldMap={openWorldMap}
                 onOpenTutorial={openTutorial}
+                onOpenRecovery={RECOVERY_DIALOG_ENABLED ? () => { ctrl?.continueJourney(); handleOpenRecovery(); } : undefined}
+                onExitSave={async () => { await ctrl?.persistSaveNow(); }}
                 onSwitchSaveSlot={async (slot) => {
                   if (!ctrl) throw new Error('Game not ready');
                   await ctrl.persistSaveNow();

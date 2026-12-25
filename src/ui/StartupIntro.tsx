@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './startupIntro.css';
 
-const DURATION_MS = 3400;
+const DURATION_MS = 4600;
 const SEEN_KEY = 'dr-intro-seen';
 
 const shouldPlay = () =>
@@ -35,6 +35,8 @@ export const StartupIntro: React.FC = () => {
   if (!playing) return null;
   return (
     <div className="dr-intro" data-testid="startup-intro">
+      {/* shortcut: working studio name, replace once the owner chooses one. */}
+      <em>Deadly Roads Studio presents</em>
       <svg viewBox="0 0 120 60" aria-hidden="true">
         <path d="M4 54L40 12L62 38L76 24L116 54Z" pathLength="1" />
       </svg>

@@ -3612,3 +3612,10 @@ body {
   .dr-gar-card h3 { font-size: 15px; margin-bottom: 0; } .dr-gar-actions { margin-top: 4px; } .dr-gar-tile { flex-basis: 140px; } .dr-gar-tile span:not(.dr-gar-tile-paint):last-child { display: none; } }
 .dr-settings-about { margin: 0 0 4px; font-size: 13px; color: var(--dr-color-text-secondary); }
 @media (max-width: 640px) { .dr-settings-modal .dr-settings-shell { grid-template-rows: auto minmax(0, 1fr); } }
+.dr-exit { position: fixed; inset: 0; z-index: var(--dr-z-loading); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 20px; text-align: center; background: rgba(5, 8, 10, 0.94); pointer-events: auto; }
+.dr-exit h2 { margin: 0; letter-spacing: 0.14em; text-transform: uppercase; }
+.dr-exit p { margin: 0; color: var(--dr-color-text-secondary); }
+.dr-exit div { display: flex; gap: 10px; margin-top: 8px; }
+@media (max-height: 520px) { .dr-modal-sm .dr-modal-header, .dr-modal-sm .dr-modal-footer { padding-block: 4px; } .dr-modal-sm .dr-modal-body { gap: 4px; padding-block: 4px; } .dr-modal-sm { max-height: 96vh; } .dr-modal-sm .dr-card { padding-block: 6px; } .dr-modal-sm .dr-modal-body > p { display: none; } }
+@media (max-width: 600px) and (orientation: portrait) { .dr-mm-list .dr-mm-item { padding-block: 2px; min-height: 36px; } .dr-mm-list { gap: 0; } }
