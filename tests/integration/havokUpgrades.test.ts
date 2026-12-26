@@ -410,4 +410,77 @@ describe('parts together', () => {
     car.step({ throttle: 1 }, 15);
     expect(car.speedMs()).toBeGreaterThan(5);
   }, 60_000);
+
+  it('burns less at road speed with a taller top gear or axle, and more with a shorter axle', async () => {
+    const burned = async (id: string | null) => {
+      const v = resolveVehicle(spec, id ? [id] : []);
+      const car = await drive(v);
+      car.physics.setFuelPct(80);
+      for (let i = 0; i < 20 / DT; i++) {
+        car.setSpeed(60 / 3.6);
+        car.inside.gear = v.spec.forwardGearRatios.length;
+        car.step({ throttle: 0.4, autoShiftAssist: false });
+      }
+      return 80 - car.inside.fuelPct;
+    };
+    const stock = await burned(null);
+    for (const [id, sign] of [['gearbox-overdrive-top', -1], ['final-drive-highway', -1], ['final-drive-heavy-haul', 1]] as const) {
+      const change = await burned(id) / stock - 1;
+      log(`fuel at 60 km/h in top gear with ${id}: ${(change * 100).toFixed(1)}%`);
+      expect(change * sign, id).toBeGreaterThan(0.02);
+    }
+  }, 60_000);
+});
+
+describe('the lightest and the heaviest vehicle of each kind, with as many parts as they take', () => {
+  const extremes = (['truck', 'bus', 'tractor'] as const).flatMap((category) => {
+    const byMass = VEHICLES.filter((v) => v.category === category).sort((a, b) => a.curbWeightKg - b.curbWeightKg);
+    return [byMass[0], byMass[byMass.length - 1]];
+  });
+  /** Every place filled, giving way to the last part that fits, or to the first. */
+  const fill = (spec: VehicleSpec, parts: readonly UpgradeDefinition[]) => {
+    let on: readonly string[] = [];
+    for (const u of [...parts, ...parts]) {
+      const check = checkInstall(spec, on, u.id);
+      if (check.problems.length === 0 && !check.replaces) on = check.installedAfter;
+    }
+    return on;
+  };
+
+  it.each(extremes.flatMap((spec) => [
+    [spec.id, 'first choices', spec, UPGRADES_ON_SALE] as const,
+    [spec.id, 'last choices', spec, [...UPGRADES_ON_SALE].reverse()] as const,
+  ]))('%s, %s', async (_id, _name, spec, parts) => {
+    const on = fill(spec, parts);
+    expect(on.length).toBeGreaterThanOrEqual(5);
+    const v = resolveVehicle(spec, on);
+    expect(v.limits).toEqual([]);
+    for (const cargoKg of [0, v.spec.maxPayloadKg]) {
+      const car = await drive(v, { cargoKg });
+      const tilt = () => Vector3.TransformNormal(Vector3.Up(), car.chassis.computeWorldMatrix(true)).y;
+      const upright = (when: string) => expect(tilt(), when).toBeGreaterThan(0.97);
+      car.inside.handbrake = true;
+      const rest = car.chassis.position.y;
+      car.step({}, 3);
+      expect(Math.abs(car.chassis.position.y - rest), 'steady at rest').toBeLessThan(0.005);
+      expect(car.physics.wheelGrounded.every(Boolean), 'all wheels on the ground').toBe(true);
+
+      // The hardest pull there is: first gear, low range, full throttle from a standstill.
+      car.inside.handbrake = false;
+      car.inside.lowRange = true;
+      car.step({ throttle: 1 }, 3);
+      upright('pulling away in low range');
+      expect(car.speedMs()).toBeGreaterThan(0.5);
+      car.inside.lowRange = false;
+      let top = 0;
+      for (let i = 0; i < 20 / DT; i++) { car.step({ throttle: 1 }); top = Math.max(top, car.speedMs()); }
+      upright('at speed');
+      const allowed = figure(v, 'top-speed') / 3.6;
+      log(`${spec.id} ${on.length} parts, ${cargoKg} kg: ${(top * 3.6).toFixed(0)} km/h after 23 s, gearing allows ${(allowed * 3.6).toFixed(0)}`);
+      car.step({ brake: 1, autoShiftAssist: false }, 12);
+      upright('braking');
+      expect(Math.abs(car.speedMs()), 'stopped').toBeLessThan(0.5);
+      expect(Object.values(car.chassis.position).every((n) => typeof n !== 'number' || Number.isFinite(n))).toBe(true);
+    }
+  }, 120_000);
 });
