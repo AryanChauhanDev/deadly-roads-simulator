@@ -6,6 +6,7 @@ import {
 } from '../schemas/index.ts';
 import { IndexedDbStore } from './IndexedDbStore.ts';
 import { activeSlot, slotKey } from './saveSlots.ts';
+import { applyPendingImport } from './saveTransfer.ts';
 import { detectInitialPreset, isMobileDevice, probeRendererName } from '../engine/adaptiveQuality.ts';
 
 export const PRIMARY_SAVE_KEY = 'primary-save';
@@ -40,6 +41,12 @@ export class SaveManager {
 
   public async load(): Promise<SaveGameV1> {
     this.loadNotice = null;
+    const imported = await applyPendingImport(this.store, this.saveKey);
+    if (imported === 'applied') {
+      this.loadNotice = 'Save imported. The one it replaced can be restored in Settings.';
+    } else if (imported === 'rejected') {
+      this.loadNotice = 'The imported save could not be read. Your previous save was kept.';
+    }
     const raw = await this.store.get<unknown>(this.saveKey);
     const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
     if (typeof version === 'number' && version > SAVE_SCHEMA_VERSION) {

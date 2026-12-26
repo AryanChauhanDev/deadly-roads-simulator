@@ -31,6 +31,7 @@ import type {
   WeatherId,
 } from '../schemas/index.ts';
 import { APP_VERSION } from '../version.ts';
+import { StoragePanel } from './storage/StoragePanel.tsx';
 
 export interface SettingsModalProps {
   isOpen: boolean;
@@ -81,7 +82,7 @@ const CATEGORIES: ReadonlyArray<{ id: SettingsCategory; label: string; about: st
   { id: 'audio', label: 'Audio', about: 'Volume for the whole game and for the menu music.' },
   { id: 'world', label: 'Simulation & World', about: 'How deep the vehicle simulation goes, plus weather and time of day.' },
   { id: 'accessibility', label: 'Accessibility', about: 'Contrast, motion and colour. Interface size is under HUD & Warnings.' },
-  { id: 'data', label: 'Save Data & Help', about: 'Your local save, full screen and the survival guide.' },
+  { id: 'data', label: 'Save Data & Help', about: 'Your local save, backups, storage, full screen and the survival guide.' },
 ];
 
 const WEATHER_OPTIONS: ReadonlyArray<{ id: WeatherId; label: string }> = [
@@ -1175,6 +1176,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
                 </section>
+                <StoragePanel onSaveNow={onSaveNow} />
                 <section className="dr-card">
                   <div className="dr-menu-section-label">Survival Guide</div>
 
