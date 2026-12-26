@@ -175,16 +175,20 @@ const enginePull: Probe = async (stock, fitted) => {
   expectRatio(await pushN(throttled(fitted, 0.4), run) / await pushN(throttled(stock, 0.4), run), wheelN(fitted) / wheelN(stock), `pull in gear ${gear} at ${(speedMs * 3.6).toFixed(0)} km/h`);
 };
 
-/** Force at the contact patches of spinning wheels on ice: the push plus the rolling resistance it overcomes. */
+/** Slow enough to stay under the governed speed in every gear measured. */
+const CRAWL_MS = 0.15;
+
+/** Force at the contact patches of spinning wheels on ice. Held at a speed, pushN already adds back the rolling resistance. */
 async function slippingPullN(v: ResolvedVehicle, surface: SurfaceType = 'tarmac') {
-  const rolling = surface === 'mud' ? 0.055 : surface === 'gravel' ? 0.03 : 0.022;
-  return await pushN(v, { gear: 1, friction: 0.35, lowRange: true, surface }) + v.spec.curbWeightKg * G * rolling;
+  // At a crawl: the deepest low range reaches its governed speed at about 0.4 m/s, above which the
+  // engine rightly stops pushing.
+  return await pushN(v, { gear: 1, friction: 0.35, lowRange: true, speedMs: CRAWL_MS, surface });
 }
 
 /** One gear against the same gear before, at a crawl where every vehicle slips its clutch alike. */
 const gearPull = (gear: (v: ResolvedVehicle) => number, lowRange = false): Probe => async (stock, fitted) => {
   const force = (v: ResolvedVehicle) => figure(v, 'torque') * v.spec.forwardGearRatios[gear(v) - 1] * v.spec.finalDriveRatio * (lowRange ? v.spec.lowRangeMultiplier : 1);
-  const run = (v: ResolvedVehicle) => pushN(throttled(v, 0.12), { gear: gear(v), lowRange, speedMs: 0.4, friction: STICKY });
+  const run = (v: ResolvedVehicle) => pushN(throttled(v, 0.12), { gear: gear(v), lowRange, speedMs: CRAWL_MS, friction: STICKY });
   expectRatio(await run(fitted) / await run(stock), force(fitted) / force(stock), `pull in gear ${gear(fitted)}`);
 };
 

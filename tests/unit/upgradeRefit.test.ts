@@ -1,7 +1,9 @@
 /** Parts bought in the garage reach the physics of the vehicle being driven. */
 import { describe, expect, it } from 'vitest';
 import vehiclesJson from '../../src/schemas/data/vehicles.json' with { type: 'json' };
-import { HeavyVehiclePhysics } from '../../src/physics/HeavyVehiclePhysics.ts';
+import { FLEET_CATALOG } from '../../src/fleet/catalog.ts';
+import { fleetVehicleToSpec } from '../../src/fleet/fleetSpec.ts';
+import { computeUpgradeModifiers, HeavyVehiclePhysics } from '../../src/physics/HeavyVehiclePhysics.ts';
 import type { VehicleSpec } from '../../src/schemas/index.ts';
 import { resolveVehicle } from '../../src/upgrades/index.ts';
 
@@ -27,5 +29,31 @@ describe('a vehicle with workshop parts', () => {
     const bare = resolveVehicle(stock, []);
     physics.refit(bare.spec, bare.modifiers);
     expect(physics.getMassPropertiesSnapshot().mass).toBeCloseTo(before, 6);
+  });
+});
+
+describe('vehicles that had no workshop before', () => {
+  const all = [...(vehiclesJson as { vehicles: VehicleSpec[] }).vehicles, ...FLEET_CATALOG.map(fleetVehicleToSpec)];
+
+  it('are untouched when nothing is fitted', () => {
+    for (const vehicle of all) {
+      const bare = resolveVehicle(vehicle, []);
+      expect(bare.spec, vehicle.id).toEqual(vehicle);
+      expect(bare.modifiers, vehicle.id).toMatchObject(computeUpgradeModifiers([]));
+    }
+  });
+
+  it('keep the same numbers with the four parts older saves can hold', () => {
+    const old = ['tires_allterrain', 'brakes_ceramic', 'suspension_hd', 'turbo_tune'];
+    for (const vehicle of all) {
+      for (const parts of [...old.map((id) => [id]), old]) {
+        const fitted = resolveVehicle(vehicle, parts);
+        expect(fitted.spec, `${vehicle.id} ${parts}`).toEqual(vehicle);
+        const before = computeUpgradeModifiers(parts);
+        for (const [key, value] of Object.entries(before)) {
+          expect(fitted.modifiers[key as keyof typeof before], `${vehicle.id} ${parts} ${key}`).toBeCloseTo(value, 6);
+        }
+      }
+    }
   });
 });
