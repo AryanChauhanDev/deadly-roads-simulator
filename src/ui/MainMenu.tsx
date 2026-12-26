@@ -30,6 +30,7 @@ import { getSharedUiAudio, playUiSound } from '../audio/UiAudioSystem.ts';
 import { startMenuMusic } from '../audio/menuMusic.ts';
 import { loadHudPreferences } from './hudPreferences.ts';
 import { ExitDialog } from './ExitDialog.tsx';
+import { UpdateCard } from './storage/UpdateCard.tsx';
 import { useMenuNavigation } from './useMenuNavigation.ts';
 import { activeSlot } from '../storage/saveSlots.ts';
 import { SaveSlotsScreen } from './SaveSlotsScreen.tsx';
@@ -246,6 +247,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       </header>
 
       {exitOpen && onExitSave && <ExitDialog onSave={onExitSave} onCancel={() => setExitOpen(false)} />}
+
+      {tab === 'home' && <UpdateCard onSaveNow={onExitSave} />}
 
       <nav className="dr-mm-list" aria-label="Primary navigation" hidden={tab !== 'home'}>
         <button type="button" className="dr-mm-item is-primary" data-testid="btn-continue" autoFocus

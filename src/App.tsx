@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StartupIntro } from './ui/StartupIntro.tsx';
-import { switchToSlot } from './storage/saveSlots.ts';
+import { slotSwitchAddress, switchToSlot } from './storage/saveSlots.ts';
 import type { BootStage } from './game/bootStages.ts';
 import type { MenuGamepadAction, TouchInputState } from './engine/InputManager.ts';
 import { loadKeyBindings, type KeyBindingMap } from './engine/InputActionRegistry.ts';
 import {
   flushPendingSwReload,
   isSwUpdatePending,
+  setSwBeforeReload,
   setSwSafeCheckpointPredicate,
 } from './pwa/registerServiceWorker.ts';
 import { ExpeditionBoot } from './ui/ExpeditionBoot.tsx';
@@ -172,6 +173,8 @@ export const App: React.FC = () => {
         .init((stage) => {
           if (active) setBootStage(stage);
         })
+        // A version accepted in another tab reloads this one: save first.
+        .then(() => { if (active) setSwBeforeReload(() => ctrl.persistSaveNow()); })
         .catch((error: unknown) => {
           if (!active) return;
           setBootError(error instanceof Error ? error.message : String(error));
@@ -180,6 +183,7 @@ export const App: React.FC = () => {
 
     return () => {
       active = false;
+      setSwBeforeReload(null);
       ctrl.dispose();
       controllerRef.current = null;
     };
@@ -808,7 +812,7 @@ export const App: React.FC = () => {
                   if (!ctrl) throw new Error('Game not ready');
                   await ctrl.persistSaveNow();
                   switchToSlot(slot, uiState.activeLevel.id);
-                  window.location.reload();
+                  window.location.assign(slotSwitchAddress(window.location.href));
                 }}
                 language={language}
               />

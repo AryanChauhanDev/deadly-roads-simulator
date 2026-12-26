@@ -12,6 +12,8 @@ import {
   stageSaveImport,
 } from '../../src/storage/saveTransfer.ts';
 
+import { slotSwitchAddress } from '../../src/storage/saveSlots.ts';
+
 let n = 0;
 const freshStore = () => new IndexedDbStore(`transfer-test-${n++}`);
 
@@ -186,5 +188,11 @@ describe('an import that cannot be written', () => {
 
     expect(loaded.credits).toBe(1234);
     expect(manager.loadNotice).toMatch(/not imported/);
+  });
+});
+
+describe('the address after switching save slots', () => {
+  it('drops the region in the address, so the slot opens where it was left', () => {
+    expect(slotSwitchAddress('https://game.test/play/?level=sach-pass&x=1#menu')).toBe('https://game.test/play/?x=1');
   });
 });

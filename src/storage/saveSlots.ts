@@ -48,6 +48,14 @@ export async function freeSlot(store: IndexedDbStore): Promise<number | null> {
  * Points the next boot at another slot; reload the page afterwards. The region
  * is kept outside the save file, so it is stored and restored per slot here.
  */
+/** A `?level=` left in the address would override the region of the slot being opened. */
+export function slotSwitchAddress(href: string): string {
+  const url = new URL(href);
+  url.searchParams.delete('level');
+  url.hash = '';
+  return url.toString();
+}
+
 export function switchToSlot(slot: number, currentLevelId: string): void {
   const storage = window.localStorage;
   storage.setItem(levelKey(activeSlot()), currentLevelId);
