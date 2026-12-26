@@ -264,3 +264,35 @@ the current code.
 **Correction (same day):** the drives in the two tables above did not all run with the same drivetrain setting (DR-169):
 some had low range and diff lock, some had neither. Each passed as run, but they are not one comparable matrix and are
 replaced by the next run, which records both settings.
+
+## 2026-12-26 — Stage A, route drives in one drivetrain setting, build 00d6e93f73f8e954 (commit 883f1fa)
+
+Held mode (the game advances only between scripted inputs), `--jobs 4`: 16 of 16 passed, all with low range and
+differential lock engaged, no time off the road and no stall. These replace the two tables above.
+
+| Vehicle | Route | Direction | Load | Result | Distance | Health | Hits | Closest traffic (m) | Edge (m) | Sim min | End state |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bus (Alpine Coach) | main | down | empty | PASS | 100% | 100 | 0 | 2.9 | 0.35 | 17.2 | 4c343a7e1fbd5a87 |
+| Bus (Alpine Coach) | main | down | full | PASS | 100% | 100 | 0 | 2.9 | -0.17 | 16.7 | 45bee2a33d6b64ab |
+| Bus (Alpine Coach) | main | up | empty | PASS | 100% | 100 | 0 | 2.5 | 0.26 | 20.4 | 6668ffda1599bc5e |
+| Bus (Alpine Coach) | main | up | full | PASS | 100% | 100 | 0 | 2.8 | 0.35 | 18.1 | dcd0d50f6c60b7e6 |
+| Bus (Alpine Coach) | ridge | down | empty | PASS | 100% | 100 | 0 | 3 | 0.01 | 14.6 | d6ef3a6e5c4de2fb |
+| Bus (Alpine Coach) | ridge | down | full | PASS | 100% | 100 | 0 | 2.9 | -0.01 | 14.2 | 0d627de9debf6d78 |
+| Bus (Alpine Coach) | ridge | up | empty | PASS | 100% | 100 | 0 | 2.8 | -0.03 | 16.9 | 54cea17c30ec2730 |
+| Bus (Alpine Coach) | ridge | up | full | PASS | 100% | 100 | 0 | 2.8 | 0.01 | 17.1 | 1694bc40d76a65e3 |
+| Truck (Garuda K-650) | main | down | empty | PASS | 100% | 100 | 0 | 3 | -0.74 | 14.3 | dbf940adbe1ad2cd |
+| Truck (Garuda K-650) | main | down | full | PASS | 100% | 100 | 0 | 3 | -0.77 | 14.3 | d2e65693416745b4 |
+| Truck (Garuda K-650) | main | up | empty | PASS | 100% | 100 | 0 | 2.8 | -0.21 | 18 | 18ec18249d4c9d0e |
+| Truck (Garuda K-650) | main | up | full | PASS | 100% | 100 | 0 | 2.8 | -0.25 | 18.1 | 095502653b72f15a |
+| Truck (Garuda K-650) | ridge | down | empty | PASS | 100% | 100 | 0 | 3 | -0.74 | 14.2 | 1d01458c143ae84d |
+| Truck (Garuda K-650) | ridge | down | full | PASS | 100% | 100 | 0 | 3 | -0.77 | 14.2 | 4cc638d137c20f57 |
+| Truck (Garuda K-650) | ridge | up | empty | PASS | 100% | 100 | 0 | 2.6 | -0.22 | 16.4 | fee7b51ea5eb8de2 |
+| Truck (Garuda K-650) | ridge | up | full | PASS | 100% | 100 | 0 | 2.6 | -0.23 | 16.6 | 44f6298996ec8ed5 |
+
+Edge is how far the outermost wheel went past the drivable edge (negative: stayed inside). The bus on the main road
+reached 0.26 to 0.35 m in three runs, with a rear axle cutting in on a bend while the scripted driver held a line off
+centre for traffic. No wheel lost support. Whether a player's line does the same is not measured.
+
+Repeatability: eight concurrent short runs of one configuration ended in one identical state after the fix (DR-169).
+The sixteen full drives were run once each, so their repeatability is not shown.
+
