@@ -99,6 +99,8 @@ interface PendingImpact {
   slideMs: number;
   /** 1 / mass of what was hit; 0 for the ground, walls and anything that does not give way. */
   otherInverseMass: number;
+  /** The fastest any part of the vehicle was closing, when all it met stands still. */
+  mostMs: number;
   /** The strongest contact, which places the damage. */
   strongest: number;
   worldPos: Vec3;
@@ -122,6 +124,7 @@ export class ComponentDamageSystem {
 
   /** Velocity going into the current physics step, before a contact changes it. */
   private readonly approachVelocity = new Vector3();
+  private readonly approachSpin = new Vector3();
   private readonly tmpInvQuat = new Quaternion();
   private readonly tmpVec = new Vector3();
 
@@ -234,6 +237,7 @@ export class ComponentDamageSystem {
         impulse: Vector3.Zero(),
         slideMs: 0,
         otherInverseMass: 0,
+        mostMs: 0,
         strongest: -1,
         worldPos: { x: 0, y: 0, z: 0 },
         localPos: { x: 0, y: 0, z: 0 },
@@ -241,6 +245,10 @@ export class ComponentDamageSystem {
         otherTag: otherName,
       });
       worldNormal.scaleAndAddToRef(impulse, hit.step);
+      // Only the first contact of an impact saw the speed it came at; later ones see it already stopped
+      // or spun by the hit.
+      if (ev.collidedAgainst?.getMotionType() !== PhysicsMotionType.STATIC) hit.mostMs = Infinity;
+      else hit.mostMs ||= this.approachVelocity.length() + this.approachSpin.length() * Vector3.Distance(worldPoint, node.position);
       if (impulse > hit.strongest) {
         hit.strongest = impulse;
         const v = this.approachVelocity;
@@ -269,7 +277,10 @@ export class ComponentDamageSystem {
   public stepClock(dt: number, brakeHeatPct: number, airPressurePsi: number): void {
     this.simTimeS += Math.max(0, dt);
     this.settleImpact(Math.max(0, dt));
-    if (this.attachedBody) this.approachVelocity.copyFrom(this.attachedBody.getLinearVelocity());
+    if (this.attachedBody) {
+      this.approachVelocity.copyFrom(this.attachedBody.getLinearVelocity());
+      this.approachSpin.copyFrom(this.attachedBody.getAngularVelocity());
+    }
     this.state.brakeHeatPct = clamp(brakeHeatPct, 0, 100);
     this.state.airPressurePsi = clamp(airPressurePsi, 0, this.spec.airTankCapacityPsi);
   }
@@ -286,7 +297,7 @@ export class ComponentDamageSystem {
     hit.ageS += dt;
     if (hit.ageS < IMPACT_WINDOW_S) return;
     this.pending = null;
-    this.processImpact(hit.worldPos, hit.localPos, hit.localNormal, hit.impulse.length(), hit.otherTag, hit.slideMs, hit.otherInverseMass);
+    this.processImpact(hit.worldPos, hit.localPos, hit.localNormal, hit.impulse.length(), hit.otherTag, hit.slideMs, hit.otherInverseMass, hit.mostMs);
   }
 
   public processImpact(
@@ -297,14 +308,19 @@ export class ComponentDamageSystem {
     otherTag = 'terrain',
     slideMs = 0,
     otherInverseMass = 0,
+    mostMs = Infinity,
   ): ImpactRecord | null {
     const push = Math.max(0, impulse);
     const deltaV = push / this.totalMassKg;
     // What the bodywork absorbs: the motion the push takes out of both bodies (a loaded truck
     // brings more, a boulder brings its own) and the sliding that friction takes out.
     const slowed = Math.min(slideMs, BODY_FRICTION * deltaV);
-    const absorbedTwice = push ** 2 * (1 / this.totalMassKg + otherInverseMass)
-      + this.totalMassKg * slowed * (2 * slideMs - slowed);
+    // A push that also throws the vehicle back counts the rebound, which the bodywork gives back:
+    // against something that stands still it cannot take in more than the vehicle brought.
+    const absorbedTwice = Math.min(
+      push ** 2 * (1 / this.totalMassKg + otherInverseMass) + this.totalMassKg * slowed * (2 * slideMs - slowed),
+      this.totalMassKg * mostMs ** 2,
+    );
     // Per kg of the empty vehicle: a heavier vehicle is built stronger, its load adds no strength.
     const energy = absorbedTwice / this.spec.curbWeightKg;
     if (energy < HARMLESS_DELTA_V_MS ** 2) return null;

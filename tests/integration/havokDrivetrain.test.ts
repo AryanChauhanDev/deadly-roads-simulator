@@ -62,9 +62,9 @@ async function rig(spec: VehicleSpec, grade: number, opts: { load?: [number, num
     scene, physics, chassis, inside,
     massKg: physics.recomputeMassAndCG().mass,
     forwardMs: () => Vector3.Dot(inside.physicsBody.getLinearVelocity(), ahead),
-    step: (throttle: number, seconds = DT) => {
+    step: (throttle: number, seconds = DT, extra: { brake?: number; autoShiftAssist?: boolean } = {}) => {
       for (let i = 0; i < Math.round(seconds / DT); i++) {
-        physics.step(DT, { throttle, brake: 0, steer: 0, horn: false }, road);
+        physics.step(DT, { throttle, brake: 0, steer: 0, horn: false, ...extra }, road);
         scene.getPhysicsEngine()!._step(DT);
       }
     },
@@ -105,6 +105,24 @@ describe.each(HEROES)('%s drivetrain and suspension', (_name, spec, cargoKg, pas
       expect(car.massKg * G * Math.sin(Math.atan(grade)) * endMs).toBeLessThan(spec.powerHp * 746);
     }, 60_000);
   }
+
+  // A diesel's governor cuts the fuel at its top speed: each gear has a road speed it cannot drive past.
+  it.each([
+    ['first gear held by hand', 1, 0, { autoShiftAssist: false }],
+    ['reverse, backing on the brake pedal', 0, spec.reverseGearRatio, { brake: 1 }],
+  ] as const)('stops pushing at the governed speed in %s', async (_how, throttle, reverseRatio, extra) => {
+    const car = await rig(spec, 0, { load });
+    car.step(0, 1);
+    car.inside.handbrake = false;
+    car.step(throttle, 40, extra);
+    const ratio = (reverseRatio || spec.forwardGearRatios[0]) * spec.finalDriveRatio;
+    const governedMs = ((spec.redlineRpm * 1.1 * 2 * Math.PI) / 60 / ratio) * spec.axles[0].wheelRadiusM;
+    const speedMs = Math.abs(car.forwardMs());
+    log(`${spec.id} ${_how} ${(speedMs * 3.6).toFixed(1)} km/h, governed ${(governedMs * 3.6).toFixed(1)}`);
+    car.scene.dispose();
+    expect(speedMs).toBeGreaterThan(governedMs * 0.5);
+    expect(speedMs).toBeLessThan(governedMs);
+  }, 60_000);
 
   it('turns its wheels by the distance it covers', async () => {
     const car = await rig(spec, 0, { load });

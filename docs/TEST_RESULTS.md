@@ -211,3 +211,28 @@ Later the same day, after the mud panel fix (DR-016): typecheck PASS, 48 files /
 - Failed: desktop passenger bus mission and save persistence, 300 s timeout. Alone it passed in 4.8 min; the
   same test on the pre-garage commit b3aed4d passed in 4.5 min (one sample each). Tracked as DR-135.
 - SwiftShader, built app, 1280x720, FPS before to after the workshop: menu 0.76 / 0.79, garage steady 2.56 / 7.82.
+
+## 2026-12-26 — Stage A, route drives with traffic (held mode), build 8be8b2e389fe394d (code of 5b5e116)
+
+`node scripts/route-drives.mjs --jobs 4`, desktop Apple Silicon, GPU Chromium. 16 of 16 passed. "Edge" is the furthest a
+wheel went beyond the road edge. Simulated minutes; the game is advanced by the test driver, so this is not real-time play.
+`npx vitest run`: 78 files, 2372 tests passed. `npx tsc --noEmit`: clean.
+
+| Vehicle | Route | Direction | Load | Result | Distance | Health | Hits | Closest traffic (m) | Edge (m) | Sim min |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bus (Alpine Coach) | main | down | empty | PASS | 100% | 100 | 0 | 3 | -0.17 | 16.8 |
+| Bus (Alpine Coach) | main | down | full | PASS | 100% | 100 | 0 | 2.9 | 0.25 | 17.2 |
+| Bus (Alpine Coach) | main | up | empty | PASS | 100% | 100 | 0 | 2.4 | 0.26 | 20.5 |
+| Bus (Alpine Coach) | main | up | full | PASS | 100% | 100 | 0 | 2.8 | 0.34 | 18.1 |
+| Bus (Alpine Coach) | ridge | down | empty | PASS | 100% | 100 | 0 | 3 | -0.01 | 14.6 |
+| Bus (Alpine Coach) | ridge | down | full | PASS | 100% | 100 | 0 | 2.9 | -0.01 | 14.2 |
+| Bus (Alpine Coach) | ridge | up | empty | PASS | 100% | 100 | 0 | 2.8 | -0.03 | 16.9 |
+| Bus (Alpine Coach) | ridge | up | full | PASS | 100% | 100 | 0 | 2.8 | 0 | 17.1 |
+| Truck (Garuda K-650) | main | down | empty | PASS | 100% | 100 | 0 | 3 | -0.75 | 14.3 |
+| Truck (Garuda K-650) | main | down | full | PASS | 100% | 100 | 0 | 3 | -0.78 | 14.3 |
+| Truck (Garuda K-650) | main | up | empty | PASS | 100% | 100 | 0 | 2.5 | -0.18 | 18.9 |
+| Truck (Garuda K-650) | main | up | full | PASS | 100% | 100 | 0 | 2.8 | -0.25 | 18.1 |
+| Truck (Garuda K-650) | ridge | down | empty | PASS | 100% | 100 | 0 | 3 | -0.75 | 14.2 |
+| Truck (Garuda K-650) | ridge | down | full | PASS | 100% | 100 | 0 | 3 | -0.78 | 14.2 |
+| Truck (Garuda K-650) | ridge | up | empty | PASS | 100% | 100 | 0 | 2.6 | -0.23 | 16.4 |
+| Truck (Garuda K-650) | ridge | up | full | PASS | 100% | 100 | 0 | 2.6 | -0.23 | 16.6 |

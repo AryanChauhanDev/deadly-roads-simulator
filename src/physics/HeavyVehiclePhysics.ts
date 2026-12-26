@@ -815,8 +815,13 @@ export class HeavyVehiclePhysics {
           : 0.92 - ((rpmNorm - 0.78) / 0.22) * 0.24;
 
     const drivetrainEff = 0.87;
+    // A diesel's governor cuts the fuel at its top speed, so each gear has a road speed it cannot
+    // drive past. Rolling against the gear the clutch slips instead, and the engine still pushes.
+    const drivingRpm = (this.gear === -1 ? -wheelOmega : wheelOmega) * totalDriveRatio * (60 / (2 * Math.PI));
+    const governor = clamp((this.spec.redlineRpm * 1.08 - drivingRpm) / (this.spec.redlineRpm * 0.08), 0, 1);
     const engineTorqueNm = hasFuel
       ? this.spec.torqueNm *
+        governor *
         Math.exp(-Math.max(0, worldPos.y - 1800) / 10500) * // approximate turbo derating
         torqueCurve *
         driveInput *
