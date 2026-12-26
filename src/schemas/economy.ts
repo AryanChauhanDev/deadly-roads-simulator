@@ -13,11 +13,15 @@ export interface AccessibilitySettings {
   tiltSteeringEnabled: boolean;
 }
 
-export type GarageUpgradeId =
-  | 'tires_allterrain'
-  | 'brakes_ceramic'
-  | 'suspension_hd'
-  | 'turbo_tune';
+/** An id from data/upgrades.json. Saves hold these, so an id is never renamed or reused. */
+export type GarageUpgradeId = string;
+
+/** Garage parts the player owns but has not fitted. */
+export interface WorkshopState {
+  /** Goes up with every transaction, so a click made on an outdated screen can be told apart. */
+  revision: number;
+  inventory: Record<GarageUpgradeId, number>;
+}
 
 export interface GarageUpgradeSpec {
   id: GarageUpgradeId;

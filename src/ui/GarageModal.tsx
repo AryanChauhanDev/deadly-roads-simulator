@@ -16,6 +16,8 @@ import type { FleetVehicle } from '../fleet/catalog.ts';
 import { estimateTopSpeedKmh } from '../fleet/fleetSpec.ts';
 import { computeDriverProgression } from './progression.ts';
 import { useModalFocusTrap } from './useModalFocusTrap.ts';
+import { UpgradeWorkshopPanel } from './garage/UpgradeWorkshopPanel.tsx';
+import { UPGRADES_ON_SALE, resolveVehicle, type UpgradeAction, type UpgradeOutcome } from '../upgrades/index.ts';
 
 export interface GarageModalProps {
   isOpen: boolean;
@@ -34,6 +36,8 @@ export interface GarageModalProps {
   onRepairAll: (vehicleId: string) => void;
   onRefuel: (vehicleId: string) => void;
   onInstallUpgrade: (vehicleId: string, upgradeId: GarageUpgradeId) => void;
+  /** Runs a job in the workshop. Without it only the parts of the economy file can be fitted, through onInstallUpgrade. */
+  onUpgradeAction?: (action: UpgradeAction) => Promise<UpgradeOutcome>;
   onClose: () => void;
   /** Camera angle on the live vehicle; `panelOpen` asks to frame it clear of the side panel. */
   onShowroomView?: (view: ShowroomView, panelOpen: boolean) => void;
@@ -123,6 +127,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   onRepairAll,
   onRefuel,
   onInstallUpgrade,
+  onUpgradeAction,
   onClose,
   onShowroomView,
   onShowroomRotate,
@@ -223,8 +228,11 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     saveGame.vehicleHealth[activeVehicle.id] ??
     createDefaultVehicleDamageState(activeVehicle.airTankCapacityPsi);
 
+  // The vehicle with its parts, from the resolver the simulation uses.
+  const fitted = resolveVehicle(activeVehicle, customization.installedUpgrades);
+
   const fuelPct = Math.max(0, Math.min(100, saveGame.vehicleFuelPct[activeVehicle.id] ?? 100));
-  const missingLiters = ((100 - fuelPct) / 100) * activeVehicle.fuelCapacityL;
+  const missingLiters = ((100 - fuelPct) / 100) * fitted.spec.fuelCapacityL;
   const refuelCost =
     missingLiters > 0.2 ? Math.max(1, Math.ceil(missingLiters * economy.fuelCostPerLiter)) : 0;
 
@@ -235,12 +243,8 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     total: totalRepairCost,
   } = computeRepairCosts(activeVehicle, healthState, realistic, economy.repairCostPerPct);
 
-  const installedSet = new Set(customization.installedUpgrades);
-  const powerMult = economy.upgrades.reduce(
-    (acc, u) => (installedSet.has(u.id) ? acc * u.powerMultiplier : acc),
-    1.0,
-  );
-  const effectiveHp = Math.round(activeVehicle.powerHp * powerMult);
+  const effectiveHp = Math.round(fitted.spec.powerHp * fitted.modifiers.powerMultiplier);
+  const effectiveNm = Math.round(fitted.spec.torqueNm * fitted.modifiers.powerMultiplier);
 
   const handlePreview = (vehicleId: string) => {
     setPreviewId(vehicleId);
@@ -276,11 +280,13 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     { id: 'tractor', label: 'Tractors' },
   ];
 
+  // The catalogue speed, changed by as much as the parts change the gearing.
+  const topSpeedKmh = Math.round(activeEntry.topSpeedKmh * (estimateTopSpeedKmh(fitted.spec) / estimateTopSpeedKmh(activeVehicle)));
   const maxOf = (pick: (e: GarageEntry) => number) => Math.max(1, ...entries.map(pick));
   const statBars = [
     ['Power', `${effectiveHp} HP`, effectiveHp / maxOf((e) => e.spec.powerHp)],
-    ['Torque', `${activeVehicle.torqueNm.toLocaleString()} Nm`, activeVehicle.torqueNm / maxOf((e) => e.spec.torqueNm)],
-    ['Top speed', `${activeEntry.topSpeedKmh} km/h`, activeEntry.topSpeedKmh / maxOf((e) => e.topSpeedKmh)],
+    ['Torque', `${effectiveNm.toLocaleString()} Nm`, effectiveNm / maxOf((e) => e.spec.torqueNm)],
+    ['Top speed', `${topSpeedKmh} km/h`, topSpeedKmh / maxOf((e) => e.topSpeedKmh)],
     ['Fuel', `${Math.round(fuelPct)}%`, fuelPct / 100],
     ['Condition', `${Math.round(healthState.overallPct)}%`, healthState.overallPct / 100],
   ] as const;
@@ -432,10 +438,11 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                     ['Length × width', `${activeVehicle.lengthM.toFixed(1)} × ${activeVehicle.widthM.toFixed(2)} m`],
                     ['Height', `${activeVehicle.heightM.toFixed(2)} m`],
                     ['Wheelbase', `${activeVehicle.wheelbaseM.toFixed(2)} m`],
-                    ['Kerb weight', `${activeVehicle.curbWeightKg.toLocaleString()} kg`],
+                    ['Kerb weight', `${fitted.spec.curbWeightKg.toLocaleString()} kg`],
+                    ['Payload', `${fitted.spec.maxPayloadKg.toLocaleString()} kg`],
                     ['Axles', `${activeVehicle.axles.length}`],
-                    ['Forward gears', `${activeVehicle.forwardGearRatios.length}`],
-                    ['Fuel tank', `${activeVehicle.fuelCapacityL} L`],
+                    ['Forward gears', `${fitted.spec.forwardGearRatios.length}`],
+                    ['Fuel tank', `${fitted.spec.fuelCapacityL} L`],
                   ] as const).map(([label, value]) => (
                     <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
                   ))}
@@ -462,23 +469,16 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               </>
             )}
 
-            {section === 'service' && economy.upgrades.map((upg) => {
-              const installed = installedSet.has(upg.id);
-              const short = upg.costCredits - saveGame.credits;
-              return (
-                <article key={upg.id} className={`dr-gar-upgrade${installed ? ' is-fitted' : ''}`} data-testid={`garage-upgrade-${upg.id}`}>
-                  <h4>{upg.name}</h4>
-                  <p>{upg.description}</p>
-                  {!installed && upg.powerMultiplier !== 1 && (
-                    <p className="dr-mono">{effectiveHp} → {Math.round(effectiveHp * upg.powerMultiplier)} HP</p>
-                  )}
-                  <button type="button" className="dr-btn dr-btn-sm" data-testid={`garage-install-${upg.id}`}
-                    disabled={installed || short > 0} onClick={() => onInstallUpgrade(activeVehicle.id, upg.id)}>
-                    {installed ? 'Fitted' : short > 0 ? `${upg.costCredits} CR · ${short} short` : `Fit for ${upg.costCredits} CR`}
-                  </button>
-                </article>
-              );
-            })}
+            {section === 'service' && (onUpgradeAction ? (
+              <UpgradeWorkshopPanel vehicle={activeVehicle} saveGame={saveGame} onAction={onUpgradeAction} />
+            ) : (
+              <UpgradeWorkshopPanel vehicle={activeVehicle} saveGame={saveGame} actions={['buy-and-fit']}
+                offered={UPGRADES_ON_SALE.filter((u) => economy.upgrades.some((old) => old.id === u.id))}
+                onAction={async ({ vehicleId, upgradeId }) => {
+                  onInstallUpgrade(vehicleId, upgradeId);
+                  return { ok: true, message: '' };
+                }} />
+            ))}
 
             {section === 'condition' && (
               <>

@@ -1,0 +1,643 @@
+{
+  "schemaVersion": 1,
+  "upgrades": [
+    {
+      "id": "tires_allterrain",
+      "name": "Deep-Lug Himalayan All-Terrain Tires",
+      "description": "An open, deep tread that grips 14% better on every surface.",
+      "slot": "tyres",
+      "priceCredits": 850,
+      "mass": { "kg": 0, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"]
+      },
+      "effects": { "grip": 0.14 }
+    },
+    {
+      "id": "brakes_ceramic",
+      "name": "High-Altitude Sintered Brake Pads",
+      "description": "Pads that take up 35% less heat per stop and give it off 35% faster on long descents.",
+      "slot": "brakes",
+      "priceCredits": 950,
+      "mass": { "kg": 0, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"]
+      },
+      "effects": { "brakeCooling": 0.35 }
+    },
+    {
+      "id": "suspension_hd",
+      "name": "Heavy-Duty Reinforced Leaf & Coil Pack",
+      "description": "Springs 18% stiffer on every axle. Sinks less under load and on the low side of a sloping road, and grips 3% better.",
+      "slot": "springs",
+      "priceCredits": 1100,
+      "mass": { "kg": 0, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"]
+      },
+      "effects": { "springRatio": 1.18, "grip": 0.03 }
+    },
+    {
+      "id": "turbo_tune",
+      "name": "High-Altitude Compensated Turbo Tune",
+      "description": "15% more torque at every engine speed. The radiator stays the same, so the coolant runs hotter on long climbs.",
+      "slot": "engine-tune",
+      "priceCredits": 1350,
+      "mass": { "kg": 0, "at": "engine" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"],
+        "except": {
+          "vehicleIds": ["fleet-bus-31-electric-city", "fleet-bus-32-electric-city", "fleet-bus-33-electric-city", "fleet-bus-34-electric-city", "fleet-bus-35-electric-city"],
+          "reason": "This bus has an electric motor, so there is no diesel engine to work on."
+        }
+      },
+      "effects": { "boostRatio": 1.15 }
+    },
+    {
+      "id": "frame-doubler-plates",
+      "name": "Doubled Frame Rails",
+      "description": "Steel plates riveted along the main rails. Allows 1,200 kg more total weight, of which the plates take 190 kg.",
+      "slot": "frame",
+      "priceCredits": 2200,
+      "mass": { "kg": 190, "at": "frame" },
+      "fits": {
+        "categories": ["truck"],
+        "range": {
+          "grossWeightKg": [10000, 30000]
+        }
+      },
+      "effects": { "grossWeightKg": 1200 }
+    },
+    {
+      "id": "frame-boxed-rails-light",
+      "name": "Boxed Rails for Light Trucks",
+      "description": "Closes the open frame rails of a light truck. Allows 250 kg more total weight for 45 kg of steel.",
+      "slot": "frame",
+      "priceCredits": 900,
+      "mass": { "kg": 45, "at": "frame" },
+      "fits": {
+        "categories": ["truck"],
+        "range": {
+          "grossWeightKg": [2000, 9999]
+        }
+      },
+      "effects": { "grossWeightKg": 250 }
+    },
+    {
+      "id": "frame-coach-underframe",
+      "name": "Reinforced Coach Underframe",
+      "description": "Stronger longerons and outriggers. Allows 600 kg more total weight for 110 kg of steel.",
+      "slot": "frame",
+      "priceCredits": 1900,
+      "mass": { "kg": 110, "at": "frame" },
+      "fits": {
+        "categories": ["bus"],
+        "range": {
+          "grossWeightKg": [7000, 30000]
+        }
+      },
+      "effects": { "grossWeightKg": 600 }
+    },
+    {
+      "id": "frame-light-crossmembers",
+      "name": "Aluminium Crossmembers",
+      "description": "Replaces the steel crossmembers. The vehicle is 140 kg lighter and can carry that much more.",
+      "slot": "frame",
+      "priceCredits": 1600,
+      "mass": { "kg": -140, "at": "frame" },
+      "fits": {
+        "categories": ["truck", "bus"],
+        "range": {
+          "grossWeightKg": [10000, 30000]
+        }
+      },
+      "effects": {}
+    },
+    {
+      "id": "engine-longstroke-crank",
+      "name": "Long-Stroke Crankshaft Rebuild",
+      "description": "140 Nm more, reached 100 rpm earlier. The longer stroke lowers the engine speed limit by 120 rpm.",
+      "slot": "engine",
+      "priceCredits": 2600,
+      "mass": { "kg": 35, "at": "engine" },
+      "fits": {
+        "categories": ["truck", "bus"],
+        "range": {
+          "torqueNm": [900, 3400]
+        },
+        "except": {
+          "vehicleIds": ["fleet-bus-31-electric-city", "fleet-bus-32-electric-city", "fleet-bus-33-electric-city", "fleet-bus-34-electric-city", "fleet-bus-35-electric-city"],
+          "reason": "This bus has an electric motor, so there is no diesel engine to work on."
+        }
+      },
+      "effects": { "torqueNm": 140, "peakTorqueRpm": -100, "redlineRpm": -120 }
+    },
+    {
+      "id": "engine-highflow-head",
+      "name": "High-Flow Cylinder Head and Injectors",
+      "description": "28 hp and 60 Nm more, and 120 rpm more engine speed. It pulls best 60 rpm later.",
+      "slot": "engine",
+      "priceCredits": 2300,
+      "mass": { "kg": 5, "at": "engine" },
+      "fits": {
+        "categories": ["truck", "bus"],
+        "range": {
+          "torqueNm": [900, 3400]
+        },
+        "except": {
+          "vehicleIds": ["fleet-bus-31-electric-city", "fleet-bus-32-electric-city", "fleet-bus-33-electric-city", "fleet-bus-34-electric-city", "fleet-bus-35-electric-city"],
+          "reason": "This bus has an electric motor, so there is no diesel engine to work on."
+        }
+      },
+      "effects": { "torqueNm": 60, "powerHp": 28, "peakTorqueRpm": 60, "redlineRpm": 120 }
+    },
+    {
+      "id": "engine-bigbore-block",
+      "name": "Big-Bore Engine Block",
+      "description": "A larger block with its own radiator: 260 Nm and 55 hp more. It puts 120 kg over the engine mounts.",
+      "slot": "engine",
+      "priceCredits": 4800,
+      "mass": { "kg": 120, "at": "engine" },
+      "fits": {
+        "categories": ["truck", "bus"],
+        "range": {
+          "torqueNm": [1800, 3400]
+        },
+        "except": {
+          "vehicleIds": ["fleet-bus-31-electric-city", "fleet-bus-32-electric-city", "fleet-bus-33-electric-city", "fleet-bus-34-electric-city", "fleet-bus-35-electric-city"],
+          "reason": "This bus has an electric motor, so there is no diesel engine to work on."
+        }
+      },
+      "effects": { "torqueNm": 260, "powerHp": 55 }
+    },
+    {
+      "id": "engine-tractor-overbore",
+      "name": "Tractor Overbore Kit",
+      "description": "Larger pistons and liners for a small tractor engine: 38 Nm and 8 hp more.",
+      "slot": "engine",
+      "priceCredits": 1100,
+      "mass": { "kg": 12, "at": "engine" },
+      "fits": {
+        "categories": ["tractor"],
+        "range": {
+          "torqueNm": [190, 800]
+        }
+      },
+      "effects": { "torqueNm": 38, "powerHp": 8 }
+    },
+    {
+      "id": "engine-tractor-long-block",
+      "name": "Tractor Long-Block Engine",
+      "description": "A bigger engine for a large tractor: 130 Nm and 26 hp more, and 140 kg more over the front axle.",
+      "slot": "engine",
+      "priceCredits": 2600,
+      "mass": { "kg": 140, "at": "engine" },
+      "fits": {
+        "categories": ["tractor"],
+        "range": {
+          "torqueNm": [801, 1700]
+        }
+      },
+      "effects": { "torqueNm": 130, "powerHp": 26 }
+    },
+    {
+      "id": "gearbox-crawler-first",
+      "name": "Crawler Gear Set",
+      "description": "First and reverse gear are 35% shorter, the top gear stays. More pull from a standstill, wider steps between gears.",
+      "slot": "gearbox",
+      "priceCredits": 1400,
+      "mass": { "kg": 25, "at": "gearbox" },
+      "fits": {
+        "categories": ["truck", "tractor"]
+      },
+      "effects": { "firstGearRatio": 1.35 }
+    },
+    {
+      "id": "gearbox-overdrive-top",
+      "name": "Overdrive Top Gear",
+      "description": "The top gear is 20% taller. The engine turns slower and burns less at road speed, but climbs less in top.",
+      "slot": "gearbox",
+      "priceCredits": 1300,
+      "mass": { "kg": 15, "at": "gearbox" },
+      "fits": {
+        "categories": ["truck", "bus"]
+      },
+      "effects": { "topGearRatio": 0.8 }
+    },
+    {
+      "id": "gearbox-ten-speed",
+      "name": "Ten-Speed Gearbox",
+      "description": "Ten gears over the same span, so the engine stays closer to its best speed.",
+      "slot": "gearbox",
+      "priceCredits": 3400,
+      "mass": { "kg": 60, "at": "gearbox" },
+      "fits": {
+        "categories": ["truck"],
+        "range": {
+          "forwardGears": [4, 8]
+        }
+      },
+      "effects": { "forwardGears": 10 }
+    },
+    {
+      "id": "gearbox-coach-eight-speed",
+      "name": "Eight-Speed Coach Gearbox",
+      "description": "Eight gears over the same span, so the engine stays closer to its best speed on climbs.",
+      "slot": "gearbox",
+      "priceCredits": 2800,
+      "mass": { "kg": 45, "at": "gearbox" },
+      "fits": {
+        "categories": ["bus"],
+        "range": {
+          "forwardGears": [4, 6]
+        }
+      },
+      "effects": { "forwardGears": 8 }
+    },
+    {
+      "id": "gearbox-tractor-twelve-speed",
+      "name": "Twelve-Speed Creeper Gearbox",
+      "description": "Twelve gears for a tractor, starting with a first gear 20% shorter than before.",
+      "slot": "gearbox",
+      "priceCredits": 2400,
+      "mass": { "kg": 70, "at": "gearbox" },
+      "fits": {
+        "categories": ["tractor"],
+        "range": {
+          "forwardGears": [4, 8]
+        }
+      },
+      "effects": { "forwardGears": 12, "firstGearRatio": 1.2 }
+    },
+    {
+      "id": "transfer-deep-low",
+      "name": "Deep-Reduction Transfer Case",
+      "description": "Low range is 35% shorter, for crawling up and down the steepest tracks. High range does not change.",
+      "slot": "transfer-case",
+      "priceCredits": 1500,
+      "mass": { "kg": 40, "at": "gearbox" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"]
+      },
+      "effects": { "lowRangeRatio": 1.35 }
+    },
+    {
+      "id": "final-drive-mountain",
+      "name": "Mountain Axle Ratio",
+      "description": "Final drive 12% shorter. More pull in every gear; the engine turns 12% faster at the same road speed, and the top speed falls by a tenth.",
+      "slot": "final-drive",
+      "priceCredits": 1200,
+      "mass": { "kg": 0, "at": "rear-axles" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"]
+      },
+      "effects": { "finalDriveRatio": 1.12 }
+    },
+    {
+      "id": "final-drive-heavy-haul",
+      "name": "Heavy-Haul Axle Ratio",
+      "description": "Final drive 25% shorter, for full loads on steep roads. The top speed falls by a fifth.",
+      "slot": "final-drive",
+      "priceCredits": 1450,
+      "mass": { "kg": 8, "at": "rear-axles" },
+      "fits": {
+        "categories": ["truck", "tractor"]
+      },
+      "effects": { "finalDriveRatio": 1.25 }
+    },
+    {
+      "id": "final-drive-highway",
+      "name": "Highway Axle Ratio",
+      "description": "Final drive 12% taller. Lower engine speed and fuel use on the flat, less pull on climbs.",
+      "slot": "final-drive",
+      "priceCredits": 1200,
+      "mass": { "kg": 0, "at": "rear-axles" },
+      "fits": {
+        "categories": ["truck", "bus"]
+      },
+      "effects": { "finalDriveRatio": 0.88 }
+    },
+    {
+      "id": "front-drive-heavy",
+      "name": "Driven Front Axle, Heavy Truck",
+      "description": "A driven steering axle and its shaft. The whole weight of the truck gives traction, for 340 kg on the front axle.",
+      "slot": "front-drive",
+      "priceCredits": 5200,
+      "mass": { "kg": 340, "at": "front-axle" },
+      "fits": {
+        "categories": ["truck"],
+        "drivetrains": ["4x2", "6x4"],
+        "range": {
+          "curbWeightKg": [3000, 20000]
+        }
+      },
+      "needs": ["transfer-deep-low"],
+      "effects": { "drivesFrontAxle": true }
+    },
+    {
+      "id": "front-drive-light",
+      "name": "Driven Front Axle, Light Truck",
+      "description": "A driven steering axle for a pickup. The whole weight gives traction, for 110 kg on the front axle.",
+      "slot": "front-drive",
+      "priceCredits": 2400,
+      "mass": { "kg": 110, "at": "front-axle" },
+      "fits": {
+        "categories": ["truck"],
+        "drivetrains": ["4x2"],
+        "range": {
+          "curbWeightKg": [1500, 2999]
+        }
+      },
+      "needs": ["transfer-deep-low"],
+      "effects": { "drivesFrontAxle": true }
+    },
+    {
+      "id": "front-drive-tractor",
+      "name": "Mechanical Front-Wheel Assist",
+      "description": "Drives the front wheels of a two-wheel-drive tractor from the gearbox. Adds 170 kg to the front axle.",
+      "slot": "front-drive",
+      "priceCredits": 2600,
+      "mass": { "kg": 170, "at": "front-axle" },
+      "fits": {
+        "categories": ["tractor"],
+        "drivetrains": ["4x2"]
+      },
+      "effects": { "drivesFrontAxle": true }
+    },
+    {
+      "id": "springs-rear-helper",
+      "name": "Rear Helper Springs",
+      "description": "Extra leaves on the rear axles, 30% stiffer. The back sinks less under cargo and rides harder when empty.",
+      "slot": "springs",
+      "priceCredits": 900,
+      "mass": { "kg": 70, "at": "rear-axles" },
+      "fits": {
+        "categories": ["truck"]
+      },
+      "effects": { "rearSpringRatio": 1.3 }
+    },
+    {
+      "id": "springs-parabolic-light",
+      "name": "Parabolic Leaf Springs",
+      "description": "Fewer, tapered leaves: 90 kg lighter and 15% softer all round. Softer over bumps, but it sinks deeper under load and on the low side of a sloping road.",
+      "slot": "springs",
+      "priceCredits": 1700,
+      "mass": { "kg": -90, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus"],
+        "range": {
+          "grossWeightKg": [7000, 30000]
+        }
+      },
+      "effects": { "frontSpringRatio": 0.85, "rearSpringRatio": 0.85 }
+    },
+    {
+      "id": "springs-front-heavy",
+      "name": "Heavy Front Springs",
+      "description": "Front springs 25% stiffer. The nose sinks less under a heavier engine or a driven front axle.",
+      "slot": "springs",
+      "priceCredits": 650,
+      "mass": { "kg": 30, "at": "front-axle" },
+      "fits": {
+        "categories": ["truck"]
+      },
+      "effects": { "frontSpringRatio": 1.25 }
+    },
+    {
+      "id": "dampers-heavy-duty",
+      "name": "Heavy-Duty Dampers",
+      "description": "Valved for half of critical damping. The body settles sooner after a bump.",
+      "slot": "dampers",
+      "priceCredits": 700,
+      "mass": { "kg": 8, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"]
+      },
+      "effects": { "dampingRatio": 0.5 }
+    },
+    {
+      "id": "dampers-expedition",
+      "name": "Expedition Reservoir Dampers",
+      "description": "Valved for 65% of critical damping. The body hardly rocks, but sharp edges come through harder.",
+      "slot": "dampers",
+      "priceCredits": 1250,
+      "mass": { "kg": 16, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus"]
+      },
+      "effects": { "dampingRatio": 0.65 }
+    },
+    {
+      "id": "tyres-siped-regional",
+      "name": "Siped Regional Tyres",
+      "description": "Fine cuts across the tread give 6% more grip on every surface. A cheaper step than deep lugs.",
+      "slot": "tyres",
+      "priceCredits": 420,
+      "mass": { "kg": 0, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus"]
+      },
+      "effects": { "grip": 0.06 }
+    },
+    {
+      "id": "brakes-vented-drums",
+      "name": "Ribbed Brake Drums",
+      "description": "Cooling ribs around each drum: 20% less heat per stop and 20% faster cooling, for 24 kg.",
+      "slot": "brakes",
+      "priceCredits": 520,
+      "mass": { "kg": 24, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"]
+      },
+      "effects": { "brakeCooling": 0.2 }
+    },
+    {
+      "id": "brakes-disc-conversion",
+      "name": "Ventilated Disc Brakes",
+      "description": "Discs on every axle: 50% less heat per stop, 50% faster cooling, and 50 kg lighter than the drums.",
+      "slot": "brakes",
+      "priceCredits": 2900,
+      "mass": { "kg": -50, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus"],
+        "range": {
+          "curbWeightKg": [3000, 20000]
+        }
+      },
+      "effects": { "brakeCooling": 0.5 }
+    },
+    {
+      "id": "brake-cooling-ducts",
+      "name": "Brake Cooling Ducts",
+      "description": "Leads air from the front onto the brakes: 10% less heat per stop and 10% faster cooling. Works with any brakes.",
+      "slot": "brake-cooling",
+      "priceCredits": 380,
+      "mass": { "kg": 6, "at": "front-axle" },
+      "fits": {
+        "categories": ["truck", "bus"]
+      },
+      "effects": { "brakeCooling": 0.1 }
+    },
+    {
+      "id": "ballast-rear-tyre-fill",
+      "name": "Liquid Fill, Rear Tyres",
+      "description": "320 kg of salt water in the rear tyres. More weight for traction, carried low down, and less payload.",
+      "slot": "ballast-rear",
+      "priceCredits": 260,
+      "mass": { "kg": 320, "at": "rear-axles" },
+      "fits": {
+        "categories": ["tractor"],
+        "range": {
+          "rearWheelRadiusM": [0.5, 0.9],
+          "curbWeightKg": [1700, 20000]
+        }
+      },
+      "effects": {}
+    },
+    {
+      "id": "ballast-front-tyre-fill",
+      "name": "Liquid Fill, Front Tyres",
+      "description": "110 kg of salt water in the front tyres. Puts weight back on the steering axle.",
+      "slot": "ballast-front",
+      "priceCredits": 180,
+      "mass": { "kg": 110, "at": "front-axle" },
+      "fits": {
+        "categories": ["tractor"],
+        "range": {
+          "frontWheelRadiusM": [0.38, 0.9]
+        }
+      },
+      "effects": {}
+    },
+    {
+      "id": "ballast-frame-plates",
+      "name": "Ballast Plates in the Frame",
+      "description": "600 kg of cast plates between the frame rails. Lowers the centre of mass of an empty truck, and costs that much payload.",
+      "slot": "ballast-rear",
+      "priceCredits": 540,
+      "mass": { "kg": 600, "at": "frame" },
+      "fits": {
+        "categories": ["truck"],
+        "range": {
+          "grossWeightKg": [10000, 30000]
+        }
+      },
+      "effects": {}
+    },
+    {
+      "id": "fuel-tank-long-range",
+      "name": "Long-Range Fuel Tank",
+      "description": "180 litres more. Counted full, it weighs 190 kg.",
+      "slot": "fuel-tank",
+      "priceCredits": 950,
+      "mass": { "kg": 190, "at": "fuel-tank" },
+      "fits": {
+        "categories": ["truck", "bus"],
+        "range": {
+          "grossWeightKg": [10000, 30000]
+        },
+        "except": {
+          "vehicleIds": ["fleet-bus-31-electric-city", "fleet-bus-32-electric-city", "fleet-bus-33-electric-city", "fleet-bus-34-electric-city", "fleet-bus-35-electric-city"],
+          "reason": "This bus has an electric motor, so there is no diesel engine to work on."
+        }
+      },
+      "effects": { "fuelCapacityL": 180 }
+    },
+    {
+      "id": "fuel-tank-twin",
+      "name": "Twin Expedition Tanks",
+      "description": "320 litres more in a second tank on the other rail. Counted full, it weighs 335 kg.",
+      "slot": "fuel-tank",
+      "priceCredits": 1700,
+      "mass": { "kg": 335, "at": "fuel-tank" },
+      "fits": {
+        "categories": ["truck"],
+        "range": {
+          "wheelbaseM": [4.4, 12],
+          "grossWeightKg": [10000, 30000]
+        }
+      },
+      "effects": { "fuelCapacityL": 320 }
+    },
+    {
+      "id": "fuel-tank-tractor",
+      "name": "Tractor Auxiliary Tank",
+      "description": "60 litres more. Counted full, it weighs 62 kg.",
+      "slot": "fuel-tank",
+      "priceCredits": 420,
+      "mass": { "kg": 62, "at": "fuel-tank" },
+      "fits": {
+        "categories": ["tractor"]
+      },
+      "effects": { "fuelCapacityL": 60 }
+    },
+    {
+      "id": "cooling-highland-radiator",
+      "name": "Highland Radiator",
+      "description": "A core with 30% more surface, for thin air and slow climbs.",
+      "slot": "cooling",
+      "priceCredits": 1150,
+      "mass": { "kg": 25, "at": "engine" },
+      "fits": {
+        "categories": ["truck", "bus", "tractor"],
+        "except": {
+          "vehicleIds": ["fleet-bus-31-electric-city", "fleet-bus-32-electric-city", "fleet-bus-33-electric-city", "fleet-bus-34-electric-city", "fleet-bus-35-electric-city"],
+          "reason": "This bus has an electric motor, so there is no diesel engine to work on."
+        }
+      },
+      "effects": { "radiatorRatio": 1.3 }
+    },
+    {
+      "id": "retarder-hydrodynamic",
+      "name": "Hydrodynamic Retarder",
+      "description": "40% stronger than the standard retarder. Holds the vehicle on descents without the wheel brakes.",
+      "slot": "retarder",
+      "priceCredits": 3100,
+      "mass": { "kg": 75, "at": "gearbox" },
+      "fits": {
+        "categories": ["truck", "bus"]
+      },
+      "effects": { "retarderRatio": 1.4 }
+    },
+    {
+      "id": "anti-roll-heavy",
+      "name": "Heavy Anti-Roll Bars",
+      "description": "Bars 43% stiffer than stock on every axle. Less lean on sloping roads; on rough ground a bump under one wheel moves the other more.",
+      "slot": "anti-roll",
+      "priceCredits": 880,
+      "mass": { "kg": 28, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus"]
+      },
+      "effects": { "antiRollShare": 0.4 }
+    },
+    {
+      "id": "tyres-mud-terrain",
+      "name": "Mud-Terrain Tyres",
+      "description": "30% more grip in mud and 10% more on gravel, 12% less on tarmac.",
+      "slot": "tyres",
+      "priceCredits": 1250,
+      "mass": { "kg": 0, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "tractor"]
+      },
+      "effects": {
+        "surfaceGrip": { "mud": 0.3, "gravel": 0.1, "water_crossing": 0.1, "tarmac": -0.12 }
+      }
+    },
+    {
+      "id": "tyres-highway-rib",
+      "name": "Highway Rib Tyres",
+      "description": "10% more grip on tarmac, 10% less on gravel and 25% less in mud.",
+      "slot": "tyres",
+      "priceCredits": 780,
+      "mass": { "kg": 0, "at": "all-axles" },
+      "fits": {
+        "categories": ["truck", "bus"]
+      },
+      "effects": {
+        "surfaceGrip": { "tarmac": 0.1, "gravel": -0.1, "mud": -0.25 }
+      }
+    }
+  ]
+}
