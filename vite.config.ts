@@ -1,7 +1,31 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { copyHavokWasm } from './scripts/copy-havok-wasm.mjs';
+import { buildSwAssetsScript, runtimeCachingRules } from './scripts/asset-versions.mjs';
+import { singleHavokWasmPlugin } from './scripts/single-havok-wasm.mjs';
+import { ASSET_CACHE_SPECS } from './src/pwa/assetCacheList.ts';
+
+const local = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+
+// Content hashes of the on-demand files, taken when the config is loaded.
+const swAssets = buildSwAssetsScript(
+  local('./public'),
+  ASSET_CACHE_SPECS,
+  readFileSync(local('./src/pwa/swAssets.js'), 'utf8'),
+);
+
+function swAssetsPlugin(): Plugin {
+  return {
+    name: 'deadly-roads-sw-assets',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: swAssets.fileName, source: swAssets.source });
+    },
+  };
+}
 
 function havokWasmCopyPlugin(): Plugin {
   return {
@@ -18,14 +42,16 @@ function havokWasmCopyPlugin(): Plugin {
 export default defineConfig({
   plugins: [
     havokWasmCopyPlugin(),
+    singleHavokWasmPlugin(),
+    swAssetsPlugin(),
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
-      // Registration is manual (src/pwa/registerServiceWorker.ts) so a new
-      // worker taking control reloads the page once instead of leaving the
-      // player on the stale cached build.
+      registerType: 'prompt',
+      // Registration is manual (src/pwa/registerServiceWorker.ts): a new
+      // version waits until the player accepts it or the game is started again.
       injectRegister: false,
-      includeAssets: ['icons/icon-192.svg', 'icons/icon-512.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'wasm/HavokPhysics.wasm'],
+      // Icons and the WASM are already listed by globPatterns below.
+      includeManifestIcons: false,
       manifest: {
         name: 'DEADLY ROADS: World Truck & Bus Simulator',
         short_name: 'Deadly Roads',
@@ -64,26 +90,18 @@ export default defineConfig({
         ],
       },
       workbox: {
-        skipWaiting: true,
+        // A new worker must not take over, or delete the old files, under a
+        // running game. It does so on request or once every tab is closed.
+        skipWaiting: false,
+        // Only matters once it is active: the first visit is cached at once.
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,wasm,webmanifest}'],
-        // Fleet GLBs (150 models) are lazy-loaded per selection, never precached.
-        globIgnores: ['**/models/**'],
-        // Fast load: fleet GLBs/textures cached after first use (CacheFirst,
-        // versioned cache name; SW update flow still delivers new builds).
-        runtimeCaching: [
-          {
-            urlPattern: /\/models\/.*\.(?:glb|png|jpg|webp)$/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'dr-fleet-assets-v1',
-              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
+        // Models, textures and garage pictures are cached when first used.
+        globIgnores: ['**/models/**', '**/textures/**', '**/fleet/**', 'sw-assets.*.js'],
+        importScripts: [swAssets.fileName],
+        runtimeCaching: runtimeCachingRules(ASSET_CACHE_SPECS),
       },
     }),
   ],

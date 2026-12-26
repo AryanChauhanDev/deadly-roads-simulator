@@ -83,7 +83,8 @@ describe('mobile fix round 2', () => {
     const cfg = readFileSync('vite.config.ts', 'utf8');
     expect(cfg).toContain("start_url: '.'");
     expect(cfg).not.toContain("src: '/icons/");
-    expect(cfg).toContain('skipWaiting: true');
+    // Was true until DR-157: an immediate takeover removed files from under a running game.
+    expect(cfg).toContain('skipWaiting: false');
     expect(cfg).toContain('clientsClaim: true');
     expect(cfg).toContain('cleanupOutdatedCaches: true');
     expect(APP_VERSION).toMatch(/^v\d+\.\d+\.\d+$/);
