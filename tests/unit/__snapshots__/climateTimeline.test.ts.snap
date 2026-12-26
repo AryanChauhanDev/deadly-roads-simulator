@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`weather timeline > is pinned for timeline version 1 1`] = `
+[
+  "fog",
+  "clear",
+  "clear",
+  "downpour",
+  "downpour",
+]
+`;
+
+exports[`weather timeline > is pinned for timeline version 1 2`] = `8.785`;

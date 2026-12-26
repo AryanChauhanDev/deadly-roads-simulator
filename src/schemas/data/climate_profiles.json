@@ -1,0 +1,2635 @@
+{
+ "schemaVersion": 1,
+ "states": {
+  "clear": {
+   "label": "Clear",
+   "weather": "clear",
+   "precipitationMmPerH": 0,
+   "visibilityScale": 1,
+   "rainIntensity": 0,
+   "cloudCover": 0.15,
+   "windScale": 1
+  },
+  "fog": {
+   "label": "Mountain fog",
+   "weather": "fog",
+   "precipitationMmPerH": 0,
+   "visibilityScale": 1,
+   "rainIntensity": 0,
+   "cloudCover": 0.95,
+   "windScale": 1
+  },
+  "rain": {
+   "label": "Rain or snowfall",
+   "weather": "rain",
+   "precipitationMmPerH": 1,
+   "visibilityScale": 1,
+   "rainIntensity": 0.65,
+   "cloudCover": 0.9,
+   "windScale": 1
+  },
+  "downpour": {
+   "label": "Heavy rain or snow",
+   "weather": "rain",
+   "precipitationMmPerH": 4,
+   "visibilityScale": 0.6,
+   "rainIntensity": 0.85,
+   "cloudCover": 1,
+   "windScale": 1.15
+  },
+  "storm": {
+   "label": "Thunderstorm or blizzard",
+   "weather": "storm",
+   "precipitationMmPerH": 5,
+   "visibilityScale": 1,
+   "rainIntensity": 1,
+   "cloudCover": 1,
+   "windScale": 1
+  },
+  "dust": {
+   "label": "Blowing dust",
+   "weather": "fog",
+   "precipitationMmPerH": 0,
+   "visibilityScale": 2,
+   "rainIntensity": 0,
+   "cloudCover": 0.3,
+   "windScale": 2.4,
+   "dust": true
+  },
+  "freezing-rain": {
+   "label": "Freezing rain",
+   "weather": "rain",
+   "precipitationMmPerH": 0.6,
+   "visibilityScale": 1.6,
+   "rainIntensity": 0.4,
+   "cloudCover": 1,
+   "windScale": 0.9,
+   "freezing": true
+  }
+ },
+ "profiles": [
+  {
+   "id": "outer-himalaya",
+   "label": "Outer western Himalaya",
+   "regionLabels": [
+    "Zoji La Corridor",
+    "Pir Panjal Night Road",
+    "Himachal · Pangi Corridor",
+    "Pangi Valley · India",
+    "Chamba · India",
+    "Dalhousie · India",
+    "Kullu · India",
+    "Kashmir · India",
+    "Pir Panjal · India",
+    "Kumaon Ridge Road",
+    "Uttarakhand · India",
+    "Garhwal · India",
+    "Uttarkashi · India",
+    "Pithoragarh · India",
+    "Kaghan · Pakistan"
+   ],
+   "latitudeDeg": 33,
+   "refElevationM": 2800,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -7,
+     "tempMaxC": 3,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 870,
+      "fog": 55,
+      "rain": 60,
+      "storm": 8,
+      "freezing-rain": 4
+     },
+     "antecedentSnowM": 0.25,
+     "antecedentSoil": 0.4
+    },
+    {
+     "id": "spring",
+     "label": "Spring thaw",
+     "startDay": 60,
+     "days": 61,
+     "tempMinC": 1,
+     "tempMaxC": 13,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 790,
+      "fog": 60,
+      "rain": 130,
+      "storm": 20
+     },
+     "antecedentSnowM": 0.08,
+     "antecedentSoil": 0.6
+    },
+    {
+     "id": "summer",
+     "label": "Pre-monsoon",
+     "startDay": 121,
+     "days": 61,
+     "tempMinC": 8,
+     "tempMaxC": 20,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 840,
+      "fog": 40,
+      "rain": 90,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "monsoon",
+     "label": "Monsoon",
+     "startDay": 182,
+     "days": 92,
+     "tempMinC": 10,
+     "tempMaxC": 18,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 525,
+      "fog": 190,
+      "rain": 220,
+      "downpour": 50,
+      "storm": 15
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.75
+    },
+    {
+     "id": "autumn",
+     "label": "Post-monsoon",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 3,
+     "tempMaxC": 15,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 920,
+      "fog": 50,
+      "rain": 27,
+      "storm": 3
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Sach Pass",
+      "facts": "Pir Panjal pass open June or early July to mid-October, with snow walls: winter and spring carry snow."
+     },
+     {
+      "heading": "Pangi",
+      "facts": "Rivers run grey in summer from snowmelt: melt raises the fords."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "kinnaur",
+   "label": "Kinnaur and Baspa valleys",
+   "regionLabels": [
+    "Kinnaur · India",
+    "Baspa Valley · India"
+   ],
+   "latitudeDeg": 31.5,
+   "refElevationM": 2800,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Long snowy winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -10,
+     "tempMaxC": 1,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 870,
+      "fog": 30,
+      "rain": 80,
+      "storm": 20
+     },
+     "antecedentSnowM": 0.45,
+     "antecedentSoil": 0.4
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 91,
+     "tempMinC": -1,
+     "tempMaxC": 12,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 850,
+      "fog": 40,
+      "rain": 100,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.12,
+     "antecedentSoil": 0.55
+    },
+    {
+     "id": "summer",
+     "label": "Mild summer",
+     "startDay": 151,
+     "days": 31,
+     "tempMinC": 10,
+     "tempMaxC": 22,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 930,
+      "fog": 20,
+      "rain": 45,
+      "storm": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "monsoon",
+     "label": "Monsoon (lower valleys)",
+     "startDay": 182,
+     "days": 92,
+     "tempMinC": 11,
+     "tempMaxC": 20,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 680,
+      "fog": 110,
+      "rain": 170,
+      "downpour": 35,
+      "storm": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.6
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 2,
+     "tempMaxC": 15,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 920,
+      "fog": 30,
+      "rain": 45,
+      "storm": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.35
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Kinnaur",
+      "facts": "Long harsh snowy winters, mild summers; monsoon rain July to September in the lower Sutlej and Baspa valleys."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "spiti",
+   "label": "Spiti rain shadow",
+   "regionLabels": [
+    "Spiti · Kaza Shale Canyon",
+    "Spiti · India"
+   ],
+   "latitudeDeg": 32.3,
+   "refElevationM": 3600,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -20,
+     "tempMaxC": -6,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 9600,
+      "fog": 30,
+      "rain": 300,
+      "storm": 70
+     },
+     "antecedentSnowM": 0.12,
+     "antecedentSoil": 0.15
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 91,
+     "tempMinC": -8,
+     "tempMaxC": 6,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 9790,
+      "dust": 150,
+      "rain": 50,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.05,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "summer",
+     "label": "Short summer",
+     "startDay": 151,
+     "days": 31,
+     "tempMinC": 5,
+     "tempMaxC": 22,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 9560,
+      "dust": 380,
+      "rain": 50,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.12
+    },
+    {
+     "id": "monsoon",
+     "label": "Late summer (rain shadow)",
+     "startDay": 182,
+     "days": 92,
+     "tempMinC": 6,
+     "tempMaxC": 21,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 9610,
+      "dust": 300,
+      "rain": 80,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.12
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": -5,
+     "tempMaxC": 11,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 9820,
+      "dust": 150,
+      "rain": 25,
+      "storm": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.1
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Spiti",
+      "facts": "Rain shadow: about 50 mm rain and under 200 cm snow a year; occasional heavy days cause landslides; high road closed 6 to 9 months."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "ladakh",
+   "label": "Ladakh, Zanskar and the high cold desert",
+   "regionLabels": [
+    "Kargil Frontier Road",
+    "Changthang High Plateau",
+    "Ladakh · India",
+    "Pangong Approach · India",
+    "Eastern Ladakh · India",
+    "Nubra · India",
+    "Leh–Manali · India",
+    "Zanskar · India",
+    "Zanskar–Lahaul · India",
+    "Lahaul · India",
+    "Himachal · India"
+   ],
+   "latitudeDeg": 34,
+   "refElevationM": 3500,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -23,
+     "tempMaxC": -9,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 9750,
+      "fog": 100,
+      "rain": 130,
+      "storm": 20
+     },
+     "antecedentSnowM": 0.15,
+     "antecedentSoil": 0.2
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": -5,
+     "tempMaxC": 8,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 9800,
+      "dust": 100,
+      "rain": 90,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.06,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "summer",
+     "label": "Summer",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 8,
+     "tempMaxC": 25,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 9600,
+      "dust": 300,
+      "rain": 90,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.15
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": -4,
+     "tempMaxC": 13,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 9800,
+      "dust": 100,
+      "rain": 90,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.12
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Ladakh",
+      "facts": "High-altitude desert; summer peaks 3 to 35 C, winter minima -20 to -35 C."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "karakoram",
+   "label": "Karakoram and Baltistan",
+   "regionLabels": [
+    "High Karakoram · Baltoro Approach",
+    "Karakoram · Pakistan",
+    "Skardu · Pakistan",
+    "Baltistan · Pakistan",
+    "Nanga Parbat · Pakistan"
+   ],
+   "latitudeDeg": 35.8,
+   "refElevationM": 3200,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -16,
+     "tempMaxC": -4,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 910,
+      "fog": 30,
+      "rain": 50,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.3,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": -2,
+     "tempMaxC": 11,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 910,
+      "fog": 10,
+      "rain": 65,
+      "storm": 10,
+      "dust": 5
+     },
+     "antecedentSnowM": 0.08,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "summer",
+     "label": "Summer",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 10,
+     "tempMaxC": 26,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 940,
+      "rain": 40,
+      "storm": 5,
+      "dust": 15
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.25
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": -1,
+     "tempMaxC": 14,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 955,
+      "fog": 10,
+      "rain": 30,
+      "storm": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.2
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Karakoram",
+      "facts": "Very high relief and far larger past glaciation; landslides are the main road hazard. Climate detail is UNVERIFIED in the research."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "tibet",
+   "label": "Tibetan plateau",
+   "regionLabels": [
+    "Tibetan Plateau",
+    "Qinghai–Tibet",
+    "Tibet"
+   ],
+   "latitudeDeg": 31,
+   "refElevationM": 4200,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Windy dry winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -18,
+     "tempMaxC": -3,
+     "windScale": 1.7,
+     "weights": {
+      "clear": 950,
+      "fog": 10,
+      "rain": 25,
+      "storm": 5,
+      "dust": 10
+     },
+     "antecedentSnowM": 0.08,
+     "antecedentSoil": 0.15
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": -8,
+     "tempMaxC": 7,
+     "windScale": 1.6,
+     "weights": {
+      "clear": 920,
+      "fog": 10,
+      "rain": 40,
+      "storm": 5,
+      "dust": 25
+     },
+     "antecedentSnowM": 0.03,
+     "antecedentSoil": 0.2
+    },
+    {
+     "id": "summer",
+     "label": "Summer rains",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 4,
+     "tempMaxC": 17,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 830,
+      "fog": 20,
+      "rain": 130,
+      "storm": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.4
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": -5,
+     "tempMaxC": 10,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 930,
+      "fog": 20,
+      "rain": 40,
+      "storm": 5,
+      "dust": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.2
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "nepal",
+   "label": "Nepal Himalaya",
+   "regionLabels": [
+    "Nepal Himalayas",
+    "Annapurna · Nepal",
+    "Western Nepal"
+   ],
+   "latitudeDeg": 28.7,
+   "refElevationM": 3000,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -6,
+     "tempMaxC": 7,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 910,
+      "fog": 35,
+      "rain": 45,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.1,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 61,
+     "tempMinC": 2,
+     "tempMaxC": 15,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 870,
+      "fog": 30,
+      "rain": 80,
+      "storm": 20
+     },
+     "antecedentSnowM": 0.02,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "summer",
+     "label": "Pre-monsoon",
+     "startDay": 121,
+     "days": 31,
+     "tempMinC": 6,
+     "tempMaxC": 18,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 800,
+      "fog": 50,
+      "rain": 120,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.4
+    },
+    {
+     "id": "monsoon",
+     "label": "Monsoon",
+     "startDay": 152,
+     "days": 122,
+     "tempMinC": 9,
+     "tempMaxC": 17,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 500,
+      "fog": 180,
+      "rain": 250,
+      "downpour": 55,
+      "storm": 15
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.75
+    },
+    {
+     "id": "autumn",
+     "label": "Post-monsoon",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 1,
+     "tempMaxC": 15,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 930,
+      "fog": 30,
+      "rain": 35,
+      "storm": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.4
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Nepal",
+      "facts": "Summer monsoon floods and landslides; winter brings occasional rain and snow."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "eastern-himalaya",
+   "label": "Eastern Himalaya, Bhutan and the Meghalaya plateau",
+   "regionLabels": [
+    "East Sikkim · India",
+    "North Sikkim · India",
+    "Sikkim · India",
+    "Arunachal · India",
+    "Tawang · India",
+    "Meghalaya · India",
+    "Central Bhutan",
+    "Bhutan Highlands"
+   ],
+   "latitudeDeg": 27.5,
+   "refElevationM": 2500,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Dry winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": 0,
+     "tempMaxC": 10,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 840,
+      "fog": 100,
+      "rain": 50,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.05,
+     "antecedentSoil": 0.4
+    },
+    {
+     "id": "spring",
+     "label": "Spring storms",
+     "startDay": 60,
+     "days": 61,
+     "tempMinC": 7,
+     "tempMaxC": 17,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 700,
+      "fog": 100,
+      "rain": 160,
+      "storm": 40
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.5
+    },
+    {
+     "id": "summer",
+     "label": "Early rains",
+     "startDay": 121,
+     "days": 31,
+     "tempMinC": 11,
+     "tempMaxC": 19,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 550,
+      "fog": 150,
+      "rain": 240,
+      "downpour": 40,
+      "storm": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "monsoon",
+     "label": "Monsoon",
+     "startDay": 152,
+     "days": 122,
+     "tempMinC": 13,
+     "tempMaxC": 20,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 340,
+      "fog": 200,
+      "rain": 340,
+      "downpour": 100,
+      "storm": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.85
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 7,
+     "tempMaxC": 17,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 850,
+      "fog": 70,
+      "rain": 70,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.55
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Bhutan",
+      "facts": "Monsoon rainy season with frequent landslides; windy barren high gorges."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "taihang",
+   "label": "Taihang escarpment",
+   "regionLabels": [
+    "Taihang Wall"
+   ],
+   "latitudeDeg": 35.7,
+   "refElevationM": 1200,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Cold dry winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -10,
+     "tempMaxC": 2,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 940,
+      "fog": 25,
+      "rain": 25,
+      "dust": 10
+     },
+     "antecedentSnowM": 0.0,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "spring",
+     "label": "Dusty spring",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 5,
+     "tempMaxC": 18,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 925,
+      "fog": 15,
+      "rain": 30,
+      "dust": 30
+     },
+     "antecedentSnowM": 0.0,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "summer",
+     "label": "Wet summer",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 18,
+     "tempMaxC": 29,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 900,
+      "fog": 40,
+      "rain": 45,
+      "downpour": 8,
+      "storm": 7
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.55
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 6,
+     "tempMaxC": 19,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 910,
+      "fog": 30,
+      "rain": 55,
+      "storm": 5
+     },
+     "antecedentSnowM": 0.0,
+     "antecedentSoil": 0.35
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "thar",
+   "label": "Thar desert edge",
+   "regionLabels": [
+    "Thar Escarpment"
+   ],
+   "latitudeDeg": 26.5,
+   "refElevationM": 600,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Cool dry winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": 9,
+     "tempMaxC": 24,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 962,
+      "fog": 30,
+      "rain": 3,
+      "dust": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.08
+    },
+    {
+     "id": "spring",
+     "label": "Warming",
+     "startDay": 60,
+     "days": 61,
+     "tempMinC": 18,
+     "tempMaxC": 33,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 930,
+      "dust": 65,
+      "rain": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.05
+    },
+    {
+     "id": "summer",
+     "label": "Heat and dust",
+     "startDay": 121,
+     "days": 61,
+     "tempMinC": 28,
+     "tempMaxC": 43,
+     "windScale": 1.4,
+     "weights": {
+      "clear": 864,
+      "dust": 130,
+      "rain": 5,
+      "storm": 1
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.03
+    },
+    {
+     "id": "monsoon",
+     "label": "Weak monsoon",
+     "startDay": 182,
+     "days": 92,
+     "tempMinC": 26,
+     "tempMaxC": 35,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 945,
+      "dust": 30,
+      "rain": 20,
+      "downpour": 3,
+      "storm": 2
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.25
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 20,
+     "tempMaxC": 35,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 970,
+      "dust": 25,
+      "rain": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.12
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "western-ghats",
+   "label": "Western Ghats escarpment",
+   "regionLabels": [
+    "Western Ghats Escarpment"
+   ],
+   "latitudeDeg": 15.5,
+   "refElevationM": 900,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "monsoon",
+     "label": "Southwest monsoon",
+     "startDay": 152,
+     "days": 122,
+     "tempMinC": 20,
+     "tempMaxC": 25,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 210,
+      "fog": 180,
+      "rain": 400,
+      "downpour": 180,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.85
+    },
+    {
+     "id": "autumn",
+     "label": "Retreating monsoon",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 19,
+     "tempMaxC": 29,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 780,
+      "fog": 70,
+      "rain": 110,
+      "storm": 40
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.6
+    },
+    {
+     "id": "winter",
+     "label": "Dry cool season",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": 14,
+     "tempMaxC": 28,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 930,
+      "fog": 65,
+      "rain": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.25
+    },
+    {
+     "id": "spring",
+     "label": "Hot dry season",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 21,
+     "tempMaxC": 34,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 945,
+      "fog": 15,
+      "rain": 25,
+      "storm": 15
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.12
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "yungas",
+   "label": "Eastern Andes cloud forest",
+   "regionLabels": [
+    "Andes · Coroico Cliff Shelf",
+    "Coroico · Bolivia",
+    "La Paz · Bolivia",
+    "Cusco · Peru"
+   ],
+   "latitudeDeg": -16,
+   "refElevationM": 2200,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "monsoon",
+     "label": "Wet season",
+     "startDay": 335,
+     "days": 121,
+     "tempMinC": 13,
+     "tempMaxC": 21,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 330,
+      "fog": 250,
+      "rain": 300,
+      "downpour": 90,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.85
+    },
+    {
+     "id": "autumn",
+     "label": "Easing rains",
+     "startDay": 91,
+     "days": 61,
+     "tempMinC": 11,
+     "tempMaxC": 21,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 620,
+      "fog": 210,
+      "rain": 150,
+      "downpour": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "winter",
+     "label": "Dry season",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 8,
+     "tempMaxC": 21,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 800,
+      "fog": 160,
+      "rain": 40
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "spring",
+     "label": "Rains building",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 11,
+     "tempMaxC": 22,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 650,
+      "fog": 170,
+      "rain": 150,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Andes",
+      "facts": "Climate ranges from warm rainy north to dry steppe."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "andes-high",
+   "label": "Dry high Andes",
+   "regionLabels": [
+    "Altiplano · Bolivia",
+    "Ancash · Peru",
+    "Andes · Peru",
+    "Cordillera Blanca · Peru",
+    "Arequipa · Peru",
+    "Northern Andes"
+   ],
+   "latitudeDeg": -16,
+   "refElevationM": 3200,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "summer",
+     "label": "Wetter summer",
+     "startDay": 335,
+     "days": 121,
+     "tempMinC": 6,
+     "tempMaxC": 18,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 850,
+      "fog": 40,
+      "rain": 90,
+      "storm": 15,
+      "dust": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 91,
+     "days": 61,
+     "tempMinC": 4,
+     "tempMaxC": 19,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 945,
+      "fog": 20,
+      "rain": 25,
+      "dust": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.2
+    },
+    {
+     "id": "winter",
+     "label": "Dry winter",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": -2,
+     "tempMaxC": 17,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 960,
+      "fog": 10,
+      "rain": 8,
+      "dust": 22
+     },
+     "antecedentSnowM": 0.03,
+     "antecedentSoil": 0.08
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 3,
+     "tempMaxC": 20,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 935,
+      "fog": 15,
+      "rain": 35,
+      "dust": 15
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.12
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Andes",
+      "facts": "Very low erosion near the arid Atacama; dry steppe; winter closures from snow and rockfall at high crossings."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "patagonia",
+   "label": "Patagonian Andes",
+   "regionLabels": [
+    "Patagonia"
+   ],
+   "latitudeDeg": -47,
+   "refElevationM": 900,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "summer",
+     "label": "Windy summer",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": 7,
+     "tempMaxC": 18,
+     "windScale": 1.9,
+     "weights": {
+      "clear": 830,
+      "rain": 140,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 2,
+     "tempMaxC": 11,
+     "windScale": 1.5,
+     "weights": {
+      "clear": 740,
+      "fog": 50,
+      "rain": 180,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.55
+    },
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": -4,
+     "tempMaxC": 3,
+     "windScale": 1.5,
+     "weights": {
+      "clear": 700,
+      "fog": 50,
+      "rain": 210,
+      "storm": 40
+     },
+     "antecedentSnowM": 0.2,
+     "antecedentSoil": 0.55
+    },
+    {
+     "id": "spring",
+     "label": "Spring gales",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 1,
+     "tempMaxC": 12,
+     "windScale": 1.9,
+     "weights": {
+      "clear": 770,
+      "fog": 20,
+      "rain": 170,
+      "storm": 40
+     },
+     "antecedentSnowM": 0.05,
+     "antecedentSoil": 0.5
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "alps",
+   "label": "European Alps",
+   "regionLabels": [
+    "Italian Alps",
+    "Dolomites · Italy",
+    "Swiss Alps",
+    "Austrian Alps"
+   ],
+   "latitudeDeg": 46.5,
+   "refElevationM": 1800,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Snow season",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -9,
+     "tempMaxC": -1,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 735,
+      "fog": 120,
+      "rain": 125,
+      "storm": 15,
+      "freezing-rain": 5
+     },
+     "antecedentSnowM": 0.45,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "spring",
+     "label": "Spring thaw",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": -2,
+     "tempMaxC": 8,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 730,
+      "fog": 90,
+      "rain": 165,
+      "storm": 15
+     },
+     "antecedentSnowM": 0.2,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "summer",
+     "label": "Summer",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 7,
+     "tempMaxC": 18,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 770,
+      "fog": 50,
+      "rain": 140,
+      "downpour": 20,
+      "storm": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 1,
+     "tempMaxC": 10,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 740,
+      "fog": 130,
+      "rain": 120,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.5
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "European Alps",
+      "facts": "At 1,000 to 3,000 m snow accumulates from November to April or May; avalanches are a historic hazard."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "norway",
+   "label": "Norwegian fjords",
+   "regionLabels": [
+    "Norway Fjords",
+    "Southern Norway"
+   ],
+   "latitudeDeg": 61.5,
+   "refElevationM": 500,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -6,
+     "tempMaxC": 0,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 640,
+      "fog": 80,
+      "rain": 245,
+      "storm": 25,
+      "freezing-rain": 10
+     },
+     "antecedentSnowM": 0.3,
+     "antecedentSoil": 0.6
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 0,
+     "tempMaxC": 8,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 760,
+      "fog": 70,
+      "rain": 160,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.1,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "summer",
+     "label": "Cool summer",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 10,
+     "tempMaxC": 18,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 730,
+      "fog": 70,
+      "rain": 185,
+      "storm": 15
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "autumn",
+     "label": "Wet autumn",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 4,
+     "tempMaxC": 10,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 560,
+      "fog": 120,
+      "rain": 290,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.75
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Scandinavian fjords (Norway only)",
+      "facts": "Trollstigen is closed late autumn and winter. Climate figures are UNVERIFIED in the research."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "caucasus",
+   "label": "Greater Caucasus",
+   "regionLabels": [
+    "Caucasus · Georgia",
+    "Tusheti · Caucasus"
+   ],
+   "latitudeDeg": 42.5,
+   "refElevationM": 2000,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -11,
+     "tempMaxC": -2,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 800,
+      "fog": 70,
+      "rain": 115,
+      "storm": 10,
+      "freezing-rain": 5
+     },
+     "antecedentSnowM": 0.35,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "spring",
+     "label": "Spring thaw",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": -1,
+     "tempMaxC": 9,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 740,
+      "fog": 80,
+      "rain": 165,
+      "storm": 15
+     },
+     "antecedentSnowM": 0.15,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "monsoon",
+     "label": "Wet early summer",
+     "startDay": 152,
+     "days": 61,
+     "tempMinC": 8,
+     "tempMaxC": 19,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 600,
+      "fog": 100,
+      "rain": 240,
+      "downpour": 30,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.7
+    },
+    {
+     "id": "summer",
+     "label": "Late summer",
+     "startDay": 213,
+     "days": 61,
+     "tempMinC": 9,
+     "tempMaxC": 20,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 820,
+      "fog": 50,
+      "rain": 110,
+      "storm": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.4
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 1,
+     "tempMaxC": 11,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 720,
+      "fog": 120,
+      "rain": 150,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.55
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "carpathians",
+   "label": "Southern Carpathians",
+   "regionLabels": [
+    "Carpathians"
+   ],
+   "latitudeDeg": 45.4,
+   "refElevationM": 1500,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -9,
+     "tempMaxC": -1,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 770,
+      "fog": 110,
+      "rain": 100,
+      "storm": 15,
+      "freezing-rain": 5
+     },
+     "antecedentSnowM": 0.3,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 0,
+     "tempMaxC": 10,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 750,
+      "fog": 80,
+      "rain": 155,
+      "storm": 15
+     },
+     "antecedentSnowM": 0.08,
+     "antecedentSoil": 0.6
+    },
+    {
+     "id": "summer",
+     "label": "Summer storms",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 9,
+     "tempMaxC": 19,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 770,
+      "fog": 50,
+      "rain": 130,
+      "downpour": 20,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.4
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 2,
+     "tempMaxC": 12,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 760,
+      "fog": 130,
+      "rain": 100,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "siberia",
+   "label": "Siberia",
+   "regionLabels": [
+    "Siberia · Kolyma Timber Track",
+    "Eastern Siberia",
+    "Arctic Siberia"
+   ],
+   "latitudeDeg": 63,
+   "refElevationM": 400,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Long polar winter",
+     "startDay": 305,
+     "days": 151,
+     "tempMinC": -31,
+     "tempMaxC": -21,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 920,
+      "fog": 50,
+      "rain": 27,
+      "storm": 3
+     },
+     "antecedentSnowM": 0.3,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "spring",
+     "label": "Thaw",
+     "startDay": 91,
+     "days": 61,
+     "tempMinC": -8,
+     "tempMaxC": 4,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 884,
+      "fog": 60,
+      "rain": 53,
+      "storm": 3
+     },
+     "antecedentSnowM": 0.18,
+     "antecedentSoil": 0.7
+    },
+    {
+     "id": "summer",
+     "label": "Short summer",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 8,
+     "tempMaxC": 20,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 860,
+      "fog": 50,
+      "rain": 82,
+      "storm": 8
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "autumn",
+     "label": "Freeze-up",
+     "startDay": 244,
+     "days": 61,
+     "tempMinC": -4,
+     "tempMaxC": 5,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 820,
+      "fog": 90,
+      "rain": 85,
+      "storm": 5
+     },
+     "antecedentSnowM": 0.02,
+     "antecedentSoil": 0.75
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Siberia",
+      "facts": "January average -25 C; active layer usually under 1 m over permafrost, so thawed ground stays boggy; frozen rivers aid winter crossings."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "alaska",
+   "label": "Interior and northern Alaska",
+   "regionLabels": [
+    "Alaska Haul Road",
+    "Alaska Range"
+   ],
+   "latitudeDeg": 66,
+   "refElevationM": 700,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Arctic winter",
+     "startDay": 305,
+     "days": 151,
+     "tempMinC": -26,
+     "tempMaxC": -16,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 890,
+      "fog": 40,
+      "rain": 60,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.3,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "spring",
+     "label": "Break-up",
+     "startDay": 91,
+     "days": 61,
+     "tempMinC": -7,
+     "tempMaxC": 4,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 890,
+      "fog": 40,
+      "rain": 65,
+      "storm": 5
+     },
+     "antecedentSnowM": 0.15,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "summer",
+     "label": "Summer",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 7,
+     "tempMaxC": 18,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 840,
+      "fog": 50,
+      "rain": 100,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 244,
+     "days": 61,
+     "tempMinC": -5,
+     "tempMaxC": 4,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 790,
+      "fog": 80,
+      "rain": 120,
+      "storm": 10
+     },
+     "antecedentSnowM": 0.03,
+     "antecedentSoil": 0.55
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Alaska",
+      "facts": "Anchorage about 41 cm precipitation and 190 cm snow a year; wetland permafrost is widespread."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "rockies",
+   "label": "Rocky Mountains",
+   "regionLabels": [
+    "San Juan · Rockies",
+    "Colorado Rockies",
+    "Rocky Mountains",
+    "Canadian Rockies"
+   ],
+   "latitudeDeg": 39,
+   "refElevationM": 2500,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -13,
+     "tempMaxC": -1,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 870,
+      "fog": 45,
+      "rain": 70,
+      "storm": 10,
+      "freezing-rain": 5
+     },
+     "antecedentSnowM": 0.3,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": -5,
+     "tempMaxC": 8,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 840,
+      "fog": 40,
+      "rain": 105,
+      "storm": 15
+     },
+     "antecedentSnowM": 0.12,
+     "antecedentSoil": 0.55
+    },
+    {
+     "id": "summer",
+     "label": "Afternoon storms",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 6,
+     "tempMaxC": 20,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 870,
+      "rain": 90,
+      "storm": 40
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": -2,
+     "tempMaxC": 12,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 890,
+      "fog": 40,
+      "rain": 65,
+      "storm": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.3
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "iceland",
+   "label": "Iceland",
+   "regionLabels": [
+    "Iceland",
+    "Iceland Interior"
+   ],
+   "latitudeDeg": 65,
+   "refElevationM": 100,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "winter",
+     "label": "Windy winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": -2,
+     "tempMaxC": 3,
+     "windScale": 1.7,
+     "weights": {
+      "clear": 600,
+      "fog": 90,
+      "rain": 260,
+      "storm": 40,
+      "freezing-rain": 10
+     },
+     "antecedentSnowM": 0.15,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 1,
+     "tempMaxC": 7,
+     "windScale": 1.4,
+     "weights": {
+      "clear": 710,
+      "fog": 90,
+      "rain": 180,
+      "storm": 20
+     },
+     "antecedentSnowM": 0.05,
+     "antecedentSoil": 0.65
+    },
+    {
+     "id": "summer",
+     "label": "Damp cool summer",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": 8,
+     "tempMaxC": 13,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 700,
+      "fog": 130,
+      "rain": 160,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.5
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn gales",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 2,
+     "tempMaxC": 7,
+     "windScale": 1.5,
+     "weights": {
+      "clear": 620,
+      "fog": 110,
+      "rain": 240,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.7
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Iceland",
+      "facts": "Reykjavik about 12 C in July and 1 C in January; damp cool summers, windy winters."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "north-vietnam",
+   "label": "Northern Vietnam highlands",
+   "regionLabels": [
+    "Ha Giang · Vietnam",
+    "Northern Vietnam"
+   ],
+   "latitudeDeg": 22.5,
+   "refElevationM": 1400,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "monsoon",
+     "label": "Summer monsoon",
+     "startDay": 121,
+     "days": 153,
+     "tempMinC": 19,
+     "tempMaxC": 26,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 590,
+      "fog": 140,
+      "rain": 200,
+      "downpour": 45,
+      "storm": 25
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.75
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 16,
+     "tempMaxC": 24,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 780,
+      "fog": 130,
+      "rain": 80,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.5
+    },
+    {
+     "id": "winter",
+     "label": "Foggy winter",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": 8,
+     "tempMaxC": 15,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 650,
+      "fog": 300,
+      "rain": 50
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "spring",
+     "label": "Spring drizzle",
+     "startDay": 60,
+     "days": 61,
+     "tempMinC": 15,
+     "tempMaxC": 22,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 640,
+      "fog": 220,
+      "rain": 130,
+      "storm": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.5
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "indonesia",
+   "label": "Indonesian volcanic highlands",
+   "regionLabels": [
+    "Sumatra · Indonesia",
+    "East Java · Indonesia"
+   ],
+   "latitudeDeg": -6,
+   "refElevationM": 1200,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "monsoon",
+     "label": "Wet season",
+     "startDay": 305,
+     "days": 151,
+     "tempMinC": 18,
+     "tempMaxC": 26,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 545,
+      "fog": 140,
+      "rain": 240,
+      "downpour": 45,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.8
+    },
+    {
+     "id": "autumn",
+     "label": "Easing rains",
+     "startDay": 91,
+     "days": 61,
+     "tempMinC": 18,
+     "tempMaxC": 27,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 720,
+      "fog": 130,
+      "rain": 120,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.55
+    },
+    {
+     "id": "summer",
+     "label": "Dry season",
+     "startDay": 152,
+     "days": 122,
+     "tempMinC": 16,
+     "tempMaxC": 27,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 870,
+      "fog": 90,
+      "rain": 35,
+      "dust": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "spring",
+     "label": "Rains returning",
+     "startDay": 274,
+     "days": 31,
+     "tempMinC": 18,
+     "tempMaxC": 27,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 730,
+      "fog": 100,
+      "rain": 140,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "Indonesian mountains",
+      "facts": "Cooler from 1,300 to 1,500 m; frost and occasional snow above 3,000 m."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "drakensberg",
+   "label": "Drakensberg",
+   "regionLabels": [
+    "Drakensberg · Africa"
+   ],
+   "latitudeDeg": -29.6,
+   "refElevationM": 2500,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "summer",
+     "label": "Summer storms",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": 7,
+     "tempMaxC": 18,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 700,
+      "fog": 100,
+      "rain": 130,
+      "downpour": 20,
+      "storm": 50
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.55
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 3,
+     "tempMaxC": 15,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 900,
+      "fog": 40,
+      "rain": 55,
+      "storm": 5
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.35
+    },
+    {
+     "id": "winter",
+     "label": "Dry winter",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": -7,
+     "tempMaxC": 9,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 950,
+      "rain": 35,
+      "storm": 5,
+      "dust": 10
+     },
+     "antecedentSnowM": 0.03,
+     "antecedentSoil": 0.15
+    },
+    {
+     "id": "spring",
+     "label": "Spring",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 2,
+     "tempMaxC": 15,
+     "windScale": 1.2,
+     "weights": {
+      "clear": 850,
+      "fog": 30,
+      "rain": 90,
+      "storm": 20,
+      "dust": 10
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.25
+    }
+   ],
+   "basis": {
+    "research": [],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "ethiopia",
+   "label": "Ethiopian highlands",
+   "regionLabels": [
+    "Ethiopian Highlands"
+   ],
+   "latitudeDeg": 13.2,
+   "refElevationM": 3000,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "spring",
+     "label": "Short rains (Belg)",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 6,
+     "tempMaxC": 19,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 840,
+      "fog": 40,
+      "rain": 100,
+      "storm": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.3
+    },
+    {
+     "id": "summer",
+     "label": "Main rains (Kiremt)",
+     "startDay": 152,
+     "days": 122,
+     "tempMinC": 6,
+     "tempMaxC": 15,
+     "windScale": 0.9,
+     "weights": {
+      "clear": 490,
+      "fog": 170,
+      "rain": 270,
+      "downpour": 40,
+      "storm": 30
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.75
+    },
+    {
+     "id": "autumn",
+     "label": "Harvest season",
+     "startDay": 274,
+     "days": 61,
+     "tempMinC": 4,
+     "tempMaxC": 18,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 930,
+      "fog": 35,
+      "rain": 35
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "winter",
+     "label": "Dry season (Bega)",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": 2,
+     "tempMaxC": 19,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 955,
+      "fog": 10,
+      "rain": 10,
+      "dust": 25
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.15
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "African highlands (Ethiopia only)",
+      "facts": "Mostly above 1,500 m. Climate figures are UNVERIFIED in the research."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  },
+  {
+   "id": "new-zealand",
+   "label": "Southern Alps of New Zealand",
+   "regionLabels": [
+    "Queenstown · NZ",
+    "Fiordland · NZ"
+   ],
+   "latitudeDeg": -44.8,
+   "refElevationM": 600,
+   "lapseRateCPerKm": 6.5,
+   "seasons": [
+    {
+     "id": "summer",
+     "label": "Summer",
+     "startDay": 335,
+     "days": 90,
+     "tempMinC": 9,
+     "tempMaxC": 20,
+     "windScale": 1.3,
+     "weights": {
+      "clear": 720,
+      "fog": 60,
+      "rain": 180,
+      "downpour": 20,
+      "storm": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.45
+    },
+    {
+     "id": "autumn",
+     "label": "Autumn",
+     "startDay": 60,
+     "days": 92,
+     "tempMinC": 5,
+     "tempMaxC": 14,
+     "windScale": 1.1,
+     "weights": {
+      "clear": 700,
+      "fog": 120,
+      "rain": 160,
+      "storm": 20
+     },
+     "antecedentSnowM": 0,
+     "antecedentSoil": 0.55
+    },
+    {
+     "id": "winter",
+     "label": "Winter",
+     "startDay": 152,
+     "days": 92,
+     "tempMinC": -2,
+     "tempMaxC": 7,
+     "windScale": 1.0,
+     "weights": {
+      "clear": 720,
+      "fog": 140,
+      "rain": 125,
+      "storm": 15
+     },
+     "antecedentSnowM": 0.1,
+     "antecedentSoil": 0.6
+    },
+    {
+     "id": "spring",
+     "label": "Westerly gales",
+     "startDay": 244,
+     "days": 91,
+     "tempMinC": 3,
+     "tempMaxC": 13,
+     "windScale": 1.5,
+     "weights": {
+      "clear": 670,
+      "fog": 60,
+      "rain": 230,
+      "downpour": 10,
+      "storm": 30
+     },
+     "antecedentSnowM": 0.02,
+     "antecedentSoil": 0.6
+    }
+   ],
+   "basis": {
+    "research": [
+     {
+      "heading": "New Zealand (Southern Alps)",
+      "facts": "Wet westerlies; glaciers west of the divide; glacial lakes."
+     }
+    ],
+    "design": "Latitude, reference elevation, season dates, temperatures, wind, weather weights and starting snow and moisture are design choices unless a research note below says otherwise."
+   }
+  }
+ ]
+}
