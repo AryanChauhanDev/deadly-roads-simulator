@@ -130,7 +130,6 @@ export function resolveVehicle(stock: VehicleSpec, installedIds: readonly Garage
     redlineRpm,
     peakTorqueRpm: stock.peakTorqueRpm + sum(parts, 'peakTorqueRpm'),
     axles: stock.axles.map((axle) => ({ ...axle })),
-    airTankCapacityPsi: stock.airTankCapacityPsi + sum(parts, 'airPressurePsi'),
     fuelCapacityL: stock.fuelCapacityL + sum(parts, 'fuelCapacityL'),
   };
 

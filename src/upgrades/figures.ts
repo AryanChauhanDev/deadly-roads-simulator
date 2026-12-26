@@ -6,7 +6,7 @@ export type FigureId =
   | 'power' | 'torque' | 'first-gear-pull' | 'crawl-pull' | 'gears' | 'cruise-rpm' | 'redline' | 'drive'
   | 'curb-weight' | 'payload' | 'front-share' | 'com-height' | 'tilt-angle'
   | 'front-springs' | 'rear-springs' | 'damping'
-  | 'grip' | 'brake-cooling' | 'air-pressure'
+  | 'grip' | 'brake-cooling'
   | 'fuel-capacity' | 'radiator' | 'retarder' | 'anti-roll' | 'grip-mud' | 'grip-tarmac';
 
 export interface VehicleFigure {
@@ -75,7 +75,6 @@ export function vehicleFigures({ spec, modifiers }: ResolvedVehicle): VehicleFig
     figure('damping', 'Damping, half loaded', damping, `${number(damping * 100)}% of critical`, null, 'calculated'),
     share('grip', 'Tyre grip against stock', 1 + modifiers.tractionBonus),
     share('brake-cooling', 'Brake cooling against stock', 1 + modifiers.brakeCoolingBonus),
-    figure('air-pressure', 'Brake air pressure', spec.airTankCapacityPsi, `${number(spec.airTankCapacityPsi)} psi`, 'higher', 'rated'),
     figure('fuel-capacity', 'Fuel tank', spec.fuelCapacityL, `${number(spec.fuelCapacityL)} L`, 'higher', 'rated'),
     share('radiator', 'Radiator against stock', modifiers.radiatorMultiplier),
     share('retarder', 'Retarder against stock', modifiers.retarderMultiplier),

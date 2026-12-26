@@ -23,7 +23,6 @@ export const UPGRADE_SLOTS = [
   'tyres',
   'brakes',
   'brake-cooling',
-  'brake-air',
   'retarder',
   'fuel-tank',
   'ballast-front',
@@ -96,7 +95,6 @@ export interface UpgradeEffects {
   grip?: number;
   /** Share less heat per stop, and the same share faster cooling. */
   brakeCooling?: number;
-  airPressurePsi?: number;
 
   /** Higher permitted total weight. */
   grossWeightKg?: number;

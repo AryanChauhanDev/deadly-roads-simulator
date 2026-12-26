@@ -479,18 +479,6 @@
       "effects": { "brakeCooling": 0.1 }
     },
     {
-      "id": "brake-air-high-pressure",
-      "name": "High-Pressure Air Governor",
-      "description": "Lets the compressor fill the brake tanks to 12 psi more. The brakes stay strong longer when used without a pause.",
-      "slot": "brake-air",
-      "priceCredits": 620,
-      "mass": { "kg": 18, "at": "frame" },
-      "fits": {
-        "categories": ["truck", "bus"]
-      },
-      "effects": { "airPressurePsi": 12 }
-    },
-    {
       "id": "ballast-rear-tyre-fill",
       "name": "Liquid Fill, Rear Tyres",
       "description": "320 kg of salt water in the rear tyres. More weight for traction, carried low down, and less payload.",
