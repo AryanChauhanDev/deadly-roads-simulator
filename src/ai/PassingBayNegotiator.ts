@@ -36,6 +36,16 @@ export interface NegotiableAgentState {
   clearWaitS: number;
   /** Seconds spent stopped in a head-on standoff (side-pass attempted, no progress). */
   standoffS: number;
+  /** Seconds left of having to back away: in the way of a reversing vehicle, or held by the player's body. */
+  makeRoomS?: number;
+  /** No road behind on its route: it can back up no further than the turnout here. */
+  atRouteStart?: boolean;
+  /** Road curvature (1/m) here: on a bend long bodies need more room side by side. */
+  roadCurvature?: number;
+  /** Seconds parked out of the way while a stopped player still has no room to pass. */
+  noPassS?: number;
+  /** Seconds held still by the player's body. */
+  blockedS?: number;
   splineHistory: SplineHistoryPoint[];
 }
 
@@ -105,6 +115,12 @@ export const SIDE_PASS_CRAWL_MS = 2.6;
 /** Stopped-standoff seconds before reversing becomes the last resort. */
 export const REVERSE_STANDOFF_PLAYER_S = 4.5;
 export const REVERSE_STANDOFF_AI_S = 3.0;
+/** Stopped seconds an oncoming driver gets to use the room there is before the AI backs out. */
+export const ROOM_REFUSED_S = 8;
+/** A player stopped this long in front of a parked AI cannot get by there. */
+export const NO_PASS_S = 20;
+/** Turn in this far before a bay: later leaves the vehicle parked at an angle, nose in the road. */
+export const BAY_TURN_IN_M = 22;
 
 /**
  * Signed distance along `segment` from `fromSNorm` to `toSNorm` in the travel direction `direction`.
@@ -200,6 +216,8 @@ export function computeSidePassPlan(params: {
   oncomingWidthM: number;
   oncomingLateralOffsetM: number;
   oncomingIsPlayer: boolean;
+  /** Extra room the two bodies take on a bend. */
+  bendSwingM?: number;
 }): SidePassPlan {
   const leftSign = (-params.agentDirection) as 1 | -1;
   const sideSign: 1 | -1 =
@@ -240,7 +258,7 @@ export function computeSidePassPlan(params: {
   }
 
   const requiredSeparationM =
-    (params.agentWidthM + params.oncomingWidthM) * 0.5 + SIDE_PASS_CLEARANCE_M;
+    (params.agentWidthM + params.oncomingWidthM) * 0.5 + SIDE_PASS_CLEARANCE_M + (params.bendSwingM ?? 0);
   const expectedSeparationM = Math.abs(targetLateralOffsetM - expectedOncomingLat);
   const usableWidthM =
     params.roadWidthM +
@@ -332,10 +350,6 @@ export function evaluateSingleLaneConflict(params: {
     isBlindCorner = false,
   } = params;
 
-  const conflictActive =
-    approachDistM >= -4 &&
-    approachDistM <= conflictDistanceM &&
-    agentSample.widthM < SINGLE_LANE_WIDTH_THRESHOLD_M;
 
   // Check if oncoming vehicle has already yielded into a passing bay or well off centerline.
   // Use gentle hysteresis (1.60 m enter / 1.25 m exit) so lights & brakes never flicker when
@@ -345,7 +359,36 @@ export function evaluateSingleLaneConflict(params: {
   const oncomingYielded =
     oncoming.inPassingBay || Math.abs(oncoming.lateralOffsetM) >= yieldThresholdM;
 
-  if (oncomingYielded && agent.state !== 'reversing_to_bay' && agent.state !== 'waiting_in_bay') {
+  // Side-pass geometry for the road width at the agent right now.
+  const oncomingWidthM = oncoming.widthM ?? 2.5;
+  // A straight body on an arc of radius r bulges off the line by L²/8r.
+  const bendSwingM = ((agent.lengthM ** 2 + oncoming.lengthM ** 2) * (agent.roadCurvature ?? 0)) / 8;
+  const sidePassPlan = computeSidePassPlan({
+    bendSwingM,
+    roadWidthM: agentSample.widthM,
+    cliffSide: agentSample.cliffSide,
+    agentDirection: agent.direction,
+    agentWidthM: agent.widthM,
+    oncomingWidthM,
+    oncomingLateralOffsetM: oncoming.lateralOffsetM,
+    oncomingIsPlayer: oncoming.isPlayer,
+  });
+  const actualSeparationM = Math.abs(agent.lateralOffsetM - oncoming.lateralOffsetM);
+  const separationOk = actualSeparationM >= sidePassPlan.requiredSeparationM - 0.12;
+
+  // There is room if the other driver edges over. When they have had time to and
+  // did not, waiting longer only locks both in: back out below.
+  // Between two AIs the lower ID still holds, so they never both reverse.
+  const makeRoom = (agent.makeRoomS ?? 0) > 0;
+  const roomRefused =
+    makeRoom ||
+    (!separationOk &&
+      // Round a bend the road distance is longer than the gap; there, only when truly held.
+      approachDistM <= (Math.abs(agent.speedMs) < 0.45 || agent.state === 'reversing_to_bay' ? 45 : 30) &&
+      agent.standoffS > ROOM_REFUSED_S &&
+      (oncoming.isPlayer || agent.id > oncoming.id));
+
+  if (oncomingYielded && !roomRefused && agent.state !== 'reversing_to_bay' && agent.state !== 'waiting_in_bay') {
     const oppositeSign = oncoming.lateralOffsetM >= 0 ? -1 : 1;
     const safeOppositeOffset = maxSafeLateralOffsetM({
       roadWidthM: agentSample.widthM,
@@ -355,7 +398,14 @@ export function evaluateSingleLaneConflict(params: {
     });
     const passOffset =
       oppositeSign *
-      Math.min(safeOppositeOffset, oncoming.inPassingBay ? 0.95 : 0.78);
+      Math.min(
+        safeOppositeOffset,
+        Math.max(
+          oncoming.inPassingBay ? 0.95 : 0.78,
+          // Extra room because bodies swing on a bend; the road-edge limit above still applies.
+          sidePassPlan.requiredSeparationM + 0.3 - Math.abs(oncoming.lateralOffsetM),
+        ),
+      );
     // Smooth approach curve instead of fixed step speed when easing past a yielded vehicle.
     const smoothPassSpeedMs = Math.min(
       agent.maxCruiseMs,
@@ -379,7 +429,7 @@ export function evaluateSingleLaneConflict(params: {
   }
 
   // If currently waiting in bay, stay put until oncoming clears well past the bay
-  if (agent.state === 'waiting_in_bay') {
+  if (agent.state === 'waiting_in_bay' && !((agent.makeRoomS ?? 0) > 0)) {
     const clearThresholdM = agent.lengthM * 0.65 + 10;
     if (approachDistM > -clearThresholdM && approachDistM <= conflictDistanceM + 12) {
       return {
@@ -400,19 +450,11 @@ export function evaluateSingleLaneConflict(params: {
     }
   }
 
-  // Side-pass geometry for the road width at the agent right now.
-  const oncomingWidthM = oncoming.widthM ?? 2.5;
-  const sidePassPlan = computeSidePassPlan({
-    roadWidthM: agentSample.widthM,
-    cliffSide: agentSample.cliffSide,
-    agentDirection: agent.direction,
-    agentWidthM: agent.widthM,
-    oncomingWidthM,
-    oncomingLateralOffsetM: oncoming.lateralOffsetM,
-    oncomingIsPlayer: oncoming.isPlayer,
-  });
-  const actualSeparationM = Math.abs(agent.lateralOffsetM - oncoming.lateralOffsetM);
-  const separationOk = actualSeparationM >= sidePassPlan.requiredSeparationM - 0.12;
+  // A wide stretch still needs negotiating when the two would meet body to body.
+  const conflictActive =
+    approachDistM >= -4 &&
+    approachDistM <= conflictDistanceM &&
+    (makeRoom || agentSample.widthM < SINGLE_LANE_WIDTH_THRESHOLD_M || (!separationOk && approachDistM <= 45));
 
   if (!conflictActive) {
     // Wide section / passing-bay width: no negotiation needed, but still
@@ -427,7 +469,8 @@ export function evaluateSingleLaneConflict(params: {
       const alongsideBlocked = approachDistM < 0;
       return {
         nextState: 'cruising',
-        targetSpeedMs: alongsideBlocked ? 0 : Math.min(agent.maxCruiseMs, 4.6),
+        // Past the player's middle, stopping only blocks both; their body itself is guarded elsewhere.
+        targetSpeedMs: alongsideBlocked ? (oncoming.isPlayer ? 1.5 : 0) : Math.min(agent.maxCruiseMs, 4.6),
         targetLateralOffsetM: sidePassPlan.targetLateralOffsetM,
         targetBayId: null,
         targetBaySNorm: null,
@@ -508,7 +551,7 @@ export function evaluateSingleLaneConflict(params: {
     return {
       nextState: 'reversing_to_bay',
       targetSpeedMs: reverseSpeedMs,
-      targetLateralOffsetM: remainingBackM <= 14 ? bayLat : 0,
+      targetLateralOffsetM: remainingBackM <= BAY_TURN_IN_M ? bayLat : 0,
       targetBayId: agent.targetBayId,
       targetBaySNorm: agent.targetBaySNorm,
       targetBaySegmentId: agent.targetBaySegmentId,
@@ -539,6 +582,7 @@ export function evaluateSingleLaneConflict(params: {
           : (-wallSignFor(agentSample.cliffSide) as 1 | -1);
       if (Math.sign(plan.targetLateralOffsetM) === baySideSign || plan.targetLateralOffsetM === 0) {
         plan = computeSidePassPlan({
+          bendSwingM,
           roadWidthM: Math.max(agentSample.widthM, nearbyBay.bayWidthM * 0.85),
           cliffSide: agentSample.cliffSide,
           agentDirection: agent.direction,
@@ -587,7 +631,7 @@ export function evaluateSingleLaneConflict(params: {
     };
   };
 
-  if (plan.feasible) {
+  if (plan.feasible && !roomRefused) {
     return edgeOverDecision();
   }
 
@@ -602,10 +646,10 @@ export function evaluateSingleLaneConflict(params: {
     : agent.id > oncoming.id
       ? REVERSE_STANDOFF_AI_S
       : 18; // AI-vs-AI: lower ID holds edged-over; ultimate deadlock escape only
-  const reverseAllowed = agent.standoffS > reverseStandoffLimitS;
+  const reverseAllowed = roomRefused || agent.standoffS > reverseStandoffLimitS;
 
   // Option A: Pull forward into bayAhead
-  if (bayAheadReachable && bayAhead) {
+  if (bayAheadReachable && bayAhead && !makeRoom) {
     const bayLat = computeBayLateralOffset(
       agentSample,
       bayAhead.side,
@@ -636,7 +680,7 @@ export function evaluateSingleLaneConflict(params: {
     return {
       nextState: 'yielding_to_bay',
       targetSpeedMs: approachBaySpeed,
-      targetLateralOffsetM: bayAhead.distanceM <= 16 ? bayLat : 0,
+      targetLateralOffsetM: bayAhead.distanceM <= BAY_TURN_IN_M ? bayLat : 0,
       targetBayId: bayAhead.id,
       targetBaySNorm: bayAhead.sNorm,
       targetBaySegmentId: bayAhead.segmentId,
@@ -685,7 +729,7 @@ export function evaluateSingleLaneConflict(params: {
     return {
       nextState: 'reversing_to_bay',
       targetSpeedMs: reverseSpeedMs,
-      targetLateralOffsetM: bayBehind.distanceM <= 14 ? bayLat : 0,
+      targetLateralOffsetM: bayBehind.distanceM <= BAY_TURN_IN_M ? bayLat : 0,
       targetBayId: bayBehind.id,
       targetBaySNorm: bayBehind.sNorm,
       targetBaySegmentId: bayBehind.segmentId,
@@ -700,7 +744,9 @@ export function evaluateSingleLaneConflict(params: {
   }
 
   // Option C: Upstream-junction fallback when NO passing bay exists behind on the current segment
-  const upstreamSNorm = agent.direction === 1 ? 0.02 : 0.98;
+  // With the turnout already needed by another vehicle, go on back past the junction.
+  const turnoutS = makeRoom && !agent.atRouteStart ? -0.06 : 0.02;
+  const upstreamSNorm = agent.direction === 1 ? turnoutS : 1 - turnoutS;
   const upstreamNodeId = agent.direction === 1 ? segment.fromNodeId : segment.toNodeId;
   const fallbackDistM = Math.abs(
     signedSegmentDistanceM(segment.lengthM, agent.sNorm, upstreamSNorm, agent.direction),
@@ -708,7 +754,9 @@ export function evaluateSingleLaneConflict(params: {
   const fallbackBayId = `junction-turnout:${upstreamNodeId}`;
   const fallbackLat = computeBayLateralOffset(agentSample, 'wall', 6.8, agent.widthM);
 
-  if (fallbackDistM <= 4.0) {
+  const atRoadEnd =
+    agent.atRouteStart === true && (agent.direction === 1 ? agent.sNorm <= 0.02 : agent.sNorm >= 0.98);
+  if (fallbackDistM <= 4.0 || atRoadEnd) {
     return {
       nextState: 'waiting_in_bay',
       targetSpeedMs: 0,
@@ -731,7 +779,7 @@ export function evaluateSingleLaneConflict(params: {
     return {
       nextState: 'reversing_to_bay',
       targetSpeedMs: Math.min(3.6, Math.max(1.8, fallbackDistM * 0.32)),
-      targetLateralOffsetM: fallbackDistM <= 14 ? fallbackLat : 0,
+      targetLateralOffsetM: fallbackDistM <= BAY_TURN_IN_M ? fallbackLat : 0,
       targetBayId: fallbackBayId,
       targetBaySNorm: upstreamSNorm,
       targetBaySegmentId: segment.id,
@@ -834,6 +882,8 @@ export class PassingBayNegotiator {
       (z) => agent.sNorm >= z.sStart && agent.sNorm <= z.sEnd,
     );
 
+    agent.makeRoomS = oncoming ? Math.max(0, (agent.makeRoomS ?? 0) - dt) : 0;
+
     if (!oncoming) {
       agent.conflictAgeS = 0;
       agent.standoffS = 0;
@@ -877,6 +927,16 @@ export class PassingBayNegotiator {
 
     agent.conflictAgeS += dt;
     agent.clearWaitS = 0;
+    // Parked, but the player is stuck in front: this place is too tight for them. Go further back.
+    const noRoomToPass =
+      agent.state === 'waiting_in_bay' &&
+      oncoming.isPlayer &&
+      approachDistM > 0 &&
+      approachDistM <= 45 &&
+      Math.abs(oncoming.speedMs) < 0.5 &&
+      Math.abs(agent.lateralOffsetM - oncoming.lateralOffsetM) < (agent.widthM + (oncoming.widthM ?? 2.5)) * 0.5;
+    agent.noPassS = noRoomToPass ? (agent.noPassS ?? 0) + dt : 0;
+    if (agent.noPassS > NO_PASS_S) agent.makeRoomS = 12;
     // Standoff clock: stopped in a close head-on with no progress. This is
     // what eventually unlocks reversing as the last resort (M5); it resets
     // when the oncoming vehicle clears or backs away.
@@ -884,7 +944,8 @@ export class PassingBayNegotiator {
       approachDistM < 60 &&
       approachDistM > -14 &&
       Math.abs(agent.speedMs) < 0.45 &&
-      agent.state === 'signaling_conflict'
+      agent.state !== 'waiting_in_bay' &&
+      agent.state !== 'reversing_to_bay'
     ) {
       agent.standoffS += dt;
     } else if (approachDistM >= 60) {

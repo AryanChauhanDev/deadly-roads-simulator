@@ -157,7 +157,9 @@ export interface DeadlyRoadsDebugAPI {
   setVehicleInputOverride(
     input: Partial<{ throttle: number; brake: number; steer: number }> | null,
   ): void;
-  placeVehicleForTest(segmentId: string, sNorm: number, lateralOffsetM?: number): void;
+  placeVehicleForTest(segmentId: string, sNorm: number, lateralOffsetM?: number, reversed?: boolean): void;
+  /** Same load path a mission uses; returns the total mass in kg. */
+  setLoadForTest(cargoKg: number, passengers: number): number;
   advanceSimulationForTest(seconds: number): void;
   triggerDisasterForTest?: (kind?: 'rockslide' | 'avalanche' | 'mudslide' | 'tremor') => void;
   /** Active-mesh breakdown by name prefix (draw-call audit). */

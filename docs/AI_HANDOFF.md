@@ -7,8 +7,14 @@ Canonical long-form docs live at repo root (`../ARCHITECTURE.md`,
 `../PERFORMANCE_BENCHMARKS.md`) — this folder records milestone state and
 links there instead of duplicating them.
 
-## Latest session: 2026-12-25, `feat/region-decision-and-vehicle-condition`
-- Phase 2 started: `himalayan-pass` forks rebuilt (`geometryVersion` 2), DR-138 to DR-141 fixed. Next: the bend at the end of `seg-main-03` (DR-136), then the showcase stages in `WORLD_MAP_MASTER_PLAN.md`.
+## Latest session: 2026-12-26, `feat/region-decision-and-vehicle-condition`
+- `seg-main-03` hairpin rebuilt (`geometryVersion` 3); DR-143 and DR-144 fixed. Next: the environment stages P2A-06 to P2A-10, after telling the owner.
+- Traffic contact uses body boxes in world space (`src/ai/boxOverlap.ts`). Distance along the road is wrong on hairpins.
+- `trafficThroughRoute` replays the whole route with the real traffic code in seconds; run it after any change in `src/ai`.
+- Model routing: main session only, no sub-agents.
+
+## Earlier: 2026-12-25, same branch
+- Phase 2 started: `himalayan-pass` forks rebuilt (`geometryVersion` 2), DR-138 to DR-141 fixed.
 - Changing a route's shape: bump `geometryVersion`; `poseNeedsReseat` puts older saves back on the road.
 - Babylon `setMassProperties` takes inertia per unit mass. After moving a node by hand, call `setPhysicsBodyTransformation` at once, not on the next step.
 - No sub-agents were used for this work.

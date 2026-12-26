@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import weatherPresetsJson from '../../src/schemas/data/weather_presets.json' with { type: 'json' };
 import { EventBus } from '../../src/engine/EventBus.ts';
 import { LivingWorldEngine } from '../../src/ai/LivingWorldEngine.ts';
-import { PedestrianAndWildlifeAI } from '../../src/ai/PedestrianAndWildlifeAI.ts';
+import { PedestrianAndWildlifeAI, ROADSIDE_CLEAR_M } from '../../src/ai/PedestrianAndWildlifeAI.ts';
 import {
   evaluateSingleLaneConflict,
   type NegotiableAgentState,
@@ -104,6 +104,37 @@ describe('v0.9.13 AI grounding & real-life traffic passing', () => {
     }
 
     pw.dispose();
+  });
+
+  it('never leaves a frightened animal or villager where waiting traffic would wait forever', () => {
+    const roadGraph = createHimalayanRoadGraphSampler();
+    const heightField = new MountainHeightField(roadGraph);
+    const hf = (x: number, z: number) => heightField.sampleGroundHeight(x, z);
+    const inLane = (pos: { x: number; y: number; z: number }) => {
+      const s = roadGraph.findClosestSample(pos);
+      const lat = Math.abs((pos.x - s.worldPos.x) * s.right.x + (pos.z - s.worldPos.z) * s.right.z);
+      return Math.abs(pos.y - s.worldPos.y) < 2.2 && lat < s.widthM * 0.5 + ROADSIDE_CLEAR_M;
+    };
+    const stuck = new Set<string>();
+    // A vehicle drives up to each one from either side and waits 11 m short, as traffic does.
+    for (const side of [1, -1]) for (const lat of [-1.2, 0, 1.2]) {
+      const pw = new PedestrianAndWildlifeAI(null, roadGraph, new EventBus(), undefined, undefined, hf);
+      const all = () => [...pw.getWildlifeSnapshots(), ...pw.getPedestrianSnapshots()];
+      const roads = all().map((c) => roadGraph.findClosestSample(c.position));
+      for (let i = 0; i < 300; i++) {
+        const along = side * Math.max(11, 40 - i * 0.4);
+        pw.update(0.1, {
+          playerWorldPos: { x: 1e6, y: 0, z: 0 }, playerHornActive: false,
+          aiWorldPositions: roads.map((r) => ({
+            x: r.worldPos.x + r.tangent.x * along + r.right.x * lat, y: r.worldPos.y,
+            z: r.worldPos.z + r.tangent.z * along + r.right.z * lat,
+          })),
+        });
+      }
+      for (const c of all()) if (inLane(c.position)) stuck.add(c.id);
+      pw.dispose();
+    }
+    expect([...stuck]).toEqual([]);
   });
 
   it('grounds wildlife safely away from cliff drops via setHeightField()', () => {

@@ -10,7 +10,7 @@
 | Region travel decision | Verified 2026-12-25 | `REGION_TRANSITION_SPEC.md` |
 | Save recovery, backup, version guard | Tested 2026-12-25 | Unit tests; `../ARCHITECTURE.md` section 6 |
 | Tyres, engine temperature, mechanical damage | Verified in part 2026-12-25 | Realistic setting, off by default; `VEHICLE_PHYSICS_SPEC.md` |
-| Himalayan showcase route (Phase 2) | In progress 2026-12-25 | Forks driveable by bus and truck; bus still blocked at the end of `seg-main-03` (DR-136) |
+| Himalayan showcase route (Phase 2) | In progress 2026-12-26 | Road done: bus and K-650 drive the whole route both ways, also with traffic. Environment art not started |
 | Vehicle physics (chassis) | Kinematic yaw remains | DR-102 in `BUG_TRACKER.md` |
 | WebGPU parity (WGSL sky) | Pending | WebGL2 default, WebGPU opt-in |
 | Physical GPU 60 FPS certification | Pending | Apple M3 spot checks 2026-12-25 in `PERFORMANCE_REPORT.md`; cab view still short (DR-111) |

@@ -49,6 +49,9 @@ interface WildlifeAgent {
   bundle: ArticulatedCreatureBundle | null;
 }
 
+/** Traffic stops for anyone on the road or this close to its edge; nobody rests inside it. */
+export const ROADSIDE_CLEAR_M = 0.6;
+
 const VILLAGE_NODE_IDS = ['node-baltal-depot', 'node-mid-shelter', 'node-summit-village'];
 const JACKET_COLORS = ['#4a5240', '#5c4b3c', '#3d4854', '#6b5b49', '#4c4138', '#5e4439'];
 const DEFAULT_CONFIG = aiConfigJson as AIConfigSpec;
@@ -138,6 +141,16 @@ export class PedestrianAndWildlifeAI {
     if (horiz > 1e-4 && Math.abs(nextY - curY) / horiz > maxSlope) return false;
     if (nextY - homeY > maxTotalRiseM || nextY - homeY < -maxTotalRiseM) return false;
     return true;
+  }
+
+  /** Sideways step off the road when standing in traffic's way, else null. */
+  private wayOffRoad(x: number, y: number, z: number, home: Vec3): Vec3 | null {
+    const s = this.roadGraph.findClosestSample({ x, y, z });
+    const lat = (x - s.worldPos.x) * s.right.x + (z - s.worldPos.z) * s.right.z;
+    if (Math.abs(lat) >= s.widthM * 0.5 + ROADSIDE_CLEAR_M + 0.1) return null;
+    const homeLat = (home.x - s.worldPos.x) * s.right.x + (home.z - s.worldPos.z) * s.right.z;
+    const side = Math.sign(homeLat) || 1;
+    return { x: s.right.x * side, y: 0, z: s.right.z * side };
   }
 
   private regroundAllAgents(): void {
@@ -289,10 +302,12 @@ export class PedestrianAndWildlifeAI {
       if (p.state === 'fleeing') {
         const speedMs = 2.6;
         const distFromHome = vec3Distance(p.worldPos, p.homePos);
-        if (distFromHome < 10) {
+        const offRoad = this.wayOffRoad(p.worldPos.x, p.worldPos.y, p.worldPos.z, p.homePos);
+        if (offRoad) p.fleeDir = offRoad;
+        if (offRoad || distFromHome < 10) {
           const nextX = p.worldPos.x + p.fleeDir.x * speedMs * safeDt;
           const nextZ = p.worldPos.z + p.fleeDir.z * speedMs * safeDt;
-          if (this.isSafeStep(p.worldPos.x, p.worldPos.y, p.worldPos.z, nextX, nextZ, p.homePos.y, 0.55, 1.8)) {
+          if ((offRoad || !this.wayOffRoad(nextX, p.worldPos.y, nextZ, p.homePos)) && this.isSafeStep(p.worldPos.x, p.worldPos.y, p.worldPos.z, nextX, nextZ, p.homePos.y, 0.55, 1.8)) {
             p.worldPos.x = nextX;
             p.worldPos.z = nextZ;
           }
@@ -355,22 +370,25 @@ export class PedestrianAndWildlifeAI {
 
       if (w.state === 'fleeing') {
         const distFromHome = Math.hypot(w.worldPos.x - w.homePos.x, w.worldPos.z - w.homePos.z);
-        if (distFromHome < 12) {
+        const offRoad = this.wayOffRoad(w.worldPos.x, w.worldPos.y, w.worldPos.z, w.homePos);
+        const flee = offRoad ?? w.wallAwayDir;
+        const clear = (x: number, z: number) => offRoad !== null || !this.wayOffRoad(x, w.worldPos.y, z, w.homePos);
+        if (offRoad || distFromHome < 12) {
           const fleeSpeed = w.species === 'mountain_goat' ? 3.8 : 2.9;
-          const nextX = w.worldPos.x + w.wallAwayDir.x * fleeSpeed * safeDt;
-          const nextZ = w.worldPos.z + w.wallAwayDir.z * fleeSpeed * safeDt;
+          const nextX = w.worldPos.x + flee.x * fleeSpeed * safeDt;
+          const nextZ = w.worldPos.z + flee.z * fleeSpeed * safeDt;
           // Move only over walkable ground; never run off sheer cliffs or straight up rock walls.
-          if (this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, nextX, nextZ, w.homePos.y, 0.72, 3.2)) {
+          if (clear(nextX, nextZ) && this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, nextX, nextZ, w.homePos.y, 0.72, 3.2)) {
             w.worldPos.x = nextX;
             w.worldPos.z = nextZ;
-            w.yawRad = Math.atan2(w.wallAwayDir.x, w.wallAwayDir.z);
+            w.yawRad = Math.atan2(flee.x, flee.z);
           } else {
             // Deflect parallel to slope contour along the ridge instead of climbing cliffs or flying.
-            const tx = -w.wallAwayDir.z;
-            const tz = w.wallAwayDir.x;
+            const tx = -flee.z;
+            const tz = flee.x;
             const altX = w.worldPos.x + tx * fleeSpeed * safeDt;
             const altZ = w.worldPos.z + tz * fleeSpeed * safeDt;
-            if (this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, altX, altZ, w.homePos.y, 0.72, 3.2)) {
+            if (clear(altX, altZ) && this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, altX, altZ, w.homePos.y, 0.72, 3.2)) {
               w.worldPos.x = altX;
               w.worldPos.z = altZ;
               w.yawRad = Math.atan2(tx, tz);
@@ -394,7 +412,11 @@ export class PedestrianAndWildlifeAI {
           const step = Math.min(dist, 0.85 * safeDt);
           const nextX = w.worldPos.x + (dx / dist) * step;
           const nextZ = w.worldPos.z + (dz / dist) * step;
-          if (this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, nextX, nextZ, w.homePos.y, 0.65, 2.4)) {
+          // Grazing stays off the road; one already on it may walk home.
+          const ontoRoad =
+            this.wayOffRoad(nextX, w.worldPos.y, nextZ, w.homePos) !== null &&
+            this.wayOffRoad(w.worldPos.x, w.worldPos.y, w.worldPos.z, w.homePos) === null;
+          if (!ontoRoad && this.isSafeStep(w.worldPos.x, w.worldPos.y, w.worldPos.z, nextX, nextZ, w.homePos.y, 0.65, 2.4)) {
             w.worldPos.x = nextX;
             w.worldPos.z = nextZ;
           }

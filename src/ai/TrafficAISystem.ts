@@ -1,3 +1,4 @@
+import { boxOverlapM, type FlatBox } from './boxOverlap.ts';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsMotionType, PhysicsPrestepType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
@@ -44,12 +45,15 @@ import {
   type AiGlbAdapter,
   type AiGlbSwapStats,
 } from './AiGlbAdapter.ts';
+import { ROADSIDE_CLEAR_M } from './PedestrianAndWildlifeAI.ts';
 import {
   PLAYER_YIELD_LATERAL_M,
   PassingBayNegotiator,
   computeCurveGradientSpeedMs,
   computeFollowSpeedMs,
   keepLeftOffsetM,
+  maxSafeLateralOffsetM,
+  wallSignFor,
   signedSegmentDistanceM,
   type NegotiableAgentState,
   type OncomingTarget,
@@ -69,6 +73,8 @@ export interface PlayerTrafficContext {
   inPassingBay?: boolean;
   lengthM?: number;
   widthM?: number;
+  /** Nose direction. Defaults to the road direction. */
+  forward?: Vec3;
   /** World velocity (m/s) + mass for momentum impact push (Aryan 2026-12-19). */
   velocityWorld?: Vec3;
   massKg?: number;
@@ -160,10 +166,26 @@ interface InternalAIAgent extends NegotiableAgentState, RockfallPlanAgent {
   pushYawRad: number;
   pushYawVelRadS: number;
   impactCooldownS: number;
+  /** Parked against the wall behind another parked vehicle. */
+  tuckedIn?: boolean;
+  shuntForward?: boolean;
+  /** Touching the player's body since the last step. */
+  scraping?: boolean;
   tumble: AiTumbleState;
   lastEmittedState: string;
   lastClosestSample: RoadSample;
 }
+
+type SavedPose = Pick<
+  InternalAIAgent,
+  | 'segmentId' | 'sNorm' | 'direction' | 'routeIndex' | 'lateralOffsetM' | 'targetLateralOffsetM'
+  | 'headingYawRad' | 'pushYawRad' | 'smoothedGroundY' | 'worldPos' | 'forward' | 'lastClosestSample' | 'rotationQuat'
+>;
+
+/** Bodies this close count as touching for an impact. */
+const CONTACT_MARGIN_M = 0.12;
+/** Two bodies already rubbing side by side may slide past each other this deep, not lock. */
+const SCRAPE_M = 0.04;
 
 const DEFAULT_AI_CONFIG = aiConfigJson as AIConfigSpec;
 
@@ -343,6 +365,18 @@ export class TrafficAISystem implements IAICollisionProbe {
       weather.timeOfDayHours >= 18.5 ||
       weather.visibilityM < 250;
 
+    const noseSign = player.direction ?? 1;
+    const playerBox: FlatBox = {
+      pos: player.worldPos,
+      forward: player.forward ?? {
+        x: playerSample.tangent.x * noseSign,
+        y: playerSample.tangent.y * noseSign,
+        z: playerSample.tangent.z * noseSign,
+      },
+      halfLengthM: (player.lengthM ?? 8) * 0.5,
+      halfWidthM: (player.widthM ?? 2.5) * 0.5,
+    };
+
     for (const agent of this.agents) {
       const seg = this.segmentById.get(agent.segmentId);
       if (!seg) continue;
@@ -375,6 +409,7 @@ export class TrafficAISystem implements IAICollisionProbe {
       }
 
       const distToPlayerM = vec3Distance(agent.worldPos, player.worldPos);
+      const before = distToPlayerM < 30 ? this.savePose(agent) : null;
       agent.farFromPlayerS = distToPlayerM > 1200 ? agent.farFromPlayerS + safeDt : 0;
       if (agent.farFromPlayerS > 18 && this.recycleCooldownS <= 0) {
         if (this.recycleNearPlayer(agent, player)) { this.recycleCooldownS = 22; continue; }
@@ -389,7 +424,7 @@ export class TrafficAISystem implements IAICollisionProbe {
       };
 
       // --- Player impact push / cliff lip transition ---
-      this.applyPlayerImpact(agent, sample, player, playerLateralOffsetM);
+      this.applyPlayerImpact(agent, sample, player, playerBox);
       if (Math.abs(agent.pushLatVelMs) > 0.02 || Math.abs(agent.pushLongVelMs) > 0.02) {
         agent.lateralOffsetM += agent.pushLatVelMs * safeDt;
         agent.pushYawRad += agent.pushYawVelRadS * safeDt;
@@ -450,6 +485,13 @@ export class TrafficAISystem implements IAICollisionProbe {
       const baseCruiseMs =
         (agent.template.maxCruiseKmh / 3.6) * weatherSpeedMult * agent.cruiseFactor;
       agent.maxCruiseMs = this.curveGradientCap(agent, seg, sample, baseCruiseMs);
+
+      const curveSpanS = 8 / seg.lengthM;
+      const s0 = Math.max(0, Math.min(1 - 2 * curveSpanS, agent.sNorm - curveSpanS));
+      const turnA = this.roadGraph.sampleSegment(seg.id, s0).tangent;
+      const turnB = this.roadGraph.sampleSegment(seg.id, s0 + 2 * curveSpanS).tangent;
+      agent.atRouteStart = agent.routeIndex === 0;
+      agent.roadCurvature = Math.abs(turnA.x * turnB.z - turnA.z * turnB.x) / 16;
 
       // Record spline history before advancing
       this.negotiator.recordHistory(agent);
@@ -577,7 +619,7 @@ export class TrafficAISystem implements IAICollisionProbe {
             const roadLat =
               (hz.x - sample.worldPos.x) * sample.right.x +
               (hz.z - sample.worldPos.z) * sample.right.z;
-            if (Math.abs(roadLat) > sample.widthM * 0.5 + 1.35) continue;
+            if (Math.abs(roadLat) > sample.widthM * 0.5 + ROADSIDE_CLEAR_M) continue;
             const aheadDot = (dx * agent.forward.x + dz * agent.forward.z) / d;
             if (aheadDot > 0.62) {
               const cap = d < 11 ? 0 : Math.min(targetSpeedMs, 1.4 + (d - 11) * 0.24);
@@ -589,8 +631,25 @@ export class TrafficAISystem implements IAICollisionProbe {
       }
 
       // Deadlock escape: waiting in bay >30 s while oncoming is stopped far away -> creep out slowly
-      if (agent.state === 'waiting_in_bay' && agent.stateAgeS > 30 && targetSpeedMs === 0) {
+      const playerClose = distToPlayerM < 60;
+      if (agent.state === 'waiting_in_bay' && agent.stateAgeS > 30 && targetSpeedMs === 0 && !playerClose) {
         targetSpeedMs = 1.6; braking = false; hazardLights = true;
+      }
+
+      // Parked short and crooked, nose in the lane: roll back and forth to pull right in.
+      if (
+        agent.state === 'waiting_in_bay' && targetSpeedMs === 0 && agent.targetBaySNorm !== null &&
+        (Math.abs(targetLat - agent.lateralOffsetM) > 0.15 || Math.abs(agent.headingYawRad) > 0.12)
+      ) {
+        const pastBayM = signedSegmentDistanceM(seg.lengthM, agent.targetBaySNorm, agent.sNorm, agent.direction);
+        const clearAhead = distToPlayerM - ((agent.lengthM + (player.lengthM ?? 8.2)) * 0.5) > 3;
+        if (pastBayM < -5) agent.shuntForward = true;
+        if (pastBayM > 5 || !clearAhead) agent.shuntForward = false;
+        if (agent.shuntForward || pastBayM > -6) {
+          targetSpeedMs = 0.6;
+          reversing = !agent.shuntForward;
+          braking = false;
+        }
       }
 
       // Keep-left cruising line (India) instead of dead-centre of the single lane
@@ -599,6 +658,7 @@ export class TrafficAISystem implements IAICollisionProbe {
       }
 
       // Prevent reversing AI from backing into another vehicle behind it
+      let tuckedIn = false;
       if (reversing) {
         const behindPeer = sameDirPeers.find(
           (p) =>
@@ -606,10 +666,54 @@ export class TrafficAISystem implements IAICollisionProbe {
             Math.abs(p.gapAheadM) < (agent.lengthM + p.agent.lengthM) * 0.5 + 8,
         );
         if (behindPeer) {
+          behindPeer.agent.makeRoomS = 2;
           targetSpeedMs = 0;
           braking = true;
+          // The one behind is parked for good: tuck in to the wall behind it, so
+          // a queue leaves the lane open instead of filling it.
+          if (behindPeer.agent.state === 'waiting_in_bay' || behindPeer.agent.tuckedIn) {
+            const wall = wallSignFor(sample.cliffSide);
+            targetLat = wall * maxSafeLateralOffsetM({
+              roadWidthM: sample.widthM, vehicleWidthM: agent.widthM, sideSign: wall, cliffSide: sample.cliffSide,
+            });
+            const roomM = Math.abs(behindPeer.gapAheadM) - (agent.lengthM + behindPeer.agent.lengthM) * 0.5 - 1.5;
+            tuckedIn = Math.abs(targetLat - agent.lateralOffsetM) < 0.15;
+            // Out of room to swing over: shunt forward and back like any driver.
+            const aheadM = Math.min(...sameDirPeers.filter((p) => p.gapAheadM > 0)
+              .map((p) => p.gapAheadM - (agent.lengthM + p.agent.lengthM) * 0.5), distToPlayerM - 14);
+            if (roomM <= 0.2) agent.shuntForward = true;
+            if (roomM >= 4 || aheadM < 1) agent.shuntForward = false;
+            if (!tuckedIn && (agent.shuntForward || roomM > 0.2)) {
+              targetSpeedMs = agent.shuntForward ? 0.6 : Math.min(1, 0.3 + roomM * 0.3);
+              reversing = !agent.shuntForward;
+              braking = false;
+            }
+          }
         }
       }
+      agent.tuckedIn = tuckedIn;
+
+      // Brake for the player's body itself, so contact is never what stops the AI.
+      if (before && targetSpeedMs > 0) {
+        const box = this.agentBox(agent);
+        const flat = Math.hypot(box.forward.x, box.forward.z) || 1;
+        const reachM = 1 + agent.speedMs ** 2 / (2 * 4.8);
+        const along = ((reversing ? -1 : 1) * reachM * 0.5) / flat;
+        const path: FlatBox = {
+          ...box,
+          pos: { x: box.pos.x + box.forward.x * along, y: box.pos.y, z: box.pos.z + box.forward.z * along },
+          halfLengthM: box.halfLengthM + reachM * 0.5,
+        };
+        const now = boxOverlapM(box, playerBox);
+        const ahead = boxOverlapM(path, playerBox);
+        if (ahead > (now > 0 ? SCRAPE_M : 0) && ahead > now) {
+          targetSpeedMs = 0;
+          braking = true;
+          // Held by the player's body in this direction: after a while, back out.
+          agent.blockedS = (agent.blockedS ?? 0) + safeDt;
+          if (agent.blockedS > 6 && !reversing) agent.makeRoomS = 2;
+        } else agent.blockedS = 0;
+      } else if (!before) agent.blockedS = 0;
 
       if (agent.state !== prevState) agent.stateAgeS = 0;
       // Stuck detection: barely moving while trying to cruise/signal (or
@@ -711,7 +815,9 @@ export class TrafficAISystem implements IAICollisionProbe {
       // Update world pose, mesh, lights, and Havok ANIMATED body
       const updatedSample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
       agent.lastClosestSample = updatedSample;
-      this.syncVisualAndPhysics(agent, false, distToPlayerM);
+      this.updatePose(agent, false, distToPlayerM);
+      if (before) this.stopAtPlayer(agent, before, playerBox);
+      this.applyPose(agent, false);
       if (distToPlayerM <= 280) {
         this.animateVehicleMesh(agent, safeDt, isDarkOrLowVis);
       }
@@ -743,7 +849,7 @@ export class TrafficAISystem implements IAICollisionProbe {
       id: a.id,
       role: a.template.role,
       worldPos: { ...a.worldPos },
-      forward: { ...a.forward },
+      forward: this.agentBox(a).forward,
       halfExtents: {
         x: a.widthM * 0.5,
         y: a.template.heightM * 0.5,
@@ -1037,6 +1143,7 @@ export class TrafficAISystem implements IAICollisionProbe {
           const prevSeg = this.segmentById.get(prevSegId);
           if (prevSeg) {
             agent.routeIndex -= 1;
+            agent.targetBaySNorm = null; // was a place on the old segment
             agent.segmentId = prevSeg.id;
             agent.direction = prevSeg.toNodeId === seg.fromNodeId ? 1 : -1;
             agent.sNorm = agent.direction === 1 ? 1 : 0;
@@ -1052,6 +1159,7 @@ export class TrafficAISystem implements IAICollisionProbe {
           const prevSeg = this.segmentById.get(prevSegId);
           if (prevSeg) {
             agent.routeIndex -= 1;
+            agent.targetBaySNorm = null; // was a place on the old segment
             agent.segmentId = prevSeg.id;
             agent.direction = prevSeg.toNodeId === seg.toNodeId ? 1 : -1;
             agent.sNorm = agent.direction === 1 ? 1 : 0;
@@ -1332,7 +1440,7 @@ export class TrafficAISystem implements IAICollisionProbe {
 
 
   /**
-   * Player-AI impact: OBB overlap in road frame -> momentum push.
+   * Player-AI impact: footprints touch -> momentum push in road frame.
    * AI is shoved back/sideways with yaw; if the shove carries it past
    * the cliff lip the update loop drops it off the side and recycles.
    */
@@ -1340,17 +1448,17 @@ export class TrafficAISystem implements IAICollisionProbe {
     agent: InternalAIAgent,
     sample: RoadSample,
     player: PlayerTrafficContext,
-    playerLateralOffsetM: number,
+    playerBox: FlatBox,
   ): void {
     if (agent.impactCooldownS > 0 || agent.tumble.active) return;
-    if (agent.segmentId !== player.segmentId) return;
-    const seg = this.segmentById.get(agent.segmentId);
-    if (!seg) return;
-    const longGapM = (agent.sNorm - player.sNorm) * seg.lengthM; // + = AI ahead in +s
-    const latGapM = agent.lateralOffsetM - playerLateralOffsetM;
+    // World space, not road distance: at a fork the two can touch on different segments.
+    const overlapM = boxOverlapM(this.agentBox(agent), playerBox);
+    if (overlapM < -CONTACT_MARGIN_M) return;
+    const gap = vec3Sub(agent.worldPos, player.worldPos);
+    const longGapM = vec3Dot(gap, sample.tangent); // + = AI ahead in +s
+    const latGapM = vec3Dot(gap, sample.right);
     const halfLen = ((player.lengthM ?? 8) + agent.lengthM) * 0.5;
     const halfWid = ((player.widthM ?? 2.5) + agent.widthM) * 0.5;
-    if (Math.abs(longGapM) > halfLen || Math.abs(latGapM) > halfWid) return;
 
     // Contact normal in road frame (dominant penetration axis).
     const penLong = halfLen - Math.abs(longGapM);
@@ -1372,8 +1480,8 @@ export class TrafficAISystem implements IAICollisionProbe {
     const maxPushSpeed = DEFAULT_AI_TUMBLE_CONFIG.maxCumulativeSpeedMs;
     if (closing < 0.15) {
       // Gentle resting contact: resolve true overlap only, zero idle sideways drift/jitter.
-      if (penLong > 0.06 && penLat > 0.06) {
-        agent.lateralOffsetM += (Math.sign(latGapM) || 1) * Math.min(0.14, penLat * 0.45);
+      if (overlapM > 0.06) {
+        agent.lateralOffsetM += (Math.sign(latGapM) || 1) * Math.min(0.14, overlapM * 0.45);
       }
       return;
     }
@@ -1528,7 +1636,7 @@ export class TrafficAISystem implements IAICollisionProbe {
     agent.targetNodeId = dir === 1 ? this.roadGraph.getGraph().nodes.at(-1)!.id : this.roadGraph.getGraph().nodes[0].id;
     agent.state = 'cruising';
     agent.stateAgeS = 0; agent.stuckS = 0; agent.farFromPlayerS = 0;
-    agent.conflictAgeS = 0; agent.clearWaitS = 0; agent.standoffS = 0;
+    agent.conflictAgeS = 0; agent.clearWaitS = 0; agent.standoffS = 0; agent.makeRoomS = 0; agent.blockedS = 0;
     agent.targetBayId = null; agent.targetBaySNorm = null; agent.targetBaySegmentId = null;
     agent.reversing = false; agent.braking = false; agent.hazardLights = false;
     agent.speedMs = (agent.template.maxCruiseKmh / 3.6) * 0.7;
@@ -1588,7 +1696,7 @@ export class TrafficAISystem implements IAICollisionProbe {
     agent.routeIndex = routeIdx;
     agent.state = 'cruising';
     agent.stateAgeS = 0; agent.stuckS = 0; agent.farFromPlayerS = 0;
-    agent.conflictAgeS = 0; agent.clearWaitS = 0; agent.standoffS = 0;
+    agent.conflictAgeS = 0; agent.clearWaitS = 0; agent.standoffS = 0; agent.makeRoomS = 0; agent.blockedS = 0;
     agent.targetBayId = null; agent.targetBaySNorm = null; agent.targetBaySegmentId = null;
     agent.reversing = false; agent.braking = false; agent.hazardLights = false;
     agent.speedMs = (agent.template.maxCruiseKmh / 3.6) * 0.7;
@@ -1627,11 +1735,72 @@ export class TrafficAISystem implements IAICollisionProbe {
     return Math.max(refRoadY - 0.65, Math.min(refRoadY + 0.35, h));
   }
 
-  private syncVisualAndPhysics(
-    agent: InternalAIAgent,
-    teleport: boolean,
-    distToPlayerM = 0,
-  ): void {
+  private syncVisualAndPhysics(agent: InternalAIAgent, teleport: boolean, distToPlayerM = 0): void {
+    this.updatePose(agent, teleport, distToPlayerM);
+    this.applyPose(agent, teleport);
+  }
+
+  /** Footprint as drawn and as Havok sees it (includes steering and skid yaw). */
+  private agentBox(agent: InternalAIAgent): FlatBox {
+    const q = agent.rotationQuat;
+    return {
+      pos: agent.worldPos,
+      forward: { x: 2 * (q.x * q.z + q.w * q.y), y: 0, z: 1 - 2 * (q.x * q.x + q.y * q.y) },
+      halfLengthM: agent.lengthM * 0.5,
+      halfWidthM: agent.widthM * 0.5,
+    };
+  }
+
+  private savePose(agent: InternalAIAgent): SavedPose {
+    return {
+      segmentId: agent.segmentId,
+      sNorm: agent.sNorm,
+      direction: agent.direction,
+      routeIndex: agent.routeIndex,
+      lateralOffsetM: agent.lateralOffsetM,
+      targetLateralOffsetM: agent.targetLateralOffsetM,
+      headingYawRad: agent.headingYawRad,
+      pushYawRad: agent.pushYawRad,
+      smoothedGroundY: agent.smoothedGroundY,
+      worldPos: agent.worldPos,
+      forward: agent.forward,
+      lastClosestSample: agent.lastClosestSample,
+      rotationQuat: agent.rotationQuat.clone(),
+    };
+  }
+
+  /**
+   * AI bodies are ANIMATED, so Havok lets them move through or under the
+   * player. A step that would push deeper into the player is not taken.
+   */
+  private stopAtPlayer(agent: InternalAIAgent, before: SavedPose, playerBox: FlatBox): void {
+    const after = boxOverlapM(this.agentBox(agent), playerBox);
+    if (after <= 0) {
+      agent.scraping = false;
+      return;
+    }
+    const touching = agent.scraping === true;
+    agent.scraping = true;
+    if (touching && after <= SCRAPE_M) return;
+    const { rotationQuat, ...pose } = before;
+    const now = this.savePose(agent);
+    Object.assign(agent, pose);
+    agent.rotationQuat.copyFrom(rotationQuat);
+    if (after <= boxOverlapM(this.agentBox(agent), playerBox)) {
+      // Already touching and moving apart: allow it.
+      const { rotationQuat: movedQuat, ...moved } = now;
+      Object.assign(agent, moved);
+      agent.rotationQuat.copyFrom(movedQuat);
+      return;
+    }
+    agent.speedMs = 0;
+    agent.pushLatVelMs = 0;
+    agent.pushLongVelMs = 0;
+    agent.pushYawVelRadS = 0;
+    agent.braking = true;
+  }
+
+  private updatePose(agent: InternalAIAgent, teleport: boolean, distToPlayerM: number): void {
     const sample = agent.lastClosestSample;
     let groundNormalX = sample.normal.x;
     let groundNormalY = sample.normal.y;
@@ -1723,6 +1892,9 @@ export class TrafficAISystem implements IAICollisionProbe {
         Quaternion.SlerpToRef(agent.rotationQuat, this.tmpTargetQuat, slerpAlpha, agent.rotationQuat);
       }
     }
+  }
+
+  private applyPose(agent: InternalAIAgent, teleport: boolean): void {
     this.tmpQuat.copyFrom(agent.rotationQuat);
 
     const local = worldToLocal(agent.worldPos, this.originOffset);

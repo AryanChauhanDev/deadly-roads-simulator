@@ -28,6 +28,25 @@ Nothing here is accepted until the owner says so.
 - [ ] Geographic and licence research (60.3)  - [ ] Game research, 30 titles (60.2)
 - [ ] Terrain, materials, vegetation, lighting, atmosphere (60.8, 60.10)  - [ ] Owner acceptance
 
+### Phase 2 implementation authorization (owner, 2026-12-25)
+
+Work on `himalayan-pass` itself, no 101st map; no merge to main; no mass production of vehicles, upgrades or maps
+in this phase; owner acceptance is asked for only with playable results. The owner is told before advanced
+environment work starts.
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| P2A-01 | Bends fit the real bus and truck (length, wheelbase, lock, overhang); narrow, steep and unguarded as before | Done for `himalayan-pass` (`himalayanSweptPath`) |
+| P2A-02 | Both ways, empty and loaded, traffic off | Done, see `TEST_RESULTS.md` |
+| P2A-03 | Traffic must not go under the bus | Done (`trafficBodyContact`) |
+| P2A-04 | Both ways with traffic | Done, loaded: 5 of 5 full drives on the final code, see `TEST_RESULTS.md`. Empty with traffic: not run |
+| P2A-05 | Terrain version, old positions put back on the road, rollback | Done: `geometryVersion` 3; a save from an older or newer road is re-seated |
+| P2A-06 | Mountains, cliffs, valleys, rock, vegetation, rivers, waterfalls, villages, construction, landslides, surfaces | Not started |
+| P2A-07 | Terrain detail near the road, material blending, chunk LOD, streaming, instancing, disposal | Partly exists; audit not started |
+| P2A-08 | Day and night, rain, fog, storm, snow, wet roads, traction | Partly exists; integration not started |
+| P2A-09 | Before and after: FPS, frame time, draw calls, memory, loading | Not started |
+| P2A-10 | Real screenshots and recordings, compared with the approved reference | Not started |
+
 ## Phase 3 — One truck and one bus
 - [ ] Production-quality truck  - [ ] Production-quality passenger bus  - [ ] Owner acceptance
 

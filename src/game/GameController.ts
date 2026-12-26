@@ -1313,6 +1313,7 @@ export class GameController {
           inPassingBay: roadSample.isPassingBay && Math.abs(playerLateralM) >= 1.4,
           lengthM: this.vehiclePhysics.spec.lengthM,
           widthM: this.vehiclePhysics.spec.widthM,
+          forward: { x: this.simForwardVec.x, y: this.simForwardVec.y, z: this.simForwardVec.z },
           velocityWorld: this.vehiclePhysics.getLinearVelocity(),
           massKg: this.vehiclePhysics.spec.curbWeightKg + this.vehiclePhysics.spec.maxPayloadKg * 0.4,
         },
@@ -2654,9 +2655,15 @@ export class GameController {
       setVehicleInputOverride: (input) => {
         this.inputOverride = input;
       },
-      placeVehicleForTest: (segmentId, sNorm, lateralOffsetM = 0) => {
+      setLoadForTest: (cargoKg, passengers) => {
+        this.vehiclePhysics?.setPayload(cargoKg, passengers);
+        return this.vehiclePhysics?.recomputeMassAndCG().mass ?? 0;
+      },
+      placeVehicleForTest: (segmentId, sNorm, lateralOffsetM = 0, reversed = false) => {
         if (!this.vehiclePhysics) return;
-        const sample = this.roadGraph.sampleSegment(segmentId, sNorm);
+        const road = this.roadGraph.sampleSegment(segmentId, sNorm);
+        const flip = (v: typeof road.tangent) => ({ x: -v.x, y: -v.y, z: -v.z });
+        const sample = reversed ? { ...road, tangent: flip(road.tangent), right: flip(road.right) } : road;
         this.originManager.checkAndRebase(
           this.originManager.worldToLocal(sample.worldPos),
         );

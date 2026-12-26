@@ -1,5 +1,11 @@
 # Performance Report
 
+## 2026-12-26 — hairpin recording and animal road check
+
+Apple M3, headless Chromium (Metal), dev server, 1280x720 chase, video capture running, whole clip:
+bus up 50.3 FPS, K-650 down 51.7 FPS (p95 33.4 ms both). Recording costs frames; no before sample was taken.
+Animals and villagers now check the road at each step: 0.31 ms per update before, 0.35 ms after (Node, 1,000 updates).
+
 ## 2026-12-25 — Himalayan start fork, before and after
 
 Apple M3, headless Chromium (Metal), production builds, 1280x720 chase, K-650, 8 s per sample, two rounds.

@@ -3,6 +3,7 @@ import weatherPresetsJson from '../../src/schemas/data/weather_presets.json' wit
 import { EventBus } from '../../src/engine/EventBus.ts';
 import { LivingWorldEngine } from '../../src/ai/LivingWorldEngine.ts';
 import {
+  PassingBayNegotiator,
   computeCurveGradientSpeedMs,
   computeFollowSpeedMs,
   computeSidePassPlan,
@@ -223,6 +224,66 @@ describe('M5 side-pass negotiation + de-cluster', () => {
     expect(late.targetBayId).toBe('bay-1');
   });
 
+  it('moves over as far as a wide coach that has already yielded still needs', () => {
+    const decision = evaluateSingleLaneConflict({
+      agent: makeAgent({ widthM: 2.4 }),
+      agentSample: makeSample(5.4),
+      segment: makeSegment(bayBehind),
+      oncoming: makePlayer({ lateralOffsetM: 1.4, widthM: 2.55 }),
+      approachDistM: 30,
+    });
+    const gapM = 1.4 - decision.targetLateralOffsetM - (2.4 + 2.55) / 2;
+    expect(gapM).toBeGreaterThan(0.1);
+  });
+
+  it('backs out when stopped nose to nose with a driver who yielded too little', () => {
+    const decision = evaluateSingleLaneConflict({
+      agent: makeAgent({ state: 'cruising', standoffS: 10, speedMs: 0, lateralOffsetM: -0.6 }),
+      agentSample: makeSample(5.4),
+      segment: makeSegment(bayBehind),
+      oncoming: makePlayer({ lateralOffsetM: 1.4, speedMs: 0, widthM: 2.55 }),
+      approachDistM: 9,
+    });
+    expect(decision.reversing).toBe(true);
+  });
+
+  it('backs up from further away when a vehicle ahead needs its place to reverse', () => {
+    const base = {
+      agentSample: makeSample(5), segment: makeSegment(bayBehind),
+      oncoming: makePlayer({ speedMs: 0, widthM: 2.55 }), approachDistM: 45,
+    };
+    expect(evaluateSingleLaneConflict({ ...base, agent: makeAgent({ speedMs: 0 }) }).reversing).toBe(false);
+    expect(evaluateSingleLaneConflict({ ...base, agent: makeAgent({ speedMs: 0, makeRoomS: 2 }) }).reversing).toBe(true);
+  });
+
+  it('pulls in at the end of its route instead of reversing on the spot', () => {
+    const decision = evaluateSingleLaneConflict({
+      agent: makeAgent({ sNorm: 0, speedMs: 0, state: 'reversing_to_bay', makeRoomS: 2, atRouteStart: true }),
+      agentSample: makeSample(5), segment: makeSegment([]),
+      oncoming: makePlayer({ speedMs: 0, widthM: 2.55 }), approachDistM: 30,
+    });
+    expect(decision.nextState).toBe('waiting_in_bay');
+    expect(Math.abs(decision.targetLateralOffsetM)).toBeGreaterThan(1);
+  });
+
+  it('backs out of a standoff round a bend, where the road distance is longer than it looks', () => {
+    const decision = evaluateSingleLaneConflict({
+      agent: makeAgent({ standoffS: 10, speedMs: 0, lateralOffsetM: -0.2 }),
+      agentSample: makeSample(5.4), segment: makeSegment(bayBehind),
+      oncoming: makePlayer({ lateralOffsetM: 0.8, speedMs: 0, widthM: 2.55 }), approachDistM: 40,
+    });
+    expect(decision.reversing).toBe(true);
+  });
+
+  it('keeps rolling once it is alongside a stopped player', () => {
+    const decision = evaluateSingleLaneConflict({
+      agent: makeAgent({ state: 'cruising', speedMs: 0, lateralOffsetM: -1.5 }),
+      agentSample: makeSample(5.6), segment: makeSegment([]),
+      oncoming: makePlayer({ lateralOffsetM: 0.8, speedMs: 0, widthM: 2.55 }), approachDistM: -8,
+    });
+    expect(decision.targetSpeedMs).toBeGreaterThan(0);
+  });
+
   it('AI-vs-AI impossible width: lower ID holds, higher ID reverses after standoff', () => {
     const oncomingAI = makePlayer({ id: 'ai-02', isPlayer: false, speedMs: 0, widthM: 2.35 });
     const hold = evaluateSingleLaneConflict({
@@ -267,5 +328,32 @@ describe('M5 side-pass negotiation + de-cluster', () => {
       }
     }
     engine.dispose();
+  });
+});
+
+describe('a parked AI that still blocks the player', () => {
+  const wait = (playerLat: number, seconds: number) => {
+    const negotiator = new PassingBayNegotiator();
+    const segment = { id: 'seg', lengthM: 1000, fromNodeId: 'a', toNodeId: 'b', passingBays: [], blindCornerZones: [] } as unknown as RoadSegment;
+    const sample = { widthM: 5.4, cliffSide: 'right', isPassingBay: false, activeBayId: null } as unknown as RoadSample;
+    const agent = {
+      id: 'ai', segmentId: 'seg', sNorm: 0.4, direction: 1, speedMs: 0, lateralOffsetM: -1.9, targetLateralOffsetM: -1.9, lengthM: 8,
+      widthM: 2.4, maxCruiseMs: 7, state: 'waiting_in_bay', targetBayId: 'junction-turnout:a', targetBaySNorm: 0.4,
+      conflictAgeS: 0, clearWaitS: 0, standoffS: 0,
+    } as unknown as Parameters<PassingBayNegotiator['negotiateAgent']>[0];
+    const player = {
+      id: 'player', isPlayer: true, segmentId: 'seg', sNorm: 0.42, direction: -1, speedMs: 0, lateralOffsetM: playerLat,
+      inPassingBay: false, lengthM: 11.3, widthM: 2.55,
+    } as Parameters<PassingBayNegotiator['negotiateAgent']>[3];
+    let decision = negotiator.negotiateAgent(agent, sample, segment, player, 20, 0.1);
+    for (let t = 0; t < seconds; t += 0.1) decision = negotiator.negotiateAgent(agent, sample, segment, player, 20, 0.1);
+    return decision;
+  };
+  it('goes further back when the player still has not been able to pass', () => {
+    expect(wait(-0.4, 10).reversing).toBe(false);
+    expect(wait(-0.4, 25).reversing).toBe(true);
+  });
+  it('stays put when the player has room and is only waiting', () => {
+    expect(wait(1.2, 60).reversing).toBe(false);
   });
 });

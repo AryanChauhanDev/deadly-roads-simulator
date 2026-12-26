@@ -4,8 +4,8 @@ import type { RoadSample } from '../../src/schemas/index.ts';
 
 // Kinematic swept path: width needed = body width + (r - sqrt(r^2 - L^2)), L = steer axle to mean rear axle.
 const HEROES = [
-  { name: 'Garuda K-650', width: 2.5, wheelbase: 4.45 },
-  { name: 'Trishul 217 Alpine Coach', width: 2.55, wheelbase: 7.36 },
+  { name: 'Garuda K-650', width: 2.5, wheelbase: 4.45, length: 7.9, rearAxle: -2.55 },
+  { name: 'Trishul 217 Alpine Coach', width: 2.55, wheelbase: 7.36, length: 11.32, rearAxle: -4.302 },
 ];
 
 const graph = loadHimalayanRouteGraph();
@@ -14,7 +14,7 @@ const sampler = new RoadGraphSampler(graph);
 /** Whole drivable paths, so bends at junctions are measured too. */
 const PATHS = [
   ['seg-main-01', 'seg-main-02', 'seg-main-03', 'seg-main-04', 'seg-main-05'],
-  ['seg-main-01', 'seg-alt-ridge', 'seg-main-03'],
+  ['seg-main-01', 'seg-alt-ridge', 'seg-main-03', 'seg-main-04', 'seg-main-05'],
 ];
 
 function walk(segmentIds: string[]): RoadSample[] {
@@ -46,6 +46,23 @@ describe('Himalayan showcase road fits both hero vehicles', () => {
       }
       expect(tooTight).toEqual([]);
     });
+
+    // A turning body pivots about its rear axle: the outer front corner swings widest, the inner rear side cuts in.
+    it(`leaves the ${hero.name} body 0.3 m each side at the front corner's swing on every bend`, () => {
+      const tooTight: string[] = [];
+      const reach = hero.length / 2 - hero.rearAxle;
+      for (const path of PATHS) {
+        const points = walk(path);
+        for (let i = 4; i < points.length - 4; i++) {
+          const s = points[i];
+          const r = radius(points[i - 4], s, points[i + 4]);
+          if (!Number.isFinite(r)) continue;
+          const swept = Math.hypot(r + hero.width / 2, reach) - (r - hero.width / 2);
+          if ((s.widthM - swept) / 2 < 0.3) tooTight.push(`${s.segmentId} at ${s.sNorm.toFixed(3)} r=${r.toFixed(1)} spare=${((s.widthM - swept) / 2).toFixed(2)}`);
+        }
+      }
+      expect(tooTight).toEqual([]);
+    });
   }
 });
 
@@ -68,9 +85,14 @@ describe('fork approaches stay climbable', () => {
 
 describe('terrain geometry version', () => {
   it('re-seats a position saved on older route geometry', () => {
-    expect(graph.geometryVersion).toBe(2);
+    expect(graph.geometryVersion).toBe(3);
     expect(poseNeedsReseat({ geometryVersion: undefined }, graph)).toBe(true);
-    expect(poseNeedsReseat({ geometryVersion: 2 }, graph)).toBe(false);
+    expect(poseNeedsReseat({ geometryVersion: 2 }, graph)).toBe(true);
+    expect(poseNeedsReseat({ geometryVersion: 3 }, graph)).toBe(false);
+  });
+
+  it('re-seats a newer save too, so going back to the previous road is safe', () => {
+    expect(poseNeedsReseat({ geometryVersion: 3 }, { geometryVersion: 2 })).toBe(true);
   });
 
   it('leaves positions on unchanged maps alone', () => {

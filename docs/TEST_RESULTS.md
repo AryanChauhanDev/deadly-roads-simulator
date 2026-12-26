@@ -1,5 +1,28 @@
 # Test Results (actual runs only)
 
+## 2026-12-26 — `seg-main-03` hairpin, traffic contact, full route with traffic
+- `npx tsc --noEmit -p .` — PASS; `npm run build` — PASS
+- `npx vitest run` — 2,271 passed, 65 files. The new route test runs the real traffic code against both vehicles both ways; the previous traffic code fails all 4 cases
+- `npx playwright test` (software renderer) — 8 passed, 1 FAILED, 1 skipped, 17.0 min. The failure is again the desktop bus mission at its 5 min limit (DR-135, open, limit not raised)
+- The same bus mission test on the Mac's GPU, same limit and checks — passed in 1.1 min
+- Drives: Apple M3, Chromium, simulated time, scripted driver, `himalayan-pass` main route end to end.
+- Traffic off, both vehicles, both ways, both forks, empty and loaded: 16 of 16 finished, no damage, no wheel past the road edge, tilt against the road at most 6.5 degrees
+- Traffic on, loaded (bus 42 passengers and 1.2 t, K-650 12 t):
+
+| Drive | Finished | Health | Furthest wheel past the road edge | Time |
+| --- | --- | --- | --- | --- |
+| Bus up | yes | 92.8 % | 0.31 m | 24.6 min |
+| Bus up, second run | yes | 100 % | 0.45 m | 22.7 min |
+| Bus down | yes | 100 % | none | 14.4 min |
+| K-650 up | yes | 100 % | none | 20.4 min |
+| K-650 down | yes | 100 % | none | 18.2 min |
+
+- Before the last fixes the same loaded climbs with traffic failed repeatedly: vehicles stood nose to nose for minutes (DR-143, DR-144). The wheels past the edge happen while passing traffic
+- The first bus climb lost 6.6 % against the rock wall and 0.6 % while touching a stopped AI vehicle
+- Hairpin in real time: bus up 30 s, K-650 down 27 s, both without damage. Recordings are kept out of Git; stills in `evidence/phase2/main03-*.jpg`. No other vehicle was near in these two recordings
+- Old save: position on the previous `seg-main-03` (version 2) loaded in a real browser; vehicle back on the road, 0 page errors
+- NOT RUN: empty vehicles with traffic, the ridge fork with traffic, phone, controller, listening, a person driving
+
 ## 2026-12-25 — Himalayan forks, body attitude, world re-centring
 - `npx tsc --noEmit -p .` — PASS; `npm run build` — PASS
 - `npx vitest run` — 2,242 passed, 63 files. New: 128 real-Havok checks on 32 vehicles (ramp, cornering, re-centre, turning)

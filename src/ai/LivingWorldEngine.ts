@@ -50,6 +50,7 @@ export interface LivingWorldUpdateContext {
     inPassingBay?: boolean;
     lengthM?: number;
     widthM?: number;
+    forward?: Vec3;
     velocityWorld?: Vec3;
     massKg?: number;
   };
@@ -151,6 +152,7 @@ export class LivingWorldEngine implements IAICollisionProbe {
       inPassingBay: ctx.playerPose.inPassingBay,
       lengthM: ctx.playerPose.lengthM,
       widthM: ctx.playerPose.widthM,
+      forward: ctx.playerPose.forward,
       velocityWorld: ctx.playerPose.velocityWorld,
       massKg: ctx.playerPose.massKg,
     };
