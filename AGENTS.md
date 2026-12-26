@@ -70,6 +70,7 @@ Defined in `package.json`:
 | `src/vehicles/` | Procedural truck/bus meshes, animations, RTT mirrors, vertex deformation & cracked glass | `OriginalTruckBuilder`, `OriginalBusBuilder`, `VehicleBuilderShared`, `VehicleAnimationController`, `VehicleDeformationSystem`, `VehicleMeshTypes` |
 | `src/ai/` | Living-world traffic fleet, single-lane passing bay negotiation, rockfall rerouting, villagers, wildlife, co-driver/dispatcher | `LivingWorldEngine`, `TrafficAISystem`, `PassingBayNegotiator`, `RockfallReactionPlanner`, `PedestrianAndWildlifeAI`, `ScriptedDispatcherSystem`, `AIMeshFactory` |
 | `src/audio/` | Procedural Web Audio synthesis (diesel, turbo, retarder, air brakes, horn, weather, surface) | `ProceduralAudioEngine` |
+| `src/pwa/`, `src/platform/` | Service worker updates, on-demand asset caches, capability detection | `registerServiceWorker.ts`, `swAssets.js`, `capabilities.ts` |
 | `src/storage/` | Client-side IndexedDB persistence with `localStorage` fallback & migration | `IndexedDbStore`, `SaveManager` |
 | `scripts/` | Build support utilities | `copy-havok-wasm.mjs` |
 | `public/` | Static PWA icons and Havok WASM binary | `icons/icon-{192,512}.{svg,png}`, `wasm/HavokPhysics.wasm` |
