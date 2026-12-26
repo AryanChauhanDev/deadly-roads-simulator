@@ -14,7 +14,7 @@ const BLOCKED: Record<SwUpdateBlock | 'save-failed', string> = {
   'save-failed': 'The game could not be saved, so nothing was changed.',
 };
 
-export const UpdateCard: React.FC<{ onSaveNow?: () => void | Promise<void> }> = ({ onSaveNow }) => {
+export const UpdateCard: React.FC<{ onSaveNow?: () => unknown }> = ({ onSaveNow }) => {
   const [state, setState] = useState(getSwUpdateState);
   const [blocked, setBlocked] = useState<string | null>(null);
 
