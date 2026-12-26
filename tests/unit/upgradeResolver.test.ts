@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import economyJson from '../../src/schemas/data/economy.json' with { type: 'json' };
 import vehiclesJson from '../../src/schemas/data/vehicles.json' with { type: 'json' };
 import { FLEET_CATALOG } from '../../src/fleet/catalog.ts';
-import { fleetVehicleToSpec } from '../../src/fleet/fleetSpec.ts';
+import { estimateTopSpeedKmh, fleetVehicleToSpec } from '../../src/fleet/fleetSpec.ts';
 import { computeUpgradeModifiers } from '../../src/physics/HeavyVehiclePhysics.ts';
 import { validateVehicleSpec, type VehicleSpec } from '../../src/schemas/index.ts';
 import {
@@ -262,6 +262,14 @@ describe('comparison', () => {
     expect(row('payload')).toMatchObject({ before: '12,000 kg', after: '11,400 kg', effect: 'worse' });
     expect(row('tilt-angle')).toMatchObject({ effect: 'better', source: 'calculated' });
     expect(row('torque')).toBeUndefined();
+  });
+
+  it('says what a shorter or taller axle ratio does to the top speed', () => {
+    const top = (id: string) => compareConfigurations(K650, [], [id]).find((r) => r.id === 'top-speed')!;
+    expect(top('final-drive-heavy-haul')).toMatchObject({ before: `${estimateTopSpeedKmh(K650)} km/h`, effect: 'worse', source: 'calculated' });
+    expect(parseInt(top('final-drive-heavy-haul').after, 10) / estimateTopSpeedKmh(K650)).toBeCloseTo(1 / 1.25, 1);
+    expect(top('final-drive-highway').effect).toBe('better');
+    expect(top('turbo_tune').changed).toBe(false);
   });
 
   it('shows a change for every part on sale', () => {

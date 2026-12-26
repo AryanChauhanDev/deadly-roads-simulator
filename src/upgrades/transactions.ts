@@ -128,7 +128,8 @@ export interface WorkshopPorts {
  * Buys, fits, removes and sells parts. Credits, store and fitted parts change
  * together and are stored in one record, so neither the running game nor the
  * saved one can hold the payment without the part. If the save fails, this
- * action alone is taken back; credits earned meanwhile stay.
+ * action alone is taken back; credits earned meanwhile stay, and a sale whose
+ * credits are already spent stands.
  */
 export class UpgradeWorkshop {
   private busy = false;
@@ -150,7 +151,13 @@ export class UpgradeWorkshop {
       return { ok: true, message: plan.change.message };
     } catch {
       // A new game may have started while the write was running; it has nothing to take back.
-      if (this.ports.save() === save) apply(save, spec, plan.change, -1);
+      if (this.ports.save() === save) {
+        if (save.credits < plan.change.creditsDelta) {
+          // The money of this sale is already spent. Taking it back would leave a debt, so the sale stands.
+          return { ok: true, message: `${plan.change.message} It has not been saved yet; the next save will include it.` };
+        }
+        apply(save, spec, plan.change, -1);
+      }
       return { ok: false, reasons: ['Your progress could not be saved, so nothing was changed and no credits were taken.'] };
     } finally {
       this.busy = false;

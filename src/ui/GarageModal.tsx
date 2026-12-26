@@ -280,11 +280,13 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     { id: 'tractor', label: 'Tractors' },
   ];
 
+  // The catalogue speed, changed by as much as the parts change the gearing.
+  const topSpeedKmh = Math.round(activeEntry.topSpeedKmh * (estimateTopSpeedKmh(fitted.spec) / estimateTopSpeedKmh(activeVehicle)));
   const maxOf = (pick: (e: GarageEntry) => number) => Math.max(1, ...entries.map(pick));
   const statBars = [
     ['Power', `${effectiveHp} HP`, effectiveHp / maxOf((e) => e.spec.powerHp)],
     ['Torque', `${effectiveNm.toLocaleString()} Nm`, effectiveNm / maxOf((e) => e.spec.torqueNm)],
-    ['Top speed', `${activeEntry.topSpeedKmh} km/h`, activeEntry.topSpeedKmh / maxOf((e) => e.topSpeedKmh)],
+    ['Top speed', `${topSpeedKmh} km/h`, topSpeedKmh / maxOf((e) => e.topSpeedKmh)],
     ['Fuel', `${Math.round(fuelPct)}%`, fuelPct / 100],
     ['Condition', `${Math.round(healthState.overallPct)}%`, healthState.overallPct / 100],
   ] as const;

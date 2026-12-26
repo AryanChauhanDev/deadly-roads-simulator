@@ -13,7 +13,7 @@ import { UpgradeWorkshop, resolveVehicle, type UpgradeAction } from '../../src/u
 const VEHICLES = (vehiclesJson as { vehicles: VehicleSpec[] }).vehicles;
 const [K650] = VEHICLES;
 const noop = () => undefined;
-let unmount = noop;
+let unmount: () => void = noop;
 afterEach(() => { unmount(); document.body.innerHTML = ''; });
 
 /** The garage on its upgrade tab, wired to a real workshop as the game does it. */
@@ -80,6 +80,14 @@ describe('garage upgrade tab', () => {
     await g.click('garage-compare-turbo_tune');
     await g.click('garage-sell-turbo_tune');
     expect(g.save.credits).toBe(9000 - 1350 + 810);
+  });
+
+  it('shows the top speed of the vehicle with its parts', async () => {
+    const speed = (g: ReturnType<typeof garage>) => Number(/Top speed(\d+) km\/h/.exec(g.host.querySelector('.dr-gar-stats')!.textContent!)![1]);
+    const stock = speed(garage());
+    unmount();
+    const g = garage({ installed: ['final-drive-heavy-haul'] });
+    expect(speed(g) / stock).toBeCloseTo(1 / 1.25, 1);
   });
 
   it('charges a double click once', async () => {

@@ -7,6 +7,9 @@ import { UPGRADE_SLOTS, type UpgradeDefinition, type UpgradeEffects } from './ty
  * yet. Parts that use one are not offered. Remove an effect from this list in
  * the same change that makes the physics use it; its parts then appear, and
  * tests/integration/havokUpgrades.test.ts checks each of them on the road.
+ *
+ * fuelCapacityL also needs vehicleFuelPct rescaled when a tank is changed: the
+ * save counts fuel in percent, so a full small tank would become a full big one.
  */
 export const AWAITED_EFFECTS: ReadonlySet<keyof UpgradeEffects> = new Set([
   'fuelCapacityL',

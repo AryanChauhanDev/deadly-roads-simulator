@@ -1,9 +1,10 @@
 import type { GarageUpgradeId, VehicleSpec } from '../schemas/index.ts';
+import { estimateTopSpeedKmh } from '../fleet/fleetSpec.ts';
 import { frontAxleShare, halfLoadWheelMasses, resolveVehicle } from './resolver.ts';
 import type { ResolvedVehicle } from './types.ts';
 
 export type FigureId =
-  | 'power' | 'torque' | 'first-gear-pull' | 'crawl-pull' | 'gears' | 'cruise-rpm' | 'redline' | 'drive'
+  | 'power' | 'torque' | 'first-gear-pull' | 'crawl-pull' | 'gears' | 'cruise-rpm' | 'top-speed' | 'redline' | 'drive'
   | 'curb-weight' | 'payload' | 'front-share' | 'com-height' | 'tilt-angle'
   | 'front-springs' | 'rear-springs' | 'damping'
   | 'grip' | 'brake-cooling'
@@ -63,6 +64,7 @@ export function vehicleFigures({ spec, modifiers }: ResolvedVehicle): VehicleFig
     figure('crawl-pull', 'Pull in first gear, low range', firstGearN * spec.lowRangeMultiplier, `${number((firstGearN * spec.lowRangeMultiplier) / 1000, 1)} kN`, 'higher', 'calculated'),
     figure('gears', 'Forward gears', spec.forwardGearRatios.length, `${spec.forwardGearRatios.length}`, 'higher', 'rated'),
     figure('cruise-rpm', 'Engine speed at 50 km/h, top gear', (CRUISE_MS / wheelRadiusM) * topRatio * (30 / Math.PI), `${number((CRUISE_MS / wheelRadiusM) * topRatio * (30 / Math.PI))} rpm`, 'lower', 'calculated'),
+    figure('top-speed', 'Top speed the gearing allows', estimateTopSpeedKmh(spec), `${estimateTopSpeedKmh(spec)} km/h`, 'higher', 'calculated'),
     figure('redline', 'Engine speed limit', spec.redlineRpm, `${number(spec.redlineRpm)} rpm`, null, 'rated'),
     figure('drive', 'Driven wheels', DRIVE_NAMES[spec.drivetrain], spec.drivetrain, 'higher', 'rated'),
     figure('curb-weight', 'Empty weight', spec.curbWeightKg, `${number(spec.curbWeightKg)} kg`, null, 'rated'),

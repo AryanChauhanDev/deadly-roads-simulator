@@ -96,8 +96,13 @@ export function checkInstall(
   if (!isOnSale(upgrade)) return refuse({ code: 'not-available', message: 'This part is not available yet.' });
   if (installed.includes(upgradeId)) return refuse({ code: 'already-fitted', message: 'This part is already fitted.' });
 
+  const occupants = installed.filter((id) => getUpgrade(id)?.slot === upgrade.slot);
+  if (occupants.length > 1) { // only a damaged save has this
+    return refuse({ code: 'conflict', message: `Two parts share the place of this one. Take off the ${occupants.map(nameOf).join(' or the ')} first.` });
+  }
+
   const problems = checkVehicle(spec, upgrade);
-  const replacedId = installed.find((id) => getUpgrade(id)?.slot === upgrade.slot);
+  const [replacedId] = occupants;
   const after = [...installed.filter((id) => id !== replacedId), upgradeId];
   for (const id of upgrade.needs ?? []) {
     if (!after.includes(id)) problems.push({ code: 'needs', message: `Needs the ${nameOf(id)} first.` });

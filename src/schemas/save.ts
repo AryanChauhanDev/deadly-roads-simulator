@@ -170,9 +170,18 @@ function hasCorruptField(obj: Partial<SaveGameV1>): boolean {
       isRecordOf(workshop.inventory, isCount)
     );
   };
+  const isCustomization = (v: unknown) => {
+    const custom = v as Partial<VehicleCustomization> | null;
+    return (
+      typeof custom === 'object' &&
+      custom !== null &&
+      !bad(custom.installedUpgrades, (ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string'))
+    );
+  };
   return (
     bad(obj.credits, isFiniteNumber) ||
     bad(obj.workshop, isWorkshop) ||
+    bad(obj.vehicleCustomizations, (v) => isRecordOf(v, isCustomization)) ||
     bad(obj.worldTimeHours, isFiniteNumber) ||
     bad(obj.selectedVehicleId, (id) => typeof id === 'string') ||
     bad(obj.weather, (w) => WEATHER_IDS.includes(w as WeatherId)) ||
@@ -213,7 +222,10 @@ export function validateAndMigrateSaveGame(raw: unknown): SaveGameV1 | null {
     activeRockfalls: Array.isArray(obj.activeRockfalls) ? obj.activeRockfalls : [],
     vehicleCustomizations: {
       ...fallback.vehicleCustomizations,
-      ...(obj.vehicleCustomizations ?? {}),
+      ...Object.fromEntries(
+        Object.entries(obj.vehicleCustomizations ?? {})
+          .map(([id, custom]) => [id, { ...custom, installedUpgrades: custom.installedUpgrades ?? [] }]),
+      ),
     },
     workshop: obj.workshop ?? fallback.workshop,
     vehicleHealth: {

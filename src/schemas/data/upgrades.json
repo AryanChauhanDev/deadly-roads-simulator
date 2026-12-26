@@ -71,7 +71,7 @@
     {
       "id": "frame-boxed-rails-light",
       "name": "Boxed Rails for Light Trucks",
-      "description": "Closes the open frame rails of a pickup. Allows 250 kg more total weight for 45 kg of steel.",
+      "description": "Closes the open frame rails of a light truck. Allows 250 kg more total weight for 45 kg of steel.",
       "slot": "frame",
       "priceCredits": 900,
       "mass": { "kg": 45, "at": "frame" },
@@ -284,7 +284,7 @@
     {
       "id": "final-drive-mountain",
       "name": "Mountain Axle Ratio",
-      "description": "Final drive 12% shorter. More pull in every gear; the engine turns 12% faster at the same road speed.",
+      "description": "Final drive 12% shorter. More pull in every gear; the engine turns 12% faster at the same road speed, and the top speed falls by a tenth.",
       "slot": "final-drive",
       "priceCredits": 1200,
       "mass": { "kg": 0, "at": "rear-axles" },
@@ -296,7 +296,7 @@
     {
       "id": "final-drive-heavy-haul",
       "name": "Heavy-Haul Axle Ratio",
-      "description": "Final drive 25% shorter, for full loads on steep roads. Noisy and thirsty at road speed.",
+      "description": "Final drive 25% shorter, for full loads on steep roads. The top speed falls by a fifth.",
       "slot": "final-drive",
       "priceCredits": 1450,
       "mass": { "kg": 8, "at": "rear-axles" },
