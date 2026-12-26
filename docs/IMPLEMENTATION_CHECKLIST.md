@@ -254,13 +254,13 @@ Only the caching audit is done. Nothing else below is implemented or measured un
 - [ ] R69-03 Real Windows, Mac, Android, iPhone and iPad hardware (needs the owner's devices)
 - [ ] R69-04 Compatibility matrix, feature support, device profiles and test report documents
 
-- [ ] R66-A Versioned model files (DR-155)
-- [ ] R66-B On-demand caching of textures, thumbnails and other assets (DR-156)
-- [ ] R66-C Updates that never remove files in use, several tabs, interrupted updates (DR-157)
-- [ ] R66-D One copy of the physics file, bytes measured (DR-158)
-- [ ] R66-E Storage and downloads screen
-- [ ] R66-F Validated save export and import, corrupted and incompatible files, rollback
-- [ ] R66-G Tests: cold, cached, offline, interrupted, update while driving, tabs, full storage, browsers
+- [x] R66-A Versioned model files (DR-155): content-hash cache keys; tested in Node, model cache not exercised in a browser
+- [ ] R66-B On-demand caching of textures and thumbnails (DR-156): cached on first use; no packages or prefetch, offline drive untested
+- [x] R66-C Updates wait for Update Now or the next start (DR-157): tests, and one Chrome run of install, update and offline reload; several tabs tested only with fake locks
+- [x] R66-D One copy of the physics file (DR-158): build total 2,056,032 bytes smaller
+- [x] R66-E Storage screen in Settings: tests; layout not reviewed by the owner
+- [x] R66-F Save export and import with refusal of bad files and undo: tests; download and upload not tried in a browser
+- [ ] R66-G Tests: cold, update and offline reload done in Chrome; interrupted update, update while driving, real tabs, full storage and other browsers not done in a browser
 
 ## Sections 64, 65, 68 (registered 2026-12-26)
 
