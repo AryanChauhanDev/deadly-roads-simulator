@@ -169,3 +169,22 @@ describe('import and undo', () => {
     expect(await stageImportUndo(store, 1, 'sach-pass')).toBeNull();
   });
 });
+
+describe('an import that cannot be written', () => {
+  it('leaves the current save in place and lets the game start', async () => {
+    const store = await storeWith(1234);
+    const manager = new SaveManager(store);
+    const current = await manager.load();
+    await stageSaveImport(store, 1, { save: { ...current, credits: 9000 }, levelId: 'sach-pass' }, 'sach-pass');
+    const put = store.put.bind(store);
+    vi.spyOn(store, 'put').mockImplementation(async (key, value) => {
+      if (key === 'primary-save') throw new DOMException('full', 'QuotaExceededError');
+      await put(key, value);
+    });
+
+    const loaded = await manager.load();
+
+    expect(loaded.credits).toBe(1234);
+    expect(manager.loadNotice).toMatch(/not imported/);
+  });
+});

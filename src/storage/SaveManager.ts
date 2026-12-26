@@ -41,8 +41,11 @@ export class SaveManager {
 
   public async load(): Promise<SaveGameV1> {
     this.loadNotice = null;
-    const imported = await applyPendingImport(this.store, this.saveKey);
-    if (imported === 'applied') {
+    // Storage that cannot take the import must not stop the game from starting.
+    const imported = await applyPendingImport(this.store, this.saveKey).catch(() => 'unwritten' as const);
+    if (imported === 'unwritten') {
+      this.loadNotice = 'The save was not imported: browser storage is full or blocked.';
+    } else if (imported === 'applied') {
       this.loadNotice = 'Save imported. The one it replaced can be restored in Settings.';
     } else if (imported === 'rejected') {
       this.loadNotice = 'The imported save could not be read. Your previous save was kept.';
