@@ -11,7 +11,7 @@ import {
 } from '../../src/world/validation/index.ts';
 import { loadHimalayanRouteGraph } from '../../src/world/RoadGraphSampler.ts';
 import type { RoadGraphSpec, RoadSegment } from '../../src/schemas/index.ts';
-import { EXTREME_MAPS_100, getLevelById } from '../../src/world/LevelCatalog.ts';
+import { getLevelById } from '../../src/world/LevelCatalog.ts';
 
 const level = getLevelById('himalayan-pass');
 
@@ -120,20 +120,27 @@ describe('map checks find what they claim to find', () => {
   });
 });
 
-describe('map checks over every map', () => {
-  it('runs on all 100 maps and counts what it reports', () => {
-    const report = runMapChecks();
-    expect(report.maps).toBe(EXTREME_MAPS_100.length);
-    expect(report.similarity).toHaveLength(EXTREME_MAPS_100.length);
+// All 100 maps take about 20 s on an idle machine and minutes on a busy one, so
+// that run is `node scripts/check-maps.mjs`; here a few maps prove the report.
+describe('map report', () => {
+  const levels = ['himalayan-pass', 'border-checkpoint', 'exp-028-jalori-steep-grade', 'exp-050-manang-annapurna'].map(
+    getLevelById,
+  );
+
+  it('counts what it reports and names every map with a finding', () => {
+    const report = runMapChecks(levels);
+    expect(report.maps).toBe(4);
+    expect(report.similarity).toHaveLength(4);
     expect(report.totals.errors).toBe(report.defects.filter((d) => d.severity === 'error').length);
     expect(report.totals.warnings).toBe(report.defects.filter((d) => d.severity === 'warning').length);
+    expect(report.totals.errors).toBeGreaterThan(0);
     const text = formatMapReport(report);
-    expect(text).toContain(`Maps checked: ${report.maps}`);
-    for (const d of report.defects) expect(text).toContain(d.mapId);
-    // Matches the figure in docs/MAP_UNIQUENESS_MATRIX.md.
-    const jalori = report.similarity.find((s) => s.mapId === 'exp-028-jalori-steep-grade')!;
-    expect(jalori.twinId).toBe('exp-050-manang-annapurna');
+    expect(text).toContain('Maps checked: 4');
+    for (const d of report.defects) expect(text).toContain(d.message);
+  }, 60_000);
+
+  it('reproduces the closest pair of docs/MAP_UNIQUENESS_MATRIX.md', () => {
+    const [jalori] = similarityTable(levels.slice(2).map(mapSubject));
     expect(jalori.similarity).toBeCloseTo(0.8, 2);
-  // Builds 100 roads and terrains: about 20 s on an idle machine, more beside other work.
-  }, 120_000);
+  });
 });

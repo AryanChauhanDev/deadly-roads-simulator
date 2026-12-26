@@ -189,6 +189,28 @@ describe('climate driver', () => {
     expect(kinds.has('none')).toBe(true);
   });
 
+  it('hands the physics the rolling resistance and lets ice go below the usual grip floor', () => {
+    const driver = new ClimateDriver(sach, createClimateRecord(sach, 11));
+    let slipperiest = 1;
+    for (let i = 0; i < 500; i++) {
+      driver.advance(2.3);
+      const frame = driver.frame({ surface: 'tarmac', altitudeM: 3600, shaded: true });
+      const state = driver.weatherState(BASE, frame);
+      expect(state.rollingResistanceCoefficient).toBe(frame.surface.rollingResistanceCoefficient);
+      expect(state.surfaceFrictionMultiplier).toBeGreaterThan(state.surfaceFrictionFloor);
+      slipperiest = Math.min(slipperiest, state.surfaceFrictionMultiplier);
+    }
+    // Ice and snow are unreachable behind today's 0.35 clamp.
+    expect(slipperiest).toBeLessThan(0.35);
+  });
+
+  it('starts a chosen season, and gives the latitude the shade test needs', () => {
+    const driver = new ClimateDriver(himalaya, createClimateRecord(himalaya, 1, 'winter'));
+    expect(driver.record().season).toBe('winter');
+    expect(createClimateRecord(himalaya, 1).season).toBe(himalaya.season);
+    expect(driver.latitudeDeg).toBe(33);
+  });
+
   it('calls a stretch shaded when the cut wall stands between it and the sun', () => {
     // Heading east (+x): right is -z (south). A cliff on the right means the wall is on the north side.
     const east = { right: { x: 0, y: 0, z: -1 } };

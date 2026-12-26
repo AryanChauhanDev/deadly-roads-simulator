@@ -43,8 +43,19 @@ export interface ClimateFrame {
   daylight: Daylight;
 }
 
-export function createClimateRecord(level: ClimateLevel, seed: number): ClimateSaveRecord {
-  return { version: CLIMATE_TIMELINE_VERSION, seed: Math.trunc(seed), season: level.season, hours: level.timeOfDayHours };
+/** Lowest friction multiplier climate produces is about 0.1 (ice on tarmac). */
+export const CLIMATE_FRICTION_FLOOR = 0.05;
+
+/** WeatherState plus the two things today's physics has no way to hear yet. */
+export interface ClimateWeatherState extends WeatherState {
+  /** Replaces the physics' own per-surface value while climate runs. */
+  rollingResistanceCoefficient: number;
+  /** Lowest friction multiplier to honour, instead of the usual 0.35. */
+  surfaceFrictionFloor: number;
+}
+
+export function createClimateRecord(level: ClimateLevel, seed: number, season = level.season): ClimateSaveRecord {
+  return { version: CLIMATE_TIMELINE_VERSION, seed: Math.trunc(seed), season, hours: level.timeOfDayHours };
 }
 
 /** Roads run colder than the air on clear nights and much warmer in sun. */
@@ -89,6 +100,10 @@ export class ClimateDriver {
     this.profile = profile;
     this.key = { mapId: level.id, profile, season: record.season, seed: record.seed };
     this.hours = record.hours;
+  }
+
+  public get latitudeDeg(): number {
+    return this.profile.latitudeDeg;
   }
 
   public record(): ClimateSaveRecord {
@@ -153,7 +168,7 @@ export class ClimateDriver {
   }
 
   /** `base` supplies what climate does not decide (the time scale). */
-  public weatherState(base: WeatherState, frame: ClimateFrame): WeatherState {
+  public weatherState(base: WeatherState, frame: ClimateFrame): ClimateWeatherState {
     const p = frame.preset;
     return {
       ...base,
@@ -165,6 +180,8 @@ export class ClimateDriver {
       visibilityM: p.visibilityM,
       surfaceFrictionMultiplier: frame.surface.frictionMultiplier,
       crosswindMps: p.crosswindMps,
+      rollingResistanceCoefficient: frame.surface.rollingResistanceCoefficient,
+      surfaceFrictionFloor: CLIMATE_FRICTION_FLOOR,
     };
   }
 
