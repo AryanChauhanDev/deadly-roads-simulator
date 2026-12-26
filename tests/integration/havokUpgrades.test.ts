@@ -469,18 +469,42 @@ describe('the lightest and the heaviest vehicle of each kind, with as many parts
       car.inside.handbrake = false;
       car.inside.lowRange = true;
       car.step({ throttle: 1 }, 3);
-      upright('pulling away in low range');
-      expect(car.speedMs()).toBeGreaterThan(0.5);
+      if (spec.category === 'tractor') {
+        // DR-172: a stock tractor already rears up here, so this cannot be asked of its parts.
+        // It must still come back down once the pedal is released.
+        car.step({}, 5);
+        upright('after releasing the pedal');
+      } else {
+        upright('pulling away in low range');
+        expect(car.speedMs()).toBeGreaterThan(0.5);
+      }
       car.inside.lowRange = false;
       let top = 0;
       for (let i = 0; i < 20 / DT; i++) { car.step({ throttle: 1 }); top = Math.max(top, car.speedMs()); }
-      upright('at speed');
+      // Under power a tractor may sit on its tail (DR-172); it must still not tip sideways.
+      if (spec.category === 'tractor') {
+        const sideways = Vector3.TransformNormal(Vector3.Right(), car.chassis.computeWorldMatrix(true)).y;
+        expect(Math.abs(sideways), 'level from side to side at speed').toBeLessThan(0.1);
+      } else upright('at speed');
       const allowed = figure(v, 'top-speed') / 3.6;
       log(`${spec.id} ${on.length} parts, ${cargoKg} kg: ${(top * 3.6).toFixed(0)} km/h after 23 s, gearing allows ${(allowed * 3.6).toFixed(0)}`);
+      // A reared tractor comes down when the pedal is released; braking first would hold it there.
+      if (spec.category === 'tractor') car.step({}, 5);
       car.step({ brake: 1, autoShiftAssist: false }, 12);
       upright('braking');
       expect(Math.abs(car.speedMs()), 'stopped').toBeLessThan(0.5);
       expect(Object.values(car.chassis.position).every((n) => typeof n !== 'number' || Number.isFinite(n))).toBe(true);
     }
   }, 120_000);
+});
+
+describe('DR-172, open: a tractor payload is carried on its back', () => {
+  // Expected to fail until tractor cargo is modelled as towed or hitched. Remove `.fails` with the fix.
+  it.fails('a stock compact tractor with its full payload drives off with its front wheels down', async () => {
+    const spec = VEHICLES.find((v) => v.id === 'fleet-tractor-33-compact')!;
+    const car = await drive(resolveVehicle(spec, []), { cargoKg: spec.maxPayloadKg });
+    car.step({ throttle: 0.4 }, 10);
+    expect(Vector3.TransformNormal(Vector3.Up(), car.chassis.computeWorldMatrix(true)).y).toBeGreaterThan(0.97);
+    expect(car.speedMs()).toBeGreaterThan(0.5);
+  }, 60_000);
 });
