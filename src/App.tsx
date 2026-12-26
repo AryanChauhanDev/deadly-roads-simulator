@@ -835,6 +835,9 @@ export const App: React.FC = () => {
             onRepairAll={(id) => ctrl?.repairAll(id)}
             onRefuel={(id) => ctrl?.refuel(id)}
             onInstallUpgrade={(id, upg) => ctrl?.installUpgrade(id, upg)}
+            onUpgradeAction={(action) =>
+              ctrl ? ctrl.runUpgradeAction(action) : Promise.resolve({ ok: false, reasons: ['The game is not ready.'] })
+            }
             onClose={closeGarage}
             onShowroomView={(view, panelOpen) => ctrl?.setShowroomView(view, panelOpen)}
             onShowroomRotate={(dx) => ctrl?.rotateShowroom(dx)}

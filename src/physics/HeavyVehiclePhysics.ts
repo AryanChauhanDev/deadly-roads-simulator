@@ -133,10 +133,13 @@ export interface HeavyVehiclePhysicsOptions {
   initialFuelPct?: number;
   initialDriveHand?: DriveHand;
   installedUpgrades?: readonly GarageUpgradeId[];
+  /** Effects already worked out by the upgrade resolver, for a spec with its parts in it. Replaces installedUpgrades. */
+  upgradeModifiers?: UpgradePhysicsModifiers;
 }
 
 export class HeavyVehiclePhysics {
-  public readonly spec: VehicleSpec;
+  /** Changes only through refit(). */
+  public spec: VehicleSpec;
   public readonly damageSystem: ComponentDamageSystem;
   public readonly chassisNode: TransformNode | null;
   public readonly physicsBody: PhysicsBody | null = null;
@@ -203,7 +206,7 @@ export class HeavyVehiclePhysics {
   private brakeHeatPct = 0;
   private airPressurePsi: number;
   private slipRatio = 0;
-  private readonly engineThermal: EngineThermalModel;
+  private engineThermal: EngineThermalModel;
   private readonly tyreInputs: TyreStepInput[];
   private immobilized = false;
   private simTimeS = 0;
@@ -249,7 +252,7 @@ export class HeavyVehiclePhysics {
     this.rpm = spec.idleRpm;
     this.airPressurePsi = this.damageSystem.getState().airPressurePsi;
     this.brakeHeatPct = this.damageSystem.getState().brakeHeatPct;
-    this.upgradeMods = computeUpgradeModifiers(options.installedUpgrades ?? []);
+    this.upgradeMods = options.upgradeModifiers ?? computeUpgradeModifiers(options.installedUpgrades ?? []);
 
     this.totalMassKg = spec.curbWeightKg;
     this.centerOfMassOffset = { ...spec.centerOfMassOffset };
@@ -328,6 +331,14 @@ export class HeavyVehiclePhysics {
 
   public setUpgrades(installedUpgrades: readonly GarageUpgradeId[]): void {
     this.upgradeMods = computeUpgradeModifiers(installedUpgrades);
+  }
+
+  /** Takes the same vehicle with a different set of workshop parts, without respawning it. */
+  public refit(spec: VehicleSpec, modifiers: UpgradePhysicsModifiers): void {
+    if (spec.powerHp !== this.spec.powerHp) this.engineThermal = new EngineThermalModel(spec.powerHp * WATTS_PER_HP);
+    this.spec = spec;
+    this.upgradeMods = modifiers;
+    this.recomputeMassAndCG();
   }
 
   public setDriveHand(hand: DriveHand): void {

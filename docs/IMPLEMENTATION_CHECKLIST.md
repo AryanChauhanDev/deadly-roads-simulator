@@ -207,9 +207,9 @@ Raises the Section 62 catalogue floor from 150 to **505** distinct functional en
 | --- | --- | --- |
 | U63-01 | Mandatory Content Targets | Not started |
 | U63-02 | Global Garage Research | Not started |
-| U63-03 | Complete Upgrade Catalogue | Not started |
+| U63-03 | Complete Upgrade Catalogue | Partly: 45 of 505 |
 | U63-04 | Mandatory In-Game Visual Persistence | Not started |
-| U63-05 | Functional Mechanical Upgrades | Not started |
+| U63-05 | Functional Mechanical Upgrades | Partly: 45 parts defined, 37 on sale with a measured effect on the road; 8 wait for physics; none shown on the model |
 | U63-06 | Modular Vehicle Attachment Architecture | Not started |
 | U63-07 | Vehicle-Specific Customization | Not started |
 | U63-08 | Professional Interactive Garage | Not started |

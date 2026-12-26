@@ -85,6 +85,7 @@ import {
   buildGlbVehicleBundle,
   isGlbBundle,
 } from '../fleet/GlbVehicleBundle.ts';
+import { resolveVehicle, UpgradeWorkshop, type UpgradeAction, type UpgradeOutcome } from '../upgrades/index.ts';
 import {
   AmbientBirds,
   BridgesAndTunnelsSystem,
@@ -379,6 +380,7 @@ export class GameController {
   private showroomPanelOpen = false;
   private showroomZoom = 1;
   private workshop: GarageWorkshop | null = null;
+  private partsWorkshop: UpgradeWorkshop | null = null;
   private photoMode = false;
   private photoWasPaused = false;
   private photoCamera: PhotoCameraState = {
@@ -921,7 +923,8 @@ export class GameController {
         ? Math.min(this.missionManager.getState().aboardPassengers, spec.passengerCapacity)
         : 0;
 
-    this.vehiclePhysics = new HeavyVehiclePhysics(spec, {
+    const fitted = resolveVehicle(spec, custom.installedUpgrades);
+    this.vehiclePhysics = new HeavyVehiclePhysics(fitted.spec, {
       scene,
       chassisNode: this.vehicleBundle.chassisRoot,
       managedOrigin: true,
@@ -930,7 +933,7 @@ export class GameController {
       initialPassengers: initialPax,
       initialFuelPct: savedFuel,
       initialDriveHand: custom.driveHand,
-      installedUpgrades: custom.installedUpgrades,
+      upgradeModifiers: fitted.modifiers,
     });
     this.vehiclePhysics.damageSystem.setInternalDamage(
       this.saveGame.vehicleSimulation === 'realistic',
@@ -3080,7 +3083,8 @@ export class GameController {
     if (vehicleId === this.spawnedVehicleId && this.vehicleAnim && this.vehiclePhysics) {
       this.vehicleAnim.applyCustomization(next.paintHex, next.accentHex, next.driveHand);
       this.vehiclePhysics.setDriveHand(next.driveHand);
-      this.vehiclePhysics.setUpgrades(next.installedUpgrades);
+      const fitted = resolveVehicle(spec, next.installedUpgrades);
+      this.vehiclePhysics.refit(fitted.spec, fitted.modifiers);
       const fleetMeta = getFleetVehicleById(vehicleId);
       this.audio.setVehicle(
         spec,
@@ -3174,6 +3178,19 @@ export class GameController {
     this.updateCustomization(vehicleId, {
       installedUpgrades: [...cur.installedUpgrades, upgradeId],
     });
+  }
+
+  /** Buys, fits, removes or sells a garage part, and puts the result on the vehicle being driven. */
+  public async runUpgradeAction(action: UpgradeAction): Promise<UpgradeOutcome> {
+    this.partsWorkshop ??= new UpgradeWorkshop({
+      save: () => this.saveGame,
+      specOf: getVehicleSpecById,
+      persist: () => this.persistSaveNow(),
+    });
+    const outcome = await this.partsWorkshop.run(action);
+    // Also after a refusal: a change that could not be saved has been taken back.
+    this.updateCustomization(action.vehicleId, {});
+    return outcome;
   }
 
   public winchRecover(): RecoveryActionResult | null {
