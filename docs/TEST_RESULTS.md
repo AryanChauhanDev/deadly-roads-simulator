@@ -260,3 +260,7 @@ the current code.
 | Truck (Garuda K-650) | ridge | down | full | PASS | 100% | 100 | 0 | 3 | -0.77 | 14.2 |
 | Truck (Garuda K-650) | ridge | up | empty | PASS | 100% | 100 | 0 | 2.6 | -0.22 | 16.4 |
 | Truck (Garuda K-650) | ridge | up | full | PASS | 100% | 100 | 0 | 2.6 | -0.23 | 16.6 |
+
+**Correction (same day):** the drives in the two tables above did not all run with the same drivetrain setting (DR-169):
+some had low range and diff lock, some had neither. Each passed as run, but they are not one comparable matrix and are
+replaced by the next run, which records both settings.

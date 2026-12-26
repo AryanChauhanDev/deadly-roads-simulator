@@ -71,19 +71,21 @@ async function drive(run) {
     await page.evaluate(() => { globalThis.__HOLD__ = true; });
     await page.getByTestId('fleet-drive').click({ timeout: 60_000 });
     await page.waitForFunction((id) => window.__DEADLY_ROADS_DEBUG__?.getSnapshot().vehicle.vehicleId === id, v.id, { timeout: 120_000 });
-    await page.getByRole('button', { name: '4L' }).click();
-    await page.getByText('DIFF', { exact: true }).click();
     await page.evaluate(installDriver, { v, ids: ROUTES[route], dir, load, from, to, live });
+    // A run that starts at the far end of the region is offered the next one. Stay, as a player would.
+    const stay = page.getByTestId('region-stay');
+    await stay.waitFor({ timeout: 3000 }).catch(() => {});
     let r;
     const started = Date.now();
     do {
+      if (await stay.isVisible()) await stay.click();
       r = await page.evaluate((seconds) => window.__STEP__(seconds), live ? 0 : 3);
       await page.waitForTimeout(live ? 1000 : 20);
     } while (!r.done && r.t < 3600 && Date.now() - started < 2 * 3600_000);
     const result = {
-      config: { vehicle: v.id, route, direction: dir, load, massKg: Math.round(r.mass) || null, traffic: true, mode: live ? 'live' : 'held', from, to },
+      config: { vehicle: v.id, route, direction: dir, load, massKg: Math.round(r.mass) || null, traffic: true, lowRange: r.lowRange, diffLock: r.diffLock, mode: live ? 'live' : 'held', from, to },
       build, commit, finishedAt: new Date().toISOString(), status: 'completed',
-      passed: r.done && !r.off && !r.stuck && r.health === 100 && errors.length === 0,
+      passed: r.done && !r.off && !r.stuck && r.health === 100 && r.lowRange && r.diffLock && errors.length === 0,
       pct: r.pct, health: r.health, off: r.off, stuck: r.stuck, errors,
       simMin: +(r.t / 60).toFixed(1), wallMin: +((Date.now() - started) / 60_000).toFixed(1),
       closestTrafficM: +r.aiMin.toFixed(1), waitedForTrafficS: Math.round(r.aiWait), backedUp: r.backs ?? 0,

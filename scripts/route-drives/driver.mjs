@@ -113,7 +113,7 @@ export function installDriver({ v, ids, dir, load, from, to, live }) {
       }
       st.t += 0.05;
   };
-  let n = 0;
+  let n = 0, geared = false;
   const step = ctl.stepSimulation.bind(ctl);
   if (!live) {
     // What the game had already counted while its menu was open must not change the run:
@@ -133,13 +133,16 @@ export function installDriver({ v, ids, dir, load, from, to, live }) {
     if (!ctl.paused && !ctl.inMenu) {
       if (n % 6 === 0) { if (n % 240 === 0) setLoad(); drive(); }
       n++;
+      // Low range and diff lock go in from inside the step that reads them: a press left waiting is
+      // thrown away when a dialog pauses the game first.
+      if (!geared) { geared = true; ctl.triggerDiscreteAction('toggle_low_range'); ctl.triggerDiscreteAction('toggle_diff_lock'); }
     }
     if (!st.done) step(dt);
   };
   ctl.eventBus.on('vehicle:collision', (e) => {
     if (st.hits.length < 40) st.hits.push({ t: +st.t.toFixed(2), at: `${path[st.k].id}@${path[st.k].n.toFixed(3)}`, by: e.otherTag, impulse: Math.round(e.impulse), deltaVMs: +e.deltaVMs.toFixed(2), crashMs: +e.crashMs.toFixed(2), kmh: +dbg.getSnapshot().vehicle.speedKmh.toFixed(1), health: dbg.getSnapshot().vehicle.damage.overallPct });
   });
-  window.__REPORT__ = () => ({ ...st, pct: Math.round((100 * st.k) / path.length), health: dbg.getSnapshot().vehicle.damage.overallPct, digest: JSON.stringify([dbg.getSnapshot().playerPose, (ctl.livingWorld.trafficAI.agents ?? []).map((q) => [q.id, q.segmentId, q.sNorm, q.lateralOffsetM])]) });
+  window.__REPORT__ = () => ({ ...st, lowRange: ctl.vehiclePhysics.lowRange, diffLock: ctl.vehiclePhysics.diffLock, pct: Math.round((100 * st.k) / path.length), health: dbg.getSnapshot().vehicle.damage.overallPct, digest: JSON.stringify([dbg.getSnapshot().playerPose, (ctl.livingWorld.trafficAI.agents ?? []).map((q) => [q.id, q.segmentId, q.sNorm, q.lateralOffsetM])]) });
   window.__STEP__ = (seconds) => { if (!live) dbg.advanceSimulationForTest(seconds); return window.__REPORT__(); };
   if (live) { ctl.paused = false; ctl.inMenu = false; globalThis.__HOLD__ = false; }
 }
