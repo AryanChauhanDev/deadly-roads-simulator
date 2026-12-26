@@ -275,4 +275,4 @@ Only the caching audit is done. Nothing else below is implemented or measured un
 
 ## Section 70 — parallel development (registered 2026-12-26)
 
-Full text: `MASTER_REQUIREMENTS_SECTION_70.md`. It allows Dynamic Workflows and Ultracode for suitable work; Codex stays suspended. Tasks, owners and blockers: `DEVELOPMENT_QUEUE.md`.
+Full text: `MASTER_REQUIREMENTS_SECTION_70.md`. It allowed Dynamic Workflows and Ultracode; the owner cancelled all delegation on 2026-12-26 (`CLAUDE.md`), and its other requirements stand. Codex stays suspended. Tasks, owners and blockers: `DEVELOPMENT_QUEUE.md`.

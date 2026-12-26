@@ -91,11 +91,8 @@ Milestone state, test results and performance records: `docs/AI_HANDOFF.md`, `do
 ---
 
 ## Model routing (added 2026-12-25 at Aryan's request)
-- Section 70 (2026-12-26) allows up to eight specialists in parallel, each in its own worktree with its own files; see `docs/DEVELOPMENT_QUEUE.md`. It replaces the limit of 3 to 4 below for that work.
-- The main session does the work itself by default.
-- Use a sub-agent only for an isolated task that justifies it: broad read-only investigation, or an independent review of a finished diff. Start with at most 3 to 4.
-- Pick the cheapest model that can do the task; use a stronger one only for hard debugging or architecture.
-- Inspect the diff and test output yourself before accepting a sub-agent's claim.
+- The owner cancelled delegation on 2026-12-26 (see `CLAUDE.md`): the main session does all the work itself.
+  No sub-agents, workflows or extra sessions, whatever earlier rules or Section 70 allowed.
 - Record which agents ran, and why, in `docs/AI_HANDOFF.md`. Never report agents or token use that did not happen.
 
 Generated test reports, local paths and credentials are blocked by `scripts/check-leaks.mjs`.

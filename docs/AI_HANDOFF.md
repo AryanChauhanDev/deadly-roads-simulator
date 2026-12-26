@@ -157,3 +157,11 @@ No Phase 2 code was written; it waits for owner authorisation.
 Later the same day: two more Sonnet (medium) read-only agents (geography; re-check of 40 claims), and the planning
 docs were written (supersedes the "not yet done" list above). The owner approved the execution order; the showcase
 implementation has not started.
+
+## 2026-12-26 — Section 70 wave 1, then delegation cancelled
+
+One Dynamic Workflow started five build agents (caching, climate, upgrades, trailers, Himalaya prototype) and one
+review agent. Only the caching build finished; the other five stopped at a 5-hour usage limit. Three Claude Code
+agents (climate, upgrades, caching review) then continued the work and were stopped part-way when the owner cancelled
+delegation. All of it is committed on the local `feat/s70-*` branches. None of it has had an independent review and
+none is merged.

@@ -1,14 +1,16 @@
 # Development queue (Section 70)
 
-One row per piece of work that a specialist can own. Requirement detail stays in `IMPLEMENTATION_CHECKLIST.md` and
-`FEATURE_TRACEABILITY_MATRIX.md`; this file only says who does what, in which files, and what blocks it.
+One row per piece of work. Requirement detail stays in `IMPLEMENTATION_CHECKLIST.md` and
+`FEATURE_TRACEABILITY_MATRIX.md`; this file only says what is done in which files and what blocks it.
 
-Rules: every task has its own branch and worktree and edits only its own files. The integrator (main session) alone edits
-`src/game/GameController.ts`, `src/physics/HeavyVehiclePhysics.ts`, `src/App.tsx` and `docs/`. A task is done only after
-an independent review, a merge into the development branch and a passing full run there. `main` is not merged.
+2026-12-26, later: the owner cancelled parallel execution and delegation (`CLAUDE.md`). The main session now does
+these tasks itself, one at a time, and checks its own diff; "Specialist" below is only the kind of work. What the
+agents had written is committed on the local `feat/s70-*` branches, unreviewed.
 
-Status words: Running, Review, Integrated, Queued, Blocked (says on what). Starting commit of the first five specialist
-tasks: the Stage A checkpoint that added this file.
+A task is done only after its diff is checked, it is merged into the development branch and the full run passes there.
+`main` is not merged.
+
+Status words: Running, Review, Integrated, Queued, Blocked (says on what).
 
 | Task | Requirements | Pri | Depends on | Specialist | Files | Acceptance and tests | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
