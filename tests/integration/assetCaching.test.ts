@@ -166,6 +166,14 @@ describe('on-demand cache across game updates', () => {
     expect(downloads).toEqual([MODEL]);
   });
 
+  it('leaves the downloads of another copy of the game on the same site alone', async () => {
+    const cache = await caches.open('dr-fleet-assets-v1');
+    const elsewhere = 'https://game.test/staging/models/trucks/a.glb?h=1';
+    await cache.put(elsewhere, new Response('other copy'));
+    await activateNewWorker();
+    expect((await cache.keys()).map((r) => r.url)).toContain(elsewhere);
+  });
+
   it('does not store a download that does not match this build', async () => {
     await caches.delete('dr-fleet-assets-v1');
     put(MODEL, 'model for this build');

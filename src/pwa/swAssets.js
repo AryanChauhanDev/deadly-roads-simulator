@@ -51,7 +51,10 @@
       if (!(await caches.has(name))) continue;
       const cache = await caches.open(name);
       for (const request of await cache.keys()) {
-        const version = versions[pathOf(request.url)];
+        const path = pathOf(request.url);
+        // Outside this scope it belongs to another copy of the game on this site.
+        if (path === null) continue;
+        const version = versions[path];
         if (version && request.url === key(request.url)) continue;
         if (version && !new URL(request.url).search) {
           const response = await cache.match(request, { ignoreVary: true });
