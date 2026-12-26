@@ -3,6 +3,7 @@ import type {
   GraphicsPreset,
   MobileFpsMode,
   VehicleCustomization,
+  WorkshopState,
 } from './economy.ts';
 import { DEFAULT_ACCESSIBILITY_SETTINGS } from './economy.ts';
 import type { MissionRating, MissionRuntimeState } from './mission.ts';
@@ -64,6 +65,7 @@ export interface SaveGameV1 {
   playerPose: PlayerPoseSave;
   activeRockfalls: RockfallRuntimeState[];
   vehicleCustomizations: Record<string, VehicleCustomization>;
+  workshop: WorkshopState;
   vehicleHealth: Record<string, VehicleDamageState>;
   vehicleFuelPct: Record<string, number>;
   completedMissionIds: string[];
@@ -109,6 +111,7 @@ export function createDefaultSaveGame(
         installedUpgrades: [],
       },
     },
+    workshop: { revision: 0, inventory: {} },
     vehicleHealth: {
       'garuda-k650': createDefaultVehicleDamageState(115),
       'himachal-sherpa-420': createDefaultVehicleDamageState(110),
@@ -157,8 +160,19 @@ function hasCorruptField(obj: Partial<SaveGameV1>): boolean {
       isRecordOf(health.components, isFiniteNumber)
     );
   };
+  const isCount = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
+  const isWorkshop = (v: unknown) => {
+    const workshop = v as Partial<WorkshopState> | null;
+    return (
+      typeof workshop === 'object' &&
+      workshop !== null &&
+      isCount(workshop.revision) &&
+      isRecordOf(workshop.inventory, isCount)
+    );
+  };
   return (
     bad(obj.credits, isFiniteNumber) ||
+    bad(obj.workshop, isWorkshop) ||
     bad(obj.worldTimeHours, isFiniteNumber) ||
     bad(obj.selectedVehicleId, (id) => typeof id === 'string') ||
     bad(obj.weather, (w) => WEATHER_IDS.includes(w as WeatherId)) ||
@@ -201,6 +215,7 @@ export function validateAndMigrateSaveGame(raw: unknown): SaveGameV1 | null {
       ...fallback.vehicleCustomizations,
       ...(obj.vehicleCustomizations ?? {}),
     },
+    workshop: obj.workshop ?? fallback.workshop,
     vehicleHealth: {
       ...fallback.vehicleHealth,
       ...(obj.vehicleHealth ?? {}),
