@@ -75,7 +75,8 @@ export function stepGround(state: GroundState, f: GroundForcing, dtH: number): G
     melt = Math.min(snowWaterMm, rate * dtH + (rain * warm) / 80);
     snowDepthM *= (snowWaterMm - melt) / snowWaterMm;
     snowWaterMm -= melt;
-    if (snowWaterMm < 0.05) {
+    // Only a thaw clears a trace away: a light snowfall in frost is a trace at every step.
+    if (melt > 0 && snowWaterMm < 0.05) {
       melt += snowWaterMm;
       snowWaterMm = 0;
       snowDepthM = 0;

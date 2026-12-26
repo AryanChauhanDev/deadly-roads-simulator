@@ -49,7 +49,8 @@ export interface WeatherSample {
   ambientLightMultiplier: number;
   /** 0..1 */
   dust: number;
-  freezing: boolean;
+  /** 0..1, how much of the sky's water is freezing rain; blends with the slot. */
+  freezing: number;
   hours: number;
   hourOfDay: number;
   dayOfYear: number;
@@ -80,6 +81,7 @@ function values(id: ClimateStateId) {
     windMps: preset.crosswindMps * state.windScale,
     light: preset.ambientLightMultiplier,
     dust: state.dust ? 1 : 0,
+    freezing: state.freezing ? 1 : 0,
   };
 }
 
@@ -108,7 +110,9 @@ export function weatherAt(key: TimelineKey, hours: number): WeatherSample {
   const logLerp = (a: number, b: number) => a * Math.pow(b / a, blend);
 
   const stateId = blend >= 0.5 ? toId : fromId;
-  const day = ((Math.floor(hours / 24) % season.days) + season.days) % season.days;
+  // Past its end a season runs back the way it came, so the sun never jumps by months.
+  const lap = ((Math.floor(hours / 24) % (2 * season.days)) + 2 * season.days) % (2 * season.days);
+  const day = lap < season.days ? lap : 2 * season.days - 1 - lap;
   const gust = 1 + 0.2 * smoothNoise(seed, Stream.Gust, hours, 1);
 
   return {
@@ -122,7 +126,7 @@ export function weatherAt(key: TimelineKey, hours: number): WeatherSample {
     crosswindMps: Math.min(MAX_WIND_MPS, lerp(from.windMps, to.windMps) * season.windScale * gust),
     ambientLightMultiplier: lerp(from.light, to.light),
     dust: lerp(from.dust, to.dust),
-    freezing: Boolean(CLIMATE_CATALOG.states[stateId].freezing),
+    freezing: lerp(from.freezing, to.freezing),
     hours,
     hourOfDay: ((hours % 24) + 24) % 24,
     dayOfYear: ((season.startDay - 1 + day) % 365) + 1,

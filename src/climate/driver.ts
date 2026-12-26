@@ -72,8 +72,8 @@ function sunFraction(day: Daylight, hourOfDay: number): number {
 
 /** 1 = falls as snow, 0 = as rain. Freezing rain stays liquid until it is very cold. */
 function snowShare(sample: WeatherSample, airC: number): number {
-  if (sample.freezing && airC > -6) return 0;
-  return Math.max(0, Math.min(1, 1.5 - airC));
+  const liquid = sample.freezing * Math.max(0, Math.min(1, airC + 6));
+  return Math.max(0, Math.min(1, 1.5 - airC)) * (1 - liquid);
 }
 
 export class ClimateDriver {
@@ -116,6 +116,7 @@ export class ClimateDriver {
 
   /** Moves the clock within the current day. */
   public setTimeOfDay(hourOfDay: number): void {
+    if (!Number.isFinite(hourOfDay)) return;
     this.hours = Math.floor(this.hours / 24) * 24 + (((hourOfDay % 24) + 24) % 24);
   }
 
@@ -134,6 +135,9 @@ export class ClimateDriver {
     const falling = sample.precipitationMmPerH;
     const snow = snowShare(sample, airC);
     const snowing = falling > 0.05 && snow > 0.5;
+    const state = CLIMATE_CATALOG.states[sample.stateId];
+    // Rain only freezes on something at or below zero; above that it is ordinary rain.
+    const label = state.freezing && Math.min(airC, roadC) > 0 ? 'Rain' : state.label;
     const precipitation: ClimateFrame['precipitation'] =
       falling > 0.05
         ? snowing
@@ -145,11 +149,10 @@ export class ClimateDriver {
 
     // Falling snow hides far more than the same water falling as rain.
     const sight = 1 - 0.4 * snow * Math.min(1, falling);
-    const state = CLIMATE_CATALOG.states[sample.stateId];
     return {
       preset: {
         id: sample.weather,
-        label: snowing ? (sample.weather === 'storm' ? 'Blizzard' : 'Snowfall') : state.label,
+        label: snowing ? (sample.weather === 'storm' ? 'Blizzard' : 'Snowfall') : label,
         rainIntensity: snowing ? 0 : sample.rainIntensity,
         fogDensity: sample.fogDensity / sight,
         visibilityM: sample.visibilityM * sight,

@@ -89,13 +89,16 @@ export interface ClimateSaveRecord {
 const SEASON_IDS: readonly SeasonId[] = ['spring', 'summer', 'monsoon', 'autumn', 'winter'];
 const WEATHER_IDS: readonly WeatherId[] = ['clear', 'fog', 'rain', 'storm'];
 
+/** Ten years of game time. The ground is replayed from the season start, so a huge clock would hang the game. */
+export const MAX_CLIMATE_HOURS = 24 * 365 * 10;
+
 /** A record this build can replay, or null (then the map behaves as it did before). */
 export function readClimateSave(value: unknown): ClimateSaveRecord | null {
   if (!value || typeof value !== 'object') return null;
   const r = value as Partial<ClimateSaveRecord>;
   if (r.version !== CLIMATE_TIMELINE_VERSION) return null;
   if (!Number.isInteger(r.seed) || !SEASON_IDS.includes(r.season as SeasonId)) return null;
-  if (typeof r.hours !== 'number' || !Number.isFinite(r.hours) || r.hours < 0) return null;
+  if (typeof r.hours !== 'number' || !Number.isFinite(r.hours) || r.hours < 0 || r.hours > MAX_CLIMATE_HOURS) return null;
   return { version: r.version, seed: r.seed!, season: r.season!, hours: r.hours };
 }
 
