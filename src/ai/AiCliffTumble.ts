@@ -92,6 +92,8 @@ export interface AiBoundedPushResult {
 export interface AiCliffEdgeParams {
   lateralOffsetM: number;
   roadWidthM: number;
+  /** How far the middle of the road sits from the driving line (a bay widens one side only). */
+  shelfOffsetM?: number;
   cliffSide: RoadSample['cliffSide'];
 }
 
@@ -266,7 +268,7 @@ export function computeBoundedAiPush(
  */
 export function computeCliffEdgeDistM(params: AiCliffEdgeParams): AiCliffEdgeCheck {
   const halfWidth = Math.max(0.5, safeNum(params.roadWidthM, 4) * 0.5);
-  const lat = safeNum(params.lateralOffsetM, 0);
+  const lat = safeNum(params.lateralOffsetM, 0) - safeNum(params.shelfOffsetM, 0);
 
   if (params.cliffSide === 'right') {
     return { cliffEdgeDistM: halfWidth - lat, cliffSign: 1 };

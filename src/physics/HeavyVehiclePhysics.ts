@@ -38,6 +38,8 @@ import {
 } from './SteeringPhysics.ts';
 
 const GRAVITY = 9.81;
+/** How firmly locked tyres pull back to where they took hold (1/s²); settles without swinging. */
+const STANDING_STIFFNESS = 30;
 const AIR_DENSITY = 1.225;
 const WATER_DENSITY = 1000;
 const WATER_CD = 1.1;
@@ -189,6 +191,8 @@ export class HeavyVehiclePhysics {
   private handbrake = false;
   /** Brake set by a spawn, not by the driver: the first pedal releases it. */
   private spawnParked = false;
+  /** Where the locked wheels took hold of the road (world space); null while rolling. */
+  private standingAt: Vec3 | null = null;
   private headlights = false;
   private turnSignal: TurnSignalState = 'none';
   private hazardLights = false;
@@ -784,12 +788,14 @@ export class HeavyVehiclePhysics {
     if (autoShift && this.gear >= 1 && this.shiftCooldownS <= 0 && groundedCount > 0) {
       const upshiftRpm = this.lowRange ? this.spec.redlineRpm * 0.84 : this.spec.redlineRpm * 0.89;
       const downshiftRpm = throttle > 0.8 ? this.spec.peakTorqueRpm * 0.92 : this.spec.peakTorqueRpm * 0.68;
-      if (this.rpm >= upshiftRpm && this.gear < maxGear && throttle > 0.15) {
+      // Rolling back against a forward gear also spins the engine up; that is no reason to
+      // shift up, which left a loaded truck in top gear with no pull on a climb.
+      if (this.rpm >= upshiftRpm && this.gear < maxGear && throttle > 0.15 && vForward > 0) {
         this.gear++;
         this.shiftCooldownS = 0.42;
       // Judge by road speed: at a near stall clutch slip holds this.rpm above the
       // threshold, which left the box stuck in a high gear on a climb.
-      } else if (coupledRpm <= downshiftRpm && this.gear > 1 && vForward > -0.5) {
+      } else if ((coupledRpm <= downshiftRpm || vForward < 0) && this.gear > 1) {
         this.gear--;
         this.shiftCooldownS = 0.35;
       }
@@ -927,6 +933,31 @@ export class HeavyVehiclePhysics {
       handbrakeForce = -sign(vForward) * Math.min(holdN, maxBrakeTractionN * 0.8);
     }
 
+    // Standing on the brakes: locked tyres hold their place on the road against the slope and the
+    // engine, up to what the brakes and the grip can take. Beyond that they slide and take hold anew.
+    // By place, not by speed: opposing speed alone always lets a parked vehicle creep downhill.
+    const standing = groundedCount > 0 && speedAbs < 0.35 && (this.handbrake || (brakePressed && this.gear >= 1));
+    let sidePullMs2 = 0;
+    if (standing) {
+      const held = (this.standingAt ??= { ...worldPos });
+      const dx = held.x - worldPos.x, dy = held.y - worldPos.y, dz = held.z - worldPos.z;
+      const pullMs2 = STANDING_STIFFNESS * (dx * this.tmpForward.x + dy * this.tmpForward.y + dz * this.tmpForward.z);
+      sidePullMs2 = STANDING_STIFFNESS * (dx * this.tmpRight.x + dy * this.tmpRight.y + dz * this.tmpRight.z);
+      const handN = this.handbrake
+        ? Math.min(this.totalMassKg * GRAVITY * 0.74 * damageMods.brakeClampingMultiplier, maxBrakeTractionN * 0.8)
+        : 0;
+      const serviceN = brakePressed
+        ? Math.min(this.totalMassKg * GRAVITY * 0.86 * activeServiceBrake * this.lastEffectiveBrakeFactor, maxBrakeTractionN)
+        : 0;
+      const limitN = Math.max(handN, serviceN);
+      const neededN = this.totalMassKg * (GRAVITY * this.tmpForward.y + pullMs2 - vForward * 12) - clampedDriveForce;
+      if (Math.abs(neededN) > limitN) this.standingAt = null;
+      serviceBrakeForce = 0;
+      handbrakeForce = clamp(neededN, -limitN, limitN);
+    } else {
+      this.standingAt = null;
+    }
+
     // Rolling resistance (amplified by wheel damage) & aerodynamic drag
     const avgDragMult =
       damageMods.wheelDragMultipliers.reduce((a, b) => a + b, 0) /
@@ -971,21 +1002,10 @@ export class HeavyVehiclePhysics {
       if (speedAbs < 1.2) {
         // Low-speed lateral damping & smooth kinematic yaw
         const limit = effectiveMu * normalLoadForTraction;
-        totalLatForce += clamp(-vRight * this.totalMassKg * 8.5, -limit, limit);
+        // Tyres do not creep sideways: they hold the slope across the vehicle, up to their grip.
+        totalLatForce += clamp(this.totalMassKg * (GRAVITY * this.tmpRight.y + sidePullMs2 - vRight * 8.5), -limit, limit);
         const targetYawRate = (vForward / Math.max(2.0, this.spec.wheelbaseM)) * Math.tan(this.steerAngleRad);
         yawTorqueNm = (targetYawRate - this.tmpAngVel.y) * this.inertiaTensor.y * 8.0;
-
-        // Hill-hold anti-creep when stopped under brakes/handbrake
-        if (
-          speedAbs < 0.35 &&
-          (this.handbrake || (brakePressed && this.gear >= 1))
-        ) {
-          totalLatForce += -vRight * this.totalMassKg * 10;
-          this.applyWorldForceAtCG(
-            this.tmpForward.scale(-vForward * this.totalMassKg * 12),
-            safeDt,
-          );
-        }
       } else {
         const yawRate = this.tmpAngVel.y;
         const vLatFront = vRight + yawRate * halfWB;

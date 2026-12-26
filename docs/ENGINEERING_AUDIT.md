@@ -56,3 +56,25 @@ grade, and photogrammetry-scale worlds. No PS5, Android or iOS build exists, and
 4. Sinkage and rolling resistance by surface and tyre pressure, with pressure adjustment.
 5. Load-dependent fuel use, then clutch and stall.
 6. Tyre and engine warnings in the touch HUD.
+
+## Caching audit (Section 66, 2026-12-26)
+
+Read from the source and the production build. Offline play, load times and cache hits are not measured yet.
+
+What exists and stays:
+- Service worker (Workbox, `vite.config.ts`): 183 list entries, 11.4 MB, stored at install. Built scripts and styles have content hashes.
+- The 150 vehicle models (58 MB) are fetched on use and then cached (`dr-fleet-assets-v1`, 200 entries, 30 days). Nothing downloads the whole fleet.
+- Parsed models are kept in memory, 6 at most, least recently used out first (`GlbVehicleLoader`).
+- The 100 maps are generated in code, so there are no map files to cache.
+- Saves are in IndexedDB, apart from the asset caches. Clearing an asset cache cannot remove them.
+- A page reload for an update waits until the player is in a menu or paused.
+
+What is wrong or missing:
+
+| Finding | Effect | Defect |
+| --- | --- | --- |
+| Model files have fixed names and are served from the cache for 30 days | After an update a player can see old models with new code | DR-155 |
+| Terrain textures (`textures/cc0`, jpg) and garage pictures (webp) are in no cache rule | Not available offline | DR-156 |
+| A new worker takes over at once and deletes the old files, while only the reload waits | Until the reload, a part of the old build not loaded yet can be missing | DR-157 |
+| `HavokPhysics.wasm` ships twice (hashed copy and `wasm/`) and both are stored; the game loads the second | 2.1 MB stored for nothing | DR-158 |
+| No storage estimate, persistence request, budget, clear button, package download or save export | Section 66 parts 4, 5 and 7 are open | |

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import weatherPresetsJson from '../../src/schemas/data/weather_presets.json' with { type: 'json' };
 import { boxOverlapM, type FlatBox } from '../../src/ai/boxOverlap.ts';
+import { roadEdgeM } from '../../src/ai/PassingBayNegotiator.ts';
 import { LivingWorldEngine } from '../../src/ai/LivingWorldEngine.ts';
 import { EventBus } from '../../src/engine/EventBus.ts';
 import { createHimalayanRoadGraphSampler } from '../../src/world/RoadGraphSampler.ts';
@@ -16,16 +17,19 @@ const HEROES = [
   { name: 'Garuda K-650', lengthM: 7.9, widthM: 2.5, massKg: 21400 },
   { name: 'Trishul 217 Alpine Coach', lengthM: 11.32, widthM: 2.55, massKg: 18339 },
 ];
-const ROUTE = ['seg-main-01', 'seg-main-02', 'seg-main-03', 'seg-main-04', 'seg-main-05'];
+const ROUTES = {
+  main: ['seg-main-01', 'seg-main-02', 'seg-main-03', 'seg-main-04', 'seg-main-05'],
+  ridge: ['seg-main-01', 'seg-alt-ridge', 'seg-main-03', 'seg-main-04', 'seg-main-05'],
+};
 
 /**
  * The real AI against a patient kinematic driver: keeps to the road, stops 20 m
  * short of a blocked lane, and edges past only where two bodies truly fit.
  */
-function drive(hero: (typeof HEROES)[number], dir: 1 | -1) {
+function drive(hero: (typeof HEROES)[number], dir: 1 | -1, route: string[]) {
   const roadGraph = createHimalayanRoadGraphSampler();
   const engine = new LivingWorldEngine({ scene: null, roadGraph, eventBus: new EventBus(), trafficCount: 8 });
-  const road: RoadSample[] = ROUTE.flatMap((id) => {
+  const road: RoadSample[] = route.flatMap((id) => {
     const n = Math.floor(roadGraph.getSegmentActualLengthM(id));
     return Array.from({ length: n }, (_, i) => roadGraph.sampleSegment(id, i / n));
   });
@@ -75,8 +79,8 @@ function drive(hero: (typeof HEROES)[number], dir: 1 | -1) {
         + road[Math.max(0, j - 8)].tangent.z * road[Math.min(road.length - 1, j + 8)].tangent.z))) / 16;
       const need = hull.halfExtents.x + hero.widthM / 2 + 0.2 + (((2 * hull.halfExtents.z) ** 2 + hero.lengthM ** 2) * bend) / 8;
       const gapM = j - at;
-      const edge = Math.min(beside.widthM, here.widthM) / 2 - hero.widthM / 2;
       const away = -(Math.sign(aiLat) || 1);
+      const edge = Math.min(roadEdgeM(beside, away), roadEdgeM(here, away)) - hero.widthM / 2;
       const want = aiLat + away * need;
       // Give half a metre when the road has it, 0.2 m at least.
       if (gapM > -(hero.lengthM / 2 + hull.halfExtents.z) && Math.abs(aiLat) < need + 0.3 && want * away <= edge) {
@@ -90,7 +94,7 @@ function drive(hero: (typeof HEROES)[number], dir: 1 | -1) {
       }
     }
     // Nearly touching: use whatever road is left on the other side.
-    if (closestLat) shift = -Math.sign(closestLat) * Math.max(0, here.widthM / 2 - hero.widthM / 2);
+    if (closestLat) shift = -Math.sign(closestLat) * Math.max(0, roadEdgeM(here, -closestLat) - hero.widthM / 2);
     if (shift) target = Math.min(target, 2);
     speed += Math.max(-3 * DT, Math.min(1.2 * DT, target - speed));
     speed = Math.max(0, speed);
@@ -116,15 +120,17 @@ function drive(hero: (typeof HEROES)[number], dir: 1 | -1) {
 }
 
 describe('a patient driver gets through live traffic', () => {
-  for (const hero of HEROES) {
-    for (const dir of [1, -1] as const) {
-      it(`${hero.name} ${dir === 1 ? 'start to summit' : 'summit to start'}`, () => {
-        const run = drive(hero, dir);
-        expect(run.finished, `stuck at ${run.where}`).toBe(true);
-        expect(run.longestWaitS, run.where).toBeLessThan(150);
-        expect(run.aiContactS, 'seconds a moving vehicle touched the player').toBeLessThan(0.5);
-        expect(run.deepest, 'deepest overlap in metres').toBeLessThan(0.2);
-      }, 120_000);
+  for (const [route, segments] of Object.entries(ROUTES)) {
+    for (const hero of HEROES) {
+      for (const dir of [1, -1] as const) {
+        it(`${hero.name} ${route} ${dir === 1 ? 'start to summit' : 'summit to start'}`, () => {
+          const run = drive(hero, dir, segments);
+          expect(run.finished, `stuck at ${run.where}`).toBe(true);
+          expect(run.longestWaitS, run.where).toBeLessThan(150);
+          expect(run.aiContactS, 'seconds a moving vehicle touched the player').toBeLessThan(0.5);
+          expect(run.deepest, 'deepest overlap in metres').toBeLessThan(0.2);
+        }, 120_000);
+      }
     }
   }
 });

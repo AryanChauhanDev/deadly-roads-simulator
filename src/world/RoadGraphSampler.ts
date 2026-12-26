@@ -294,8 +294,10 @@ export class RoadGraphSampler implements IRoadGraphQuery {
       }
     }
 
-    // Fall back to full graph scan when no hint or vehicle is far from hinted segment (> 25m)
-    if (!bestSegment || bestDistSq > 25 * 25) {
+    // Look at every road when there is no hint, the hinted road is far away (> 25 m), or the
+    // vehicle has reached its end: past the end it is on the next road, and measuring it
+    // against the old one's last cross-section put it "over the cliff" on a bend.
+    if (!bestSegment || bestDistSq > 25 * 25 || bestSNorm <= 0 || bestSNorm >= 1) {
       for (const segData of this.segmentOrder) {
         if (segData.segment.id === hintSegmentId) continue;
         const res = this.findClosestOnSegment(segData, worldPos);

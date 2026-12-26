@@ -8,6 +8,12 @@ Canonical long-form docs live at repo root (`../ARCHITECTURE.md`,
 links there instead of duplicating them.
 
 ## Latest session: 2026-12-26, `feat/region-decision-and-vehicle-condition`
+- Physics stage (Stage A): DR-145, DR-147 to DR-154 and DR-159 to DR-163 fixed. DR-146 has a likely explanation, not proof. The environment stage waits for the owner, who wants to pick the model first.
+- A passing bay widens the road towards the wall only. Never use `widthM / 2` as the edge: use `roadEdgeM(sample, side)` (`PassingBayNegotiator.ts`).
+- `findClosestSample(pos, hint)` keeps the hinted road until its end, then looks at every road. A wrong road here reads as "over the cliff" and cuts the engine.
+- `vehicle:collision` carries two numbers: `deltaVMs` (speed lost: shake, sound, cargo) and `crashMs` (energy absorbed per kg of empty vehicle: damage, dents). Do not feed raw impulses to either.
+- Fleet models dent through `PanelDents.ts`; the two hand-made vehicles use `deformPart`. A part with `modelBodyRoot` must never go through the second path: empty points give infinite bounds, which hung the garage.
+- Route drives: `node scripts/route-drives.mjs` (needs the dev server; `--live` runs the game's own loop). One result file per run under the hash of the code; finished runs are skipped, runs of other code never mixed. Do not touch `src/` while it runs. The driver acts inside the game's fixed step (DR-146).
 - `seg-main-03` hairpin rebuilt (`geometryVersion` 3); DR-143 and DR-144 fixed. Next: the environment stages P2A-06 to P2A-10, after telling the owner.
 - Traffic contact uses body boxes in world space (`src/ai/boxOverlap.ts`). Distance along the road is wrong on hairpins.
 - `trafficThroughRoute` replays the whole route with the real traffic code in seconds; run it after any change in `src/ai`.

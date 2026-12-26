@@ -117,6 +117,8 @@ export interface DeformablePart {
   originalLocalRot: Vector3;
   bendSensitivity: number;
   associatedComponent: DamageComponentId;
+  /** Set on meshes of a loaded model: the node whose frame hits are given in. */
+  modelBodyRoot?: TransformNode;
 }
 
 export interface DynamicLoadVisuals {

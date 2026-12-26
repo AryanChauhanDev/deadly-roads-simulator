@@ -91,6 +91,7 @@ Milestone state, test results and performance records: `docs/AI_HANDOFF.md`, `do
 ---
 
 ## Model routing (added 2026-12-25 at Aryan's request)
+- Section 70 (2026-12-26) allows up to eight specialists in parallel, each in its own worktree with its own files; see `docs/DEVELOPMENT_QUEUE.md`. It replaces the limit of 3 to 4 below for that work.
 - The main session does the work itself by default.
 - Use a sub-agent only for an isolated task that justifies it: broad read-only investigation, or an independent review of a finished diff. Start with at most 3 to 4.
 - Pick the cheapest model that can do the task; use a stronger one only for hard debugging or architecture.

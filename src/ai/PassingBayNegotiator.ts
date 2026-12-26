@@ -160,6 +160,14 @@ export function wallSignFor(cliffSide: RoadSample['cliffSide']): 1 | -1 {
   return cliffSide === 'left' ? 1 : -1;
 }
 
+/**
+ * Distance from the driving line to the road edge on the given side. A passing bay
+ * widens the road on one side only, so the two edges are not equally far away.
+ */
+export function roadEdgeM(road: Pick<RoadSample, 'widthM' | 'shelfOffsetM'>, sideSign: number): number {
+  return road.widthM * 0.5 + Math.sign(sideSign) * (road.shelfOffsetM ?? 0);
+}
+
 /** Usable shoulder margin beyond the road edge on the given lateral side. */
 export function shoulderAllowanceM(
   sideSign: 1 | -1,
@@ -176,12 +184,13 @@ export function shoulderAllowanceM(
  */
 export function maxSafeLateralOffsetM(params: {
   roadWidthM: number;
+  shelfOffsetM?: number;
   vehicleWidthM: number;
   sideSign: 1 | -1;
   cliffSide: RoadSample['cliffSide'];
 }): number {
   const room =
-    params.roadWidthM * 0.5 +
+    roadEdgeM({ widthM: params.roadWidthM, shelfOffsetM: params.shelfOffsetM }, params.sideSign) +
     shoulderAllowanceM(params.sideSign, params.cliffSide) -
     params.vehicleWidthM * 0.5 -
     0.1;
@@ -210,6 +219,7 @@ export interface SidePassPlan {
  */
 export function computeSidePassPlan(params: {
   roadWidthM: number;
+  shelfOffsetM?: number;
   cliffSide: RoadSample['cliffSide'];
   agentDirection: 1 | -1;
   agentWidthM: number;
@@ -226,6 +236,7 @@ export function computeSidePassPlan(params: {
       : leftSign;
   const agentOffset = maxSafeLateralOffsetM({
     roadWidthM: params.roadWidthM,
+    shelfOffsetM: params.shelfOffsetM,
     vehicleWidthM: params.agentWidthM,
     sideSign,
     cliffSide: params.cliffSide,
@@ -236,6 +247,7 @@ export function computeSidePassPlan(params: {
   const oncomingLeftSign = params.agentDirection;
   const oncomingMax = maxSafeLateralOffsetM({
     roadWidthM: params.roadWidthM,
+    shelfOffsetM: params.shelfOffsetM,
     vehicleWidthM: params.oncomingWidthM,
     sideSign: oncomingLeftSign,
     cliffSide: params.cliffSide,
@@ -366,6 +378,7 @@ export function evaluateSingleLaneConflict(params: {
   const sidePassPlan = computeSidePassPlan({
     bendSwingM,
     roadWidthM: agentSample.widthM,
+    shelfOffsetM: agentSample.shelfOffsetM,
     cliffSide: agentSample.cliffSide,
     agentDirection: agent.direction,
     agentWidthM: agent.widthM,
@@ -392,6 +405,7 @@ export function evaluateSingleLaneConflict(params: {
     const oppositeSign = oncoming.lateralOffsetM >= 0 ? -1 : 1;
     const safeOppositeOffset = maxSafeLateralOffsetM({
       roadWidthM: agentSample.widthM,
+      shelfOffsetM: agentSample.shelfOffsetM,
       vehicleWidthM: agent.widthM,
       sideSign: oppositeSign as 1 | -1,
       cliffSide: agentSample.cliffSide,
@@ -450,11 +464,12 @@ export function evaluateSingleLaneConflict(params: {
     }
   }
 
-  // A wide stretch still needs negotiating when the two would meet body to body.
+  // A wide stretch still needs negotiating when the two would meet body to body. Backing out is
+  // carried through to the bay: turning round at the first gap only blocks both again.
   const conflictActive =
     approachDistM >= -4 &&
     approachDistM <= conflictDistanceM &&
-    (makeRoom || agentSample.widthM < SINGLE_LANE_WIDTH_THRESHOLD_M || (!separationOk && approachDistM <= 45));
+    (makeRoom || agent.state === 'reversing_to_bay' || agentSample.widthM < SINGLE_LANE_WIDTH_THRESHOLD_M || (!separationOk && approachDistM <= 45));
 
   if (!conflictActive) {
     // Wide section / passing-bay width: no negotiation needed, but still
@@ -464,9 +479,10 @@ export function evaluateSingleLaneConflict(params: {
       approachDistM <= 70 &&
       agent.state !== 'reversing_to_bay' &&
       agent.state !== 'waiting_in_bay' &&
-      !separationOk
+      // Room made by edging over is lost again by returning to the middle before both are past.
+      (!separationOk || Math.abs(oncoming.lateralOffsetM) < sidePassPlan.requiredSeparationM + 0.1)
     ) {
-      const alongsideBlocked = approachDistM < 0;
+      const alongsideBlocked = approachDistM < 0 && !separationOk;
       return {
         nextState: 'cruising',
         // Past the player's middle, stopping only blocks both; their body itself is guarded elsewhere.
@@ -581,9 +597,12 @@ export function evaluateSingleLaneConflict(params: {
           ? wallSignFor(agentSample.cliffSide)
           : (-wallSignFor(agentSample.cliffSide) as 1 | -1);
       if (Math.sign(plan.targetLateralOffsetM) === baySideSign || plan.targetLateralOffsetM === 0) {
+        // The extra width is all on the bay's side; the other edge does not move.
+        const bayRoadM = Math.max(agentSample.widthM, nearbyBay.bayWidthM * 0.85);
         plan = computeSidePassPlan({
           bendSwingM,
-          roadWidthM: Math.max(agentSample.widthM, nearbyBay.bayWidthM * 0.85),
+          roadWidthM: bayRoadM,
+          shelfOffsetM: (agentSample.shelfOffsetM ?? 0) + (baySideSign * (bayRoadM - agentSample.widthM)) / 2,
           cliffSide: agentSample.cliffSide,
           agentDirection: agent.direction,
           agentWidthM: agent.widthM,
@@ -775,7 +794,8 @@ export function evaluateSingleLaneConflict(params: {
   }
 
   // If close to oncoming or oncoming hasn't yielded, begin reversing smoothly to upstream junction turnout
-  if (approachDistM <= 75) {
+  // A vehicle backing into this one needs the space now, however far off the player is.
+  if (approachDistM <= 75 || makeRoom) {
     return {
       nextState: 'reversing_to_bay',
       targetSpeedMs: Math.min(3.6, Math.max(1.8, fallbackDistM * 0.32)),
@@ -833,8 +853,8 @@ export function computeCurveGradientSpeedMs(params:{cruiseMs:number;tangentAngle
   return Math.max(2.2,Math.min(params.cruiseMs,cap));
 }
 /** India keep-left offset on a single lane (right vector points right of increasing sNorm). */
-export function keepLeftOffsetM(direction:1|-1,roadWidthM:number,vehicleWidthM:number):number{
-  const room=Math.max(0,(roadWidthM-vehicleWidthM)/2);
+export function keepLeftOffsetM(direction:1|-1,roadWidthM:number,vehicleWidthM:number,shelfOffsetM=0):number{
+  const room=Math.max(0,roadEdgeM({widthM:roadWidthM,shelfOffsetM},-direction)-vehicleWidthM/2);
   return -direction*Math.min(1.15,room*0.75);
 }
 

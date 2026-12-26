@@ -17,6 +17,7 @@ import {
   buildHimachalBusBundle,
   buildTractorCockpit,
   buildTractorTrailerRig,
+  type DeformablePart,
   type GlbCabFrameRig,
   type TractorCockpitRig,
   type TractorTrailerRig,
@@ -72,6 +73,20 @@ function isDescendantOf(node: TransformNode, ancestor: TransformNode): boolean {
     current = current.parent as TransformNode | null;
   }
   return false;
+}
+
+/** Everything on the body can be dented: panels, glass, lamps and what sits behind them move together. */
+export function glbDeformableParts(bodyMeshes: Mesh[], bodyRoot: TransformNode): DeformablePart[] {
+  return bodyMeshes.map((mesh) => ({
+    id: mesh.name,
+    mesh,
+    originalPositions: new Float32Array(),
+    originalLocalPos: mesh.position.clone(),
+    originalLocalRot: mesh.rotation.clone(),
+    bendSensitivity: 0.25,
+    associatedComponent: 'chassis',
+    modelBodyRoot: bodyRoot,
+  }));
 }
 
 /** Estimated driver seat position for a fleet vehicle, from its geometry. */
@@ -510,8 +525,7 @@ export async function buildGlbVehicleBundle(
       ...donor,
       vehicleId: spec.id,
       category: spec.category,
-      // Donor deformable panels are hidden; GLB panels do not deform.
-      deformableParts: [],
+      deformableParts: glbDeformableParts(glbBodyMeshes, donor.bodyRoot),
       dynamicLoad: {
         cargoCrates: [],
         passengerMeshes: [],

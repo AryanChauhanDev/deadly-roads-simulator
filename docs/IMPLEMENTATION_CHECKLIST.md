@@ -238,3 +238,41 @@ Existing: 2 hand-built (truck, bus) and 150 catalogue vehicles = 30 archetypes x
 Keeping every existing vehicle gives about 310, not 300. Section 63 §3 requires approval before removing or
 reclassifying. Separately, how many of the five variants per archetype count as distinct under §5 is not audited;
 it may be far fewer than 150, which would raise the number to build.
+
+## Sections 66, 67, 69 — caching, engine, platforms (registered 2026-12-26)
+
+Only the caching audit is done. Nothing else below is implemented or measured under these sections yet. Full text in
+`MASTER_REQUIREMENTS_SECTION_66.md`, `_67.md`, `_69.md`. Order set by the owner: Stage A physics, then notice before the environment stage; caching fixes go into the Phase 2 architecture.
+
+- [x] R66-01 Audit existing caching: `ENGINEERING_AUDIT.md`, caching audit. By reading code and build; measurements are R66-08
+- [ ] R66-02..07 Asset caching, on-demand loading, offline packages, storage controls, safe updates, save protection
+- [ ] R66-08 Before and after measurements on real browsers
+- [ ] R67-01 Audit existing rendering, CPU and memory optimisations
+- [ ] R67-02..05 GPU, CPU/memory, browser features, graphics presets, each benchmarked separately
+- [ ] R69-01 Capability detection and graceful fallbacks
+- [ ] R69-02 Playwright Chromium, Firefox and WebKit runs
+- [ ] R69-03 Real Windows, Mac, Android, iPhone and iPad hardware (needs the owner's devices)
+- [ ] R69-04 Compatibility matrix, feature support, device profiles and test report documents
+
+- [ ] R66-A Versioned model files (DR-155)
+- [ ] R66-B On-demand caching of textures, thumbnails and other assets (DR-156)
+- [ ] R66-C Updates that never remove files in use, several tabs, interrupted updates (DR-157)
+- [ ] R66-D One copy of the physics file, bytes measured (DR-158)
+- [ ] R66-E Storage and downloads screen
+- [ ] R66-F Validated save export and import, corrupted and incompatible files, rollback
+- [ ] R66-G Tests: cold, cached, offline, interrupted, update while driving, tabs, full storage, browsers
+
+## Sections 64, 65, 68 (registered 2026-12-26)
+
+- Section 64, AI orchestration: suspended by the owner. Claude Code only; no Codex, workflows or Ultracode without authorization for the task.
+- [ ] R65-01 Graphify knowledge graph kept up to date. No graph exists in this repository and the tool is not installed; installing it needs the owner's approval
+- [ ] R68-01 Evaluate SIMD, SharedArrayBuffer and threaded physics; check hosting before cross-origin isolation
+- [ ] R68-02 Frame pacing, input latency, GPU-driven rendering, hierarchical LOD, mip streaming, progressive loading
+- [ ] R68-03 CDN, Brotli, HTTP/3 (depends on hosting)
+- [ ] R68-04 Background tabs, memory budget, device detection, adaptive audio
+- [ ] R68-05 WebTransport and WebRTC evaluation for later multiplayer
+- [ ] R68-06 Automated performance regression tests
+
+## Section 70 — parallel development (registered 2026-12-26)
+
+Full text: `MASTER_REQUIREMENTS_SECTION_70.md`. It allows Dynamic Workflows and Ultracode for suitable work; Codex stays suspended. Tasks, owners and blockers: `DEVELOPMENT_QUEUE.md`.

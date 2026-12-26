@@ -313,4 +313,41 @@ describe('v0.9.13 AI grounding & real-life traffic passing', () => {
 
     traffic.dispose();
   });
+
+  it('drives past a villager who stands off the road further round a bend', () => {
+    const roadGraph = createHimalayanRoadGraphSampler();
+    const traffic = new TrafficAISystem({ scene: null, roadGraph, agentCount: 1 });
+    const agent = (traffic as unknown as { agents: {
+      segmentId: string; sNorm: number; direction: 1 | -1; speedMs: number; lateralOffsetM: number;
+      worldPos: { x: number; y: number; z: number }; forward: { x: number; y: number; z: number };
+    }[] }).agents[0];
+    const here = roadGraph.sampleSegment('seg-main-03', 0.986);
+    Object.assign(agent, {
+      segmentId: 'seg-main-03', sNorm: 0.986, direction: 1, speedMs: 0, lateralOffsetM: -1.2,
+      worldPos: {
+        x: here.worldPos.x - here.right.x * 1.2, y: here.worldPos.y, z: here.worldPos.z - here.right.z * 1.2,
+      },
+      forward: { ...here.tangent },
+    });
+
+    // Above main-03's top junction: well clear of the road where they stand,
+    // though a straight line along the road at the vehicle would put them in it.
+    const there = roadGraph.sampleSegment('seg-main-03', 0.994);
+    const clear = -3.78;
+    expect(Math.abs(clear)).toBeGreaterThan(there.widthM / 2 + ROADSIDE_CLEAR_M);
+    const villager = {
+      x: there.worldPos.x + there.right.x * clear,
+      y: there.worldPos.y,
+      z: there.worldPos.z + there.right.z * clear,
+    };
+    const behind = roadGraph.sampleSegment('seg-main-03', 0.9);
+    const player = {
+      worldPos: behind.worldPos, speedMs: 0, segmentId: 'seg-main-03', sNorm: 0.9,
+      direction: 1 as const, lateralOffsetM: 0, inPassingBay: false, lengthM: 8.2, widthM: 2.5,
+    };
+    for (let i = 0; i < 90; i++) traffic.update(1 / 30, player, clearWeather(), [], [villager]);
+
+    expect(traffic.getSnapshots()[0].speedKmh).toBeGreaterThan(5);
+    traffic.dispose();
+  });
 });

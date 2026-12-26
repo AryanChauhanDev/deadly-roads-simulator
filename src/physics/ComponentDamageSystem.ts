@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { IPhysicsCollisionEvent } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
+import { PhysicsMotionType, type IPhysicsCollisionEvent } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import type { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { EventBus } from '../engine/EventBus.ts';
@@ -79,19 +79,49 @@ export interface ImpactRecord {
 
 const MAX_STORED_DEFORM_HITS = 64;
 
+/** One crash reaches us as several contact points over a few physics steps: gather them this long. */
+const IMPACT_WINDOW_S = 0.05;
+/** Change of speed (m/s) a body takes without a mark. */
+const HARMLESS_DELTA_V_MS = 0.25;
+/** Change of speed (m/s) at which a part is wrecked; crash energy, so damage, grows with its square. */
+export const WRECK_DELTA_V_MS = 5.5;
+/** Body on rock: friction work done while sliding tears panels too. */
+const BODY_FRICTION = 0.5;
+const GRAVITY_MS2 = 9.81;
+
+interface PendingImpact {
+  ageS: number;
+  /** Net push in the current physics step: opposite pushes from two sides cancel. */
+  step: Vector3;
+  /** Net push over the window, without the part that only carries weight. */
+  impulse: Vector3;
+  /** Speed along the surface just before the strongest contact (m/s). */
+  slideMs: number;
+  /** 1 / mass of what was hit; 0 for the ground, walls and anything that does not give way. */
+  otherInverseMass: number;
+  /** The strongest contact, which places the damage. */
+  strongest: number;
+  worldPos: Vec3;
+  localPos: Vec3;
+  localNormal: Vec3;
+  otherTag: string;
+}
+
 export class ComponentDamageSystem {
   private readonly spec: VehicleSpec;
   private readonly eventBus?: EventBus;
   private state: VehicleDamageState;
   private collisionObserver: Observer<IPhysicsCollisionEvent> | null = null;
   private attachedBody: PhysicsBody | null = null;
-  private lastImpactTimestampS = -10;
+  private pending: PendingImpact | null = null;
   private simTimeS = 0;
   private internalDamage = INTERNAL_DAMAGE_ENABLED;
   public readonly tyres: TyreSystem;
   private totalMassKg: number;
   private onDeformCallback?: (localPos: Vec3, localNormal: Vec3, impulse: number, windshieldHealth: number) => void;
 
+  /** Velocity going into the current physics step, before a contact changes it. */
+  private readonly approachVelocity = new Vector3();
   private readonly tmpInvQuat = new Quaternion();
   private readonly tmpVec = new Vector3();
 
@@ -175,7 +205,7 @@ export class ComponentDamageSystem {
     const observable = body.getCollisionObservable();
     this.collisionObserver = observable.add((ev) => {
       const impulse = Math.abs(ev.impulse || 0);
-      if (impulse < 850) return;
+      if (impulse <= 0) return;
 
       const node = body.transformNode;
       const worldPoint = ev.point ?? node.position;
@@ -198,13 +228,32 @@ export class ComponentDamageSystem {
       }
 
       const otherName = ev.collidedAgainst?.transformNode?.name || 'terrain';
-      this.processImpact(
-        { x: worldPoint.x, y: worldPoint.y, z: worldPoint.z },
-        { x: localPosVec.x, y: localPosVec.y, z: localPosVec.z },
-        { x: localNormVec.x, y: localNormVec.y, z: localNormVec.z },
-        impulse,
-        otherName,
-      );
+      const hit = (this.pending ??= {
+        ageS: 0,
+        step: Vector3.Zero(),
+        impulse: Vector3.Zero(),
+        slideMs: 0,
+        otherInverseMass: 0,
+        strongest: -1,
+        worldPos: { x: 0, y: 0, z: 0 },
+        localPos: { x: 0, y: 0, z: 0 },
+        localNormal: { x: 0, y: 0, z: 0 },
+        otherTag: otherName,
+      });
+      worldNormal.scaleAndAddToRef(impulse, hit.step);
+      if (impulse > hit.strongest) {
+        hit.strongest = impulse;
+        const v = this.approachVelocity;
+        const into = Vector3.Dot(v, worldNormal);
+        const other = ev.collidedAgainst;
+        const otherMass = other?.getMotionType() === PhysicsMotionType.DYNAMIC ? other.getMassProperties().mass ?? 0 : 0;
+        hit.otherInverseMass = otherMass > 0 ? 1 / otherMass : 0;
+        hit.slideMs = Math.sqrt(Math.max(0, v.lengthSquared() - into * into));
+        hit.worldPos = { x: worldPoint.x, y: worldPoint.y, z: worldPoint.z };
+        hit.localPos = { x: localPosVec.x, y: localPosVec.y, z: localPosVec.z };
+        hit.localNormal = { x: localNormVec.x, y: localNormVec.y, z: localNormVec.z };
+        hit.otherTag = otherName;
+      }
     });
   }
 
@@ -214,12 +263,30 @@ export class ComponentDamageSystem {
     }
     this.collisionObserver = null;
     this.attachedBody = null;
+    this.pending = null;
   }
 
   public stepClock(dt: number, brakeHeatPct: number, airPressurePsi: number): void {
     this.simTimeS += Math.max(0, dt);
+    this.settleImpact(Math.max(0, dt));
+    if (this.attachedBody) this.approachVelocity.copyFrom(this.attachedBody.getLinearVelocity());
     this.state.brakeHeatPct = clamp(brakeHeatPct, 0, 100);
     this.state.airPressurePsi = clamp(airPressurePsi, 0, this.spec.airTankCapacityPsi);
+  }
+
+  /** Turns the contacts gathered so far into one impact once their window has passed. */
+  private settleImpact(dt: number): void {
+    const hit = this.pending;
+    if (!hit) return;
+    // Leaning or resting on something carries weight; that is not a crash.
+    const push = hit.step.length();
+    const crash = push - this.totalMassKg * GRAVITY_MS2 * dt;
+    if (crash > 0) hit.step.scaleAndAddToRef(crash / push, hit.impulse);
+    hit.step.setAll(0);
+    hit.ageS += dt;
+    if (hit.ageS < IMPACT_WINDOW_S) return;
+    this.pending = null;
+    this.processImpact(hit.worldPos, hit.localPos, hit.localNormal, hit.impulse.length(), hit.otherTag, hit.slideMs, hit.otherInverseMass);
   }
 
   public processImpact(
@@ -228,16 +295,23 @@ export class ComponentDamageSystem {
     localNormal: Vec3,
     impulse: number,
     otherTag = 'terrain',
+    slideMs = 0,
+    otherInverseMass = 0,
   ): ImpactRecord | null {
-    if (impulse < 850) return null;
-    if (this.simTimeS - this.lastImpactTimestampS < 0.08) {
-      return null;
-    }
-    this.lastImpactTimestampS = this.simTimeS;
-
-    // Normalize impact severity by vehicle mass and impulse magnitude
-    const deltaV = impulse / Math.max(4000, this.totalMassKg);
-    const severity = clamp(Math.max((impulse - 800) / 36000, deltaV / 5.5), 0.02, 0.72);
+    const push = Math.max(0, impulse);
+    const deltaV = push / this.totalMassKg;
+    // What the bodywork absorbs: the motion the push takes out of both bodies (a loaded truck
+    // brings more, a boulder brings its own) and the sliding that friction takes out.
+    const slowed = Math.min(slideMs, BODY_FRICTION * deltaV);
+    const absorbedTwice = push ** 2 * (1 / this.totalMassKg + otherInverseMass)
+      + this.totalMassKg * slowed * (2 * slideMs - slowed);
+    // Per kg of the empty vehicle: a heavier vehicle is built stronger, its load adds no strength.
+    const energy = absorbedTwice / this.spec.curbWeightKg;
+    if (energy < HARMLESS_DELTA_V_MS ** 2) return null;
+    const severity = Math.min(0.72, energy / WRECK_DELTA_V_MS ** 2);
+    const crashMs = Math.sqrt(energy);
+    // Dents are saved on the scale VehicleDeformationSystem reads: 120 is none, 2920 the deepest.
+    const dentImpulse = 120 + 2800 * Math.min(1, crashMs / WRECK_DELTA_V_MS);
     // M5: impacts only ever damage outer/visual components. Deform hits
     // (dents, cracked glass) below still record for the visual system.
     const affected = this.mapImpactToComponents(localPos).filter(
@@ -260,13 +334,13 @@ export class ComponentDamageSystem {
     this.state.deformHits.push({
       localPos: { ...localPos },
       localNormal: { ...localNormal },
-      impulse,
+      impulse: dentImpulse,
     });
 
     this.onDeformCallback?.(
       localPos,
       localNormal,
-      impulse,
+      dentImpulse,
       this.state.components.windshield,
     );
 
@@ -275,6 +349,8 @@ export class ComponentDamageSystem {
       localPos: { ...localPos },
       localNormal: { ...localNormal },
       impulse,
+      deltaVMs: deltaV,
+      crashMs,
       otherTag,
     });
 

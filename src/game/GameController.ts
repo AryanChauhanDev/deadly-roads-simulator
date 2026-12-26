@@ -1,5 +1,7 @@
 import type { BootStage } from './bootStages.ts';
 import { dragOrbit, stepOrbitSpin } from './orbitCamera.ts';
+import { collisionFeedback } from './collisionFeedback.ts';
+import { forwardNowToRef } from './simHeading.ts';
 import { RECOVERY_DIALOG_ENABLED } from './featureFlags.ts';
 import { computeCameraShakeM } from './cameraShake.ts';
 import { resolveArrivalPose } from './regionTransition.ts';
@@ -353,7 +355,6 @@ export class GameController {
   private readonly camDesiredLook = new Vector3();
   private readonly simSkyFollowPos = new Vector3();
   private readonly simForwardVec = new Vector3();
-  private readonly simUnitForward = new Vector3(0, 0, 1);
   // Shadow-caster registry + static-mesh freezing (see
   // updateShadowAndStaticRegistry). Player casters are registered at spawn;
   // world/AI/prop casters are distance-gated and budget-capped per preset.
@@ -686,12 +687,10 @@ export class GameController {
 
       this.unsubs.push(
         this.eventBus.on('vehicle:collision', (ev) => {
-          this.lastCollisionImpulse = Math.max(this.lastCollisionImpulse, ev.impulse);
-          this.camImpactShake = Math.min(1, Math.max(this.camImpactShake, ev.impulse / 2600));
-          const norm = Math.min(1, ev.impulse / 2200);
-          if (norm > 0.08) {
-            this.audio.triggerImpact(norm);
-          }
+          const felt = collisionFeedback(ev);
+          this.lastCollisionImpulse = Math.max(this.lastCollisionImpulse, felt.cargoImpulse);
+          this.camImpactShake = Math.max(this.camImpactShake, felt.shake);
+          if (felt.loudness > 0.08) this.audio.triggerImpact(felt.loudness);
         }),
         this.eventBus.on('rockfall:triggered', () => {
           this.audio.triggerRockfallRumble(2.4);
@@ -1288,11 +1287,7 @@ export class GameController {
     // same-direction player) and merely driving through a bay zone counted
     // as "yielded".
     if (visualTick) {
-      Vector3.TransformNormalToRef(
-        this.simUnitForward,
-        this.vehicleBundle.chassisRoot.getWorldMatrix(),
-        this.simForwardVec,
-      );
+      forwardNowToRef(this.vehicleBundle.chassisRoot, this.simForwardVec);
       const headingDotTangent =
         this.simForwardVec.x * roadSample.tangent.x +
         this.simForwardVec.y * roadSample.tangent.y +
@@ -1336,11 +1331,7 @@ export class GameController {
       preDisaster?.rumbleAmp ?? 0,
     );
     if (this.drivingFun && this.tacticalHazards) {
-      Vector3.TransformNormalToRef(
-        this.simUnitForward,
-        this.vehicleBundle.chassisRoot.getWorldMatrix(),
-        this.simForwardVec,
-      );
+      forwardNowToRef(this.vehicleBundle.chassisRoot, this.simForwardVec);
       const fwdDir = { x: this.simForwardVec.x, y: this.simForwardVec.y, z: this.simForwardVec.z };
       const anchor = this.tacticalHazards.findBestWinchAnchor(newWorldPos, fwdDir, 28);
       const funRes = this.drivingFun.update({
@@ -1382,11 +1373,7 @@ export class GameController {
 
     // 5c. v0.9.12 Dynamic 3D Mountain Disaster Director
     if (this.disasterDirector) {
-      Vector3.TransformNormalToRef(
-        this.simUnitForward,
-        this.vehicleBundle.chassisRoot.getWorldMatrix(),
-        this.simForwardVec,
-      );
+      forwardNowToRef(this.vehicleBundle.chassisRoot, this.simForwardVec);
       const fwdDir = { x: this.simForwardVec.x, y: this.simForwardVec.y, z: this.simForwardVec.z };
       const disasterRes = this.disasterDirector.update({
         dt,
@@ -3391,11 +3378,7 @@ export class GameController {
     if (!this.disasterDirector || !this.vehiclePhysics) return;
     const worldPos = this.vehiclePhysics.getWorldPosition(this.originManager.getOriginOffset());
     if (this.vehicleBundle) {
-      Vector3.TransformNormalToRef(
-        this.simUnitForward,
-        this.vehicleBundle.chassisRoot.getWorldMatrix(),
-        this.simForwardVec,
-      );
+      forwardNowToRef(this.vehicleBundle.chassisRoot, this.simForwardVec);
     } else {
       this.simForwardVec.set(0, 0, 1);
     }

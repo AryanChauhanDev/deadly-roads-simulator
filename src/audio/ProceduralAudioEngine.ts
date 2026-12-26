@@ -216,6 +216,7 @@ export class ProceduralAudioEngine {
   private prevAirPsi = 120;
   private lastHissAtMs = 0;
   private lastImpactAtMs = 0;
+  private lastImpactLoudness = 0;
   private lastRockfallAtMs = 0;
   private lastFlutterAtMs = 0;
   private lastClatterAtMs = 0;
@@ -1414,10 +1415,12 @@ export class ProceduralAudioEngine {
   public triggerImpact(impulseNorm = 0.6): void {
     if (!this.ctx || !this.initialized || !this.noiseBuffer || !this.dryBus) return;
     const perfNow = performance.now();
-    if (perfNow - this.lastImpactAtMs < 110) return;
-    this.lastImpactAtMs = perfNow;
-
     const intensity = clamp(impulseNorm, 0.15, 1.0);
+    // One crash is one sound, unless a clearly harder hit follows the scrape that began it.
+    if (perfNow - this.lastImpactAtMs < 110 && intensity < this.lastImpactLoudness * 1.3) return;
+    this.lastImpactAtMs = perfNow;
+    this.lastImpactLoudness = intensity;
+
     const now = this.ctx.currentTime;
 
     const thud = this.ctx.createOscillator();

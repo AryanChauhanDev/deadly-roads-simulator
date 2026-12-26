@@ -10,6 +10,7 @@ import { PhysicsMotionType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlug
 import { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
 import '@babylonjs/core/Physics/v2/physicsEngineComponent';
 import { PhysicsShapeBox, PhysicsShapeConvexHull, type PhysicsShape } from '@babylonjs/core/Physics/v2/physicsShape';
+import { driveAnimatedBody } from '../physics/animatedBody.ts';
 import type { Scene } from '@babylonjs/core/scene';
 import type { EventBus } from '../engine/EventBus.ts';
 import aiConfigJson from '../schemas/data/ai_config.json' with { type: 'json' };
@@ -732,8 +733,8 @@ export class WeatherAndDisasterSystem {
           if (boulder.body && boulder.mesh) {
             if (boulder.body.getMotionType() !== PhysicsMotionType.ANIMATED)
               boulder.body.setMotionType(PhysicsMotionType.ANIMATED);
-            boulder.body.setTargetTransform(new Vector3(pos.x,pos.y,pos.z),
-              boulder.mesh.rotationQuaternion ?? Quaternion.Identity());
+            driveAnimatedBody(boulder.body, new Vector3(pos.x,pos.y,pos.z),
+              boulder.mesh.rotationQuaternion ?? Quaternion.Identity(), safeDt);
           } else {
             zone.boulderPositions[index] = step.target;
             boulder.mesh?.position.set(pos.x,pos.y,pos.z);

@@ -16,6 +16,7 @@ import {
   type WildlifeSpecies,
   type WildlifeState,
 } from '../schemas/index.ts';
+import { roadEdgeM } from './PassingBayNegotiator.ts';
 import { AIMeshFactory, type ArticulatedCreatureBundle } from './AIMeshFactory.ts';
 
 export type GroundHeightFieldFn = (x: number, z: number) => number;
@@ -147,7 +148,7 @@ export class PedestrianAndWildlifeAI {
   private wayOffRoad(x: number, y: number, z: number, home: Vec3): Vec3 | null {
     const s = this.roadGraph.findClosestSample({ x, y, z });
     const lat = (x - s.worldPos.x) * s.right.x + (z - s.worldPos.z) * s.right.z;
-    if (Math.abs(lat) >= s.widthM * 0.5 + ROADSIDE_CLEAR_M + 0.1) return null;
+    if (Math.abs(lat) >= roadEdgeM(s, lat) + ROADSIDE_CLEAR_M + 0.1) return null;
     const homeLat = (home.x - s.worldPos.x) * s.right.x + (home.z - s.worldPos.z) * s.right.z;
     const side = Math.sign(homeLat) || 1;
     return { x: s.right.x * side, y: 0, z: s.right.z * side };
@@ -163,7 +164,7 @@ export class PedestrianAndWildlifeAI {
         const dz = p.homePos.z - sample.worldPos.z;
         const lat = dx * sample.right.x + dz * sample.right.z;
         if (Math.sign(lat) !== safeSide) {
-          const offset = safeSide * (sample.widthM * 0.5 + 1.5);
+          const offset = safeSide * (roadEdgeM(sample, safeSide) + 1.5);
           p.homePos.x = sample.worldPos.x + sample.right.x * offset;
           p.homePos.z = sample.worldPos.z + sample.right.z * offset;
           p.worldPos.x = p.homePos.x;
@@ -199,7 +200,6 @@ export class PedestrianAndWildlifeAI {
         : sample.cliffSide === 'right'
           ? [-1]
           : [-1, 1];
-    const halfW = sample.widthM * 0.5;
     const offsets = species === 'yak' ? [2.6, 4.0, 5.5, 1.8] : [2.4, 3.8, 5.2, 6.8, 1.6];
 
     let bestPos: Vec3 | null = null;
@@ -208,7 +208,7 @@ export class PedestrianAndWildlifeAI {
 
     for (const sign of preferredSigns) {
       for (const extra of offsets) {
-        const dist = halfW + extra;
+        const dist = roadEdgeM(sample, sign) + extra;
         const x = sample.worldPos.x + sample.right.x * sign * dist;
         const z = sample.worldPos.z + sample.right.z * sign * dist;
         const y = this.sampleGroundY(x, z, sample.worldPos.y);
@@ -229,7 +229,7 @@ export class PedestrianAndWildlifeAI {
     if (!bestPos || !bestDir) {
       // Safe fallback right on the inner road shoulder terrace, exactly terrain-grounded.
       const sign = preferredSigns[0];
-      const dist = halfW + 1.15;
+      const dist = roadEdgeM(sample, sign) + 1.15;
       const x = sample.worldPos.x + sample.right.x * sign * dist;
       const z = sample.worldPos.z + sample.right.z * sign * dist;
       bestPos = { x, y: this.sampleGroundY(x, z, sample.worldPos.y), z };
@@ -475,7 +475,7 @@ export class PedestrianAndWildlifeAI {
         const id = `ped-${String(counter).padStart(2, '0')}`;
         const sideSign = sample.cliffSide === 'left' ? 1 : sample.cliffSide === 'right' ? -1 : (i % 2 === 0 ? -1 : 1);
         // Place along safe village road shoulders (wall/flat side, never hanging off cliff)
-        const latOffset = sideSign * (sample.widthM * 0.5 + 1.5 + (i % 2) * 0.6);
+        const latOffset = sideSign * (roadEdgeM(sample, sideSign) + 1.5 + (i % 2) * 0.6);
         const alongOffset = (i - (perVillage - 1) * 0.5) * 4.5;
         const px = node.position.x + sample.right.x * latOffset + sample.tangent.x * alongOffset;
         const pz = node.position.z + sample.right.z * latOffset + sample.tangent.z * alongOffset;

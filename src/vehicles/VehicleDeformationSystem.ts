@@ -1,6 +1,7 @@
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Vec3, VehicleDeformHit } from '../schemas/index.ts';
+import { bendNormals, PanelDents } from './PanelDents.ts';
 import type { DeformablePart, VehicleMeshBundle } from './VehicleMeshTypes.ts';
 
 function clamp(v: number, min: number, max: number): number {
@@ -10,10 +11,14 @@ function clamp(v: number, min: number, max: number): number {
 export class VehicleDeformationSystem {
   private readonly bundle: VehicleMeshBundle;
   private readonly workingBuffers = new Map<string, Float32Array>();
+  private readonly madeNormals = new Map<string, Float32Array>();
+  /** Built at the first hit: most drives end without one. */
+  private readonly panels = new Map<DeformablePart, PanelDents>();
 
   constructor(bundle: VehicleMeshBundle) {
     this.bundle = bundle;
     for (const part of bundle.deformableParts) {
+      if (part.modelBodyRoot) continue;
       this.workingBuffers.set(part.id, new Float32Array(part.originalPositions));
     }
   }
@@ -27,18 +32,24 @@ export class VehicleDeformationSystem {
     const effectiveImpulse = Math.max(0, impulse);
     if (effectiveImpulse >= 120) {
       const normLen = Math.hypot(localNormal.x, localNormal.y, localNormal.z);
-      const nx = normLen > 1e-5 ? localNormal.x / normLen : 0;
-      const ny = normLen > 1e-5 ? localNormal.y / normLen : 0;
-      const nz = normLen > 1e-5 ? localNormal.z / normLen : -1;
+      // Physics may report the contact from either body; metal is always pushed in.
+      const inward = localNormal.x * localPos.x + localNormal.z * localPos.z > 0 ? -1 : 1;
+      const nx = normLen > 1e-5 ? inward * localNormal.x / normLen : 0;
+      const ny = normLen > 1e-5 ? inward * localNormal.y / normLen : 0;
+      const nz = normLen > 1e-5 ? inward * localNormal.z / normLen : -1;
 
       const intensity = clamp((effectiveImpulse - 120) / 2800, 0.04, 1.0);
       const deformRadius = 0.75 + intensity * 1.15;
-      const maxDentM = 0.04 + intensity * 0.24;
+      const maxDentM = intensity * 0.28;
 
       const impactVec = new Vector3(localPos.x, localPos.y, localPos.z);
 
       for (const part of this.bundle.deformableParts) {
-        this.deformPart(part, impactVec, nx, ny, nz, deformRadius, maxDentM, intensity);
+        if (part.modelBodyRoot) {
+          let panel = this.panels.get(part);
+          if (!panel) this.panels.set(part, (panel = new PanelDents(part.mesh, part.modelBodyRoot)));
+          panel.dent(impactVec, new Vector3(nx, ny, nz), deformRadius, maxDentM * (0.65 + 0.55 * part.bendSensitivity));
+        } else this.deformPart(part, impactVec, nx, ny, nz, deformRadius, maxDentM, intensity);
       }
     }
 
@@ -70,6 +81,7 @@ export class VehicleDeformationSystem {
       return;
     }
 
+    const before = Float32Array.from(work);
     let modified = false;
     const radiusSq = deformRadius * deformRadius;
 
@@ -109,6 +121,12 @@ export class VehicleDeformationSystem {
 
     if (modified) {
       part.mesh.updateVerticesData(VertexBuffer.PositionKind, work, true);
+      const normals = part.mesh.getVerticesData(VertexBuffer.NormalKind);
+      const indices = part.mesh.getIndices();
+      if (normals && indices) {
+        if (!this.madeNormals.has(part.id)) this.madeNormals.set(part.id, new Float32Array(normals));
+        part.mesh.setVerticesData(VertexBuffer.NormalKind, bendNormals(before, work, indices, normals), true);
+      }
 
       // Bend/tilt bumpers, mirrors, snorkel, exhausts proportionally
       if (part.bendSensitivity >= 0.35) {
@@ -199,11 +217,17 @@ export class VehicleDeformationSystem {
 
   public resetDeformation(): void {
     for (const part of this.bundle.deformableParts) {
+      if (part.modelBodyRoot) {
+        this.panels.get(part)?.reset();
+        continue;
+      }
       const work = this.workingBuffers.get(part.id);
       if (work) {
         work.set(part.originalPositions);
         part.mesh.updateVerticesData(VertexBuffer.PositionKind, work, true);
       }
+      const normals = this.madeNormals.get(part.id);
+      if (normals) part.mesh.setVerticesData(VertexBuffer.NormalKind, new Float32Array(normals), true);
       part.mesh.position.copyFrom(part.originalLocalPos);
       part.mesh.rotation.copyFrom(part.originalLocalRot);
     }

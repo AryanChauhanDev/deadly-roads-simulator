@@ -1,6 +1,6 @@
 import { boxOverlapM, type FlatBox } from './boxOverlap.ts';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { PhysicsMotionType, PhysicsPrestepType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
+import { PhysicsMotionType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody';
 import '@babylonjs/core/Physics/v2/physicsEngineComponent';
 import { PhysicsShapeBox } from '@babylonjs/core/Physics/v2/physicsShape';
@@ -45,6 +45,7 @@ import {
   type AiGlbAdapter,
   type AiGlbSwapStats,
 } from './AiGlbAdapter.ts';
+import { driveAnimatedBody, placeAnimatedBody } from '../physics/animatedBody.ts';
 import { ROADSIDE_CLEAR_M } from './PedestrianAndWildlifeAI.ts';
 import {
   PLAYER_YIELD_LATERAL_M,
@@ -53,6 +54,7 @@ import {
   computeFollowSpeedMs,
   keepLeftOffsetM,
   maxSafeLateralOffsetM,
+  roadEdgeM,
   wallSignFor,
   signedSegmentDistanceM,
   type NegotiableAgentState,
@@ -185,7 +187,7 @@ type SavedPose = Pick<
 /** Bodies this close count as touching for an impact. */
 const CONTACT_MARGIN_M = 0.12;
 /** Two bodies already rubbing side by side may slide past each other this deep, not lock. */
-const SCRAPE_M = 0.04;
+const SCRAPE_M = 0.02;
 
 const DEFAULT_AI_CONFIG = aiConfigJson as AIConfigSpec;
 
@@ -436,6 +438,7 @@ export class TrafficAISystem implements IAICollisionProbe {
         const cliffCheck = computeCliffEdgeDistM({
           lateralOffsetM: agent.lateralOffsetM,
           roadWidthM: sample.widthM,
+          shelfOffsetM: sample.shelfOffsetM,
           cliffSide: sample.cliffSide,
         });
         if (shouldTriggerCliffTumble(cliffCheck.cliffEdgeDistM)) {
@@ -472,7 +475,7 @@ export class TrafficAISystem implements IAICollisionProbe {
         }
 
         // Wall side: stop at the wall, never clip into the mountain.
-        const wallLimit = sample.widthM * 0.5 + 0.55;
+        const wallLimit = roadEdgeM(sample, agent.lateralOffsetM) + 0.55;
         const onCliffSide =
           sample.cliffSide === 'both' ||
           (sample.cliffSide === 'right' && agent.lateralOffsetM > 0) ||
@@ -616,10 +619,13 @@ export class TrafficAISystem implements IAICollisionProbe {
           if (Math.abs(dy) > 2.2) continue;
           const d = Math.hypot(dx, dz);
           if (d < 28 && d > 0.01) {
+            // Measured where the creature stands: on a bend, this vehicle's own
+            // cross-section would put a roadside villager in the lane for good.
+            const there = this.roadGraph.findClosestSample(hz);
             const roadLat =
-              (hz.x - sample.worldPos.x) * sample.right.x +
-              (hz.z - sample.worldPos.z) * sample.right.z;
-            if (Math.abs(roadLat) > sample.widthM * 0.5 + ROADSIDE_CLEAR_M) continue;
+              (hz.x - there.worldPos.x) * there.right.x +
+              (hz.z - there.worldPos.z) * there.right.z;
+            if (Math.abs(roadLat) > roadEdgeM(there, roadLat) + ROADSIDE_CLEAR_M) continue;
             const aheadDot = (dx * agent.forward.x + dz * agent.forward.z) / d;
             if (aheadDot > 0.62) {
               const cap = d < 11 ? 0 : Math.min(targetSpeedMs, 1.4 + (d - 11) * 0.24);
@@ -654,7 +660,7 @@ export class TrafficAISystem implements IAICollisionProbe {
 
       // Keep-left cruising line (India) instead of dead-centre of the single lane
       if (agent.state === 'cruising' && targetLat === 0) {
-        targetLat = keepLeftOffsetM(agent.direction, sample.widthM, agent.widthM);
+        targetLat = keepLeftOffsetM(agent.direction, sample.widthM, agent.widthM, sample.shelfOffsetM);
       }
 
       // Prevent reversing AI from backing into another vehicle behind it
@@ -674,7 +680,7 @@ export class TrafficAISystem implements IAICollisionProbe {
           if (behindPeer.agent.state === 'waiting_in_bay' || behindPeer.agent.tuckedIn) {
             const wall = wallSignFor(sample.cliffSide);
             targetLat = wall * maxSafeLateralOffsetM({
-              roadWidthM: sample.widthM, vehicleWidthM: agent.widthM, sideSign: wall, cliffSide: sample.cliffSide,
+              roadWidthM: sample.widthM, shelfOffsetM: sample.shelfOffsetM, vehicleWidthM: agent.widthM, sideSign: wall, cliffSide: sample.cliffSide,
             });
             const roomM = Math.abs(behindPeer.gapAheadM) - (agent.lengthM + behindPeer.agent.lengthM) * 0.5 - 1.5;
             tuckedIn = Math.abs(targetLat - agent.lateralOffsetM) < 0.15;
@@ -789,25 +795,6 @@ export class TrafficAISystem implements IAICollisionProbe {
         agent.steerAngleRad *= Math.exp(-3.5 * safeDt);
       }
 
-      // Keep non-pushed cruising/passing AI tires firmly on the road shelf (never overhanging cliff abyss).
-      if (Math.abs(agent.pushLatVelMs) <= 0.05) {
-        const halfRoad = sample.widthM * 0.5;
-        const halfVeh = agent.widthM * 0.5;
-        if (sample.cliffSide === 'right') {
-          const maxValleyLat = Math.max(0, halfRoad - halfVeh + 0.08);
-          if (agent.lateralOffsetM > maxValleyLat) {
-            agent.lateralOffsetM = maxValleyLat;
-            agent.headingYawRad = Math.min(0, agent.headingYawRad);
-          }
-        } else if (sample.cliffSide === 'left') {
-          const maxValleyLat = Math.max(0, halfRoad - halfVeh + 0.08);
-          if (agent.lateralOffsetM < -maxValleyLat) {
-            agent.lateralOffsetM = -maxValleyLat;
-            agent.headingYawRad = Math.max(0, agent.headingYawRad);
-          }
-        }
-      }
-
       // Advance along spline (positive = travel direction, negative = smooth spline reversing)
       const deltaMeters = (agent.speedMs + agent.pushLongVelMs) * safeDt;
       this.advanceAgentAlongRoute(agent, deltaMeters);
@@ -815,6 +802,24 @@ export class TrafficAISystem implements IAICollisionProbe {
       // Update world pose, mesh, lights, and Havok ANIMATED body
       const updatedSample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
       agent.lastClosestSample = updatedSample;
+      // Keep non-pushed cruising/passing AI tires firmly on the road shelf (never overhanging cliff abyss),
+      // measured where it now is: the next road can be narrower than the last.
+      if (Math.abs(agent.pushLatVelMs) <= 0.05) {
+        const halfVeh = agent.widthM * 0.5;
+        if (updatedSample.cliffSide === 'right') {
+          const maxValleyLat = Math.max(0, roadEdgeM(updatedSample, 1) - halfVeh + 0.08);
+          if (agent.lateralOffsetM > maxValleyLat) {
+            agent.lateralOffsetM = maxValleyLat;
+            agent.headingYawRad = Math.min(0, agent.headingYawRad);
+          }
+        } else if (updatedSample.cliffSide === 'left') {
+          const maxValleyLat = Math.max(0, roadEdgeM(updatedSample, -1) - halfVeh + 0.08);
+          if (agent.lateralOffsetM < -maxValleyLat) {
+            agent.lateralOffsetM = -maxValleyLat;
+            agent.headingYawRad = Math.max(0, agent.headingYawRad);
+          }
+        }
+      }
       this.updatePose(agent, false, distToPlayerM);
       if (before) this.stopAtPlayer(agent, before, playerBox);
       this.applyPose(agent, false);
@@ -975,8 +980,6 @@ export class TrafficAISystem implements IAICollisionProbe {
             this.scene,
           );
           physicsBody.shape = shape;
-          physicsBody.disablePreStep = false;
-          physicsBody.setPrestepType(PhysicsPrestepType.ACTION);
           physicsBodyId = `havok-${id}`;
         }
       }
@@ -1510,6 +1513,7 @@ export class TrafficAISystem implements IAICollisionProbe {
     const projectedCliff = computeCliffEdgeDistM({
       lateralOffsetM: agent.lateralOffsetM + agent.pushLatVelMs * 0.8,
       roadWidthM: sample.widthM,
+      shelfOffsetM: sample.shelfOffsetM,
       cliffSide: sample.cliffSide,
     });
     this.onPlayerImpact?.({
@@ -1645,7 +1649,7 @@ export class TrafficAISystem implements IAICollisionProbe {
     const sample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
     agent.lastClosestSample = sample;
     agent.smoothedGroundY = sample.worldPos.y;
-    agent.lateralOffsetM = keepLeftOffsetM(dir, sample.widthM, agent.widthM);
+    agent.lateralOffsetM = keepLeftOffsetM(dir, sample.widthM, agent.widthM, sample.shelfOffsetM);
     agent.targetLateralOffsetM = agent.lateralOffsetM;
     agent.splineHistory = [{ segmentId: agent.segmentId, sNorm: agent.sNorm }];
     this.syncVisualAndPhysics(agent, true);
@@ -1705,7 +1709,7 @@ export class TrafficAISystem implements IAICollisionProbe {
     const sample = this.roadGraph.sampleSegment(agent.segmentId, agent.sNorm);
     agent.lastClosestSample = sample;
     agent.smoothedGroundY = sample.worldPos.y;
-    agent.lateralOffsetM = keepLeftOffsetM(agent.direction, sample.widthM, agent.widthM);
+    agent.lateralOffsetM = keepLeftOffsetM(agent.direction, sample.widthM, agent.widthM, sample.shelfOffsetM);
     agent.targetLateralOffsetM = agent.lateralOffsetM;
     agent.splineHistory = [{ segmentId: agent.segmentId, sNorm: agent.sNorm }];
     this.syncVisualAndPhysics(agent, true);
@@ -1900,23 +1904,16 @@ export class TrafficAISystem implements IAICollisionProbe {
     const local = worldToLocal(agent.worldPos, this.originOffset);
     this.tmpPos.set(local.x, local.y, local.z);
 
-    if (agent.meshBundle) {
+    if (agent.physicsBody) {
+      // The body carries the mesh along as physics steps.
+      if (teleport) placeAnimatedBody(agent.physicsBody, this.tmpPos, this.tmpQuat);
+      else driveAnimatedBody(agent.physicsBody, this.tmpPos, this.tmpQuat, this.currentUpdateDt);
+    } else if (agent.meshBundle) {
       agent.meshBundle.root.position.copyFrom(this.tmpPos);
       if (!agent.meshBundle.root.rotationQuaternion) {
         agent.meshBundle.root.rotationQuaternion = new Quaternion();
       }
       agent.meshBundle.root.rotationQuaternion.copyFrom(this.tmpQuat);
-    }
-
-    if (agent.physicsBody) {
-      if (teleport) {
-        agent.physicsBody.setPrestepType(PhysicsPrestepType.TELEPORT);
-        agent.physicsBody.disablePreStep = false;
-      } else {
-        agent.physicsBody.setPrestepType(PhysicsPrestepType.ACTION);
-        agent.physicsBody.disablePreStep = false;
-        agent.physicsBody.setTargetTransform(this.tmpPos, this.tmpQuat);
-      }
     }
   }
 

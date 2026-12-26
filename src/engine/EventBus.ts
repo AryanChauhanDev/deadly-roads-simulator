@@ -17,6 +17,10 @@ export interface GameEventMap {
     localPos: Vec3;
     localNormal: Vec3;
     impulse: number;
+    /** Speed the crash took off the vehicle (m/s). */
+    deltaVMs: number;
+    /** The energy the bodywork absorbed, as the speed at which the empty vehicle would hit a wall (m/s). */
+    crashMs: number;
     otherTag: string;
   };
   'vehicle:immobilized': {
