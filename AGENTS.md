@@ -67,6 +67,7 @@ Defined in `package.json`:
 | `src/engine/` | Renderer lifecycle, 120 Hz loop, event bus, input, graphics tiers, telemetry | `BabylonEngineManager`, `FixedTimestepLoop`, `EventBus`, `InputManager`, `GraphicsPresetManager`, `PerformanceGovernor` |
 | `src/world/` | Spline road graph, continuous heightfield, chunk streaming, floating origin, PBR & sky | `RoadGraphSampler`, `MountainHeightField`, `TerrainChunkBuilder`, `ChunkStreamer`, `FloatingOriginManager`, `ProceduralPBRMaterials`, `SkyAndDayNightSystem` |
 | `src/upgrades/` | Garage parts: catalogue, fitment rules, resolved vehicle, transactions | `resolveVehicle`, `UpgradeWorkshop` |
+| `src/climate/`, `src/world/validation/` | Regional seasons and ground state; automatic map checks. Not connected to the game | `ClimateDriver`, `scripts/check-maps.mjs` |
 | `src/physics/` | 4/6-point suspension vehicle dynamics, component damage, immobilization/recovery | `HeavyVehiclePhysics`, `ComponentDamageSystem`, `RecoverySystem` |
 | `src/vehicles/` | Procedural truck/bus meshes, animations, RTT mirrors, vertex deformation & cracked glass | `OriginalTruckBuilder`, `OriginalBusBuilder`, `VehicleBuilderShared`, `VehicleAnimationController`, `VehicleDeformationSystem`, `VehicleMeshTypes` |
 | `src/ai/` | Living-world traffic fleet, single-lane passing bay negotiation, rockfall rerouting, villagers, wildlife, co-driver/dispatcher | `LivingWorldEngine`, `TrafficAISystem`, `PassingBayNegotiator`, `RockfallReactionPlanner`, `PedestrianAndWildlifeAI`, `ScriptedDispatcherSystem`, `AIMeshFactory` |
